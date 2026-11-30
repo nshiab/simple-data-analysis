@@ -79,9 +79,11 @@ documentation for AI agents, you can use
 npx @nshiab/setup-data-project --sda
 ```
 
-You can also install the `setup-data-project` skill to let your coding agent
-set up a TypeScript project with Simple Data Analysis. Paste this into your
-coding agent to install the skill globally.
+### Use the skill
+
+The `setup-data-project` skill lets your coding agent set up a TypeScript
+project with Simple Data Analysis. Paste this into your agent's chat to
+install the skill globally.
 
 ```text
 Install the setup-data-project skill globally from this GitHub folder.
@@ -95,12 +97,20 @@ If you prefer to install the skill from the terminal, run this with Node.js
 npx skills add nshiab/setup-data-project --skill setup-data-project --global
 ```
 
-Once the skill is installed, open the folder you want to work in. Drag and
-drop your data files into the chat, then invoke the skill with a request.
+After installation, open the folder you want to work in. If the skill doesn't
+appear, relaunch your coding agent. Select `setup-data-project` from your agent's
+skill menu or use its chat syntax.
+
+Attach a data file to your chat message or paste the dataset URL into the
+message, then send a request like this.
 
 ```text
 /setup-data-project Help me analyze this data.
 ```
+
+Your agent will guide you through a question-driven data analysis workflow.
+To learn more, read the
+[Code Like a Journalist lesson on using AI agents](https://www.code-like-a-journalist.com/en/simple-data-analysis/working-with-ai-agents).
 
 ## Performance
 
