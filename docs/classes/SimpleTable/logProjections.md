@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.25**](../../index.md)
+[**Simple Data Analysis v6.0.26**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logProjections**(): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9630](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.26/src/class/SimpleTable.ts#L9630)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9633](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L9633)
 
 Logs the projections of the geospatial data (if any) to the console.
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.25**](../../index.md)
+[**Simple Data Analysis v6.0.26**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getProjection**(`column`): `Promise`\<`string`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9605](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.26/src/class/SimpleTable.ts#L9605)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9608](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L9608)
 
 Retrieves the projection of a specified geospatial column.
 
