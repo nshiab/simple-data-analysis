@@ -14,10 +14,13 @@ type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
 type RowFileOptions = NonNullable<AIRowByRowOptions["file"]>;
 
-const fileTypes = { text: true, image: true, video: true, audio: true, pdf: true } satisfies Record<
-  RowFileOptions["type"],
-  true
->;
+const fileTypes = Object.keys({
+  text: true,
+  image: true,
+  video: true,
+  audio: true,
+  pdf: true,
+} satisfies Record<RowFileOptions["type"], true>);
 
 function isRemotePath(path: string): boolean {
   return path.startsWith("gs://") || /^https?:\/\//i.test(path);
@@ -96,8 +99,8 @@ async function runAIRowByRow(
     if (column === undefined || !columns.includes(column)) {
       throw new Error("file.column must identify one of the selected input columns.");
     }
-    if (!Object.hasOwn(fileTypes, file.type)) {
-      throw new Error(`file.type must be one of ${Object.keys(fileTypes).join(", ")}.`);
+    if (!fileTypes.includes(file.type)) {
+      throw new Error(`file.type must be one of ${fileTypes.join(", ")}.`);
     }
     if (file.videoMetadata !== undefined && file.type !== "video") {
       throw new Error('file.videoMetadata requires file.type to be "video".');

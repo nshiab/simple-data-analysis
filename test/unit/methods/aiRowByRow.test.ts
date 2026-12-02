@@ -600,6 +600,15 @@ test("aiRowByRow rejects invalid attachment options before requesting Gemini", a
         })
         .run(),
     ).rejects.toThrow(/videoMetadata/);
+    await expect(
+      source()
+        .aiRowByRow("path", "verdict", "Assess.", {
+          // @ts-expect-error A JavaScript caller may pass a non-string type.
+          file: { type: ["video"] },
+          generation: fileGeneration,
+        })
+        .run(),
+    ).rejects.toThrow(/file\.type/);
     expect(fetch).not.toHaveBeenCalled();
   } finally {
     fetch.mockRestore();
