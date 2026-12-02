@@ -8,7 +8,7 @@
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:744](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L744)
+Defined in: [src/class/SimpleTable.ts:753](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L753)
 
 Performs hybrid text search combining vector similarity and BM25 text search using Reciprocal Rank Fusion (RRF).
 

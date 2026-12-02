@@ -1595,7 +1595,7 @@ A boolean indicating whether to include data types when logging a table.
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:429](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L429)
+Defined in: [src/class/SimpleTable.ts:438](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L438)
 
 Generates embeddings for a specified text column and stores the results in a new column.
 
@@ -1773,7 +1773,7 @@ await table
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1232](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1232)
+Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1241)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1810,7 +1810,7 @@ Additional instructions to append to the prompt, providing more context or guida
 
 \{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 11 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
 
-Optional Gemini or Ollama generation configuration.
+Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query.
 
 ###### includeThoughts?
 
@@ -1882,7 +1882,7 @@ const averageSalaryByDepartment = await table
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:963](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L963)
+Defined in: [src/class/SimpleTable.ts:972](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L972)
 
 Performs Retrieval-Augmented Generation (RAG) by combining semantic vector search and BM25 full-text search to retrieve the most relevant context, then passing it to an LLM for answering queries. This hybrid approach uses both `aiVectorSimilarity` (embeddings-based) and `bm25` (keyword-based) methods in parallel, fusing their results using Reciprocal Rank Fusion (RRF) before using [journalism-ai](https://nshiab.github.io/journalism-ai/) to generate an answer.
 
@@ -1998,7 +1998,7 @@ The number of concurrent requests to send to the embeddings service. Defaults to
 
 \{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; processResponse?: ((response: unknown) =\> unknown) \| undefined; temperature?: number \| undefined; \} & (\{ ...; \} \| ... 2 more ... \| \{ ...; \})
 
-Optional Gemini or Ollama generation configuration.
+Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request.
 
 ###### ignore?
 
@@ -2143,41 +2143,46 @@ const answer = await table.aiRAG(
 
 ##### aiRowByRow()
 
-> **aiRowByRow**(`column`, `newColumn`, `prompt`, `options?`): `this`
+> **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L229)
+Defined in: [src/class/SimpleTable.ts:266](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L266)
 
-Applies a prompt to the value of each row in a specified column, storing the AI's response in one or more new columns. Requests are processed by a worker pool with configurable batching and concurrency.
+Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
-This method automatically appends instructions to your prompt; set `verbose` to `true` to see the full prompt.
+This method adds instructions for the response format. Set `verbose` to `true` to see the user and system prompts.
 
 This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
 
-To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. The `concurrency` option controls how many requests may run in parallel.
+Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
 
-**Caching**: model calls can be slow and costly, so original responses are cached in Journalism AI's `.journalism-cache` folder by default. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable caching.
+Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+
+To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
+
+**Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
+If you used `cache()`, also clear the table's cache entry in `.sda-cache` for a fresh run.
 
-Pass a plain JSON Schema object through `generation.schemaJson`. The schema describes an array with one object per input row, even with `batchSize: 1`. Each object's properties match the requested output columns.
+Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
 If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
 
 `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
 
 By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
 
-Only the input column and generated columns pass through JavaScript. Unrelated SQL values and types, including vectors and geometry, remain in DuckDB. Generated columns are staged in bounded batches and replace existing output columns with inferred types. Uncaught generation or staging failures leave the original table data unchanged.
+Only the selected input columns and generated columns pass through JavaScript. Unrelated SQL values and types, including vectors and geometry, remain in DuckDB. SDA writes generated columns to a temporary DuckDB table in batches and merges them into the original table after all batches finish. Generated values determine the output column types. If generation or staging throws, the original table keeps its prior data.
 
 This method queues the AI processing; requests are sent when an async observer method (like `getData()` or `log()`) is awaited, or when `run()` is called.
 
 ###### Parameters
 
-###### column
+###### columns
 
-`string`
+`string` \| `string`[]
 
-The name of the column to be used as input for the AI prompt.
+The name of an input column or an array of input column names.
 
 ###### newColumn
 
@@ -2199,7 +2204,7 @@ Configuration options for the AI request.
 
 `number`
 
-The number of rows to process in each batch. Defaults to `1`.
+The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
 
 ###### concurrency?
 
@@ -2219,11 +2224,53 @@ The optional column where per-row error messages are stored. When omitted, a fai
 
 Additional instructions to append to the prompt, providing more context or guidance for the AI.
 
+###### file?
+
+\{ `column?`: `string`; `type`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+
+Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
+
+###### file.column?
+
+`string`
+
+The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
+
+###### file.type
+
+`"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`
+
+The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
+
+###### file.videoMetadata?
+
+\{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}
+
+Optional video processing settings for all rows. Requires `type: "video"`.
+
+###### file.videoMetadata.endOffset?
+
+`string`
+
+The end of the clip as a duration, for example `"5s"`.
+
+###### file.videoMetadata.fps?
+
+`number`
+
+The frames to sample per second. For example, `0.5` samples one frame every two seconds.
+
+###### file.videoMetadata.startOffset?
+
+`string`
+
+The start of the clip as a duration, for example `"0s"`.
+
 ###### generation?
 
-\{ systemPrompt?: string \| undefined; model?: string \| undefined; schemaJson?: unknown; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 11 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
+\{ systemPrompt?: string \| undefined; model?: string \| undefined; schemaJson?: unknown; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider?: "gemini" \| undefined; ... 12 more ...; ollamaParameters?: undefined; \} \| \{ ...; \})
 
-Optional Gemini or Ollama generation configuration.
+Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request.
 
 ###### logProgress?
 
@@ -2281,7 +2328,7 @@ A function that receives an error and returns whether it should be retried. Defa
 
 `boolean`
 
-If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
+If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
 
 ###### Returns
 
@@ -2393,11 +2440,35 @@ await sdb
   .log();
 ```
 
+Attach a clip from each YouTube video and include its title in the prompt.
+
+```ts
+await sdb
+  .newTable("videos")
+  .loadArray([
+    {
+      "Video URL": "https://www.youtube.com/watch?v=0cBh_LwbkfE",
+      "Video title": "Example video",
+    },
+  ])
+  .aiRowByRow(["Video URL", "Video title"], "Summary", "Summarize the clip in one sentence.", {
+    file: {
+      column: "Video URL",
+      type: "video",
+      // FPS means frames per second. At 0.5 FPS, Gemini samples one frame every two seconds.
+      videoMetadata: { startOffset: "0s", endOffset: "5s", fps: 0.5 },
+    },
+    generation: { provider: "gemini" },
+    errorColumn: "AI error",
+  })
+  .log();
+```
+
 ##### aiVectorSimilarity()
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:583](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L583)
+Defined in: [src/class/SimpleTable.ts:592](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L592)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -2550,7 +2621,7 @@ await table
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:744](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L744)
+Defined in: [src/class/SimpleTable.ts:753](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L753)
 
 Performs hybrid text search combining vector similarity and BM25 text search using Reciprocal Rank Fusion (RRF).
 
@@ -5130,7 +5201,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2076](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2076)
+Defined in: [src/class/SimpleTable.ts:2085](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2085)
 
 Generates and logs a bar chart to the console.
 
@@ -5218,7 +5289,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2030](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2030)
+Defined in: [src/class/SimpleTable.ts:2039](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2039)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5337,7 +5408,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2124](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2124)
+Defined in: [src/class/SimpleTable.ts:2133](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2133)
 
 Generates and logs a histogram of a numeric column to the console.
 
@@ -5406,7 +5477,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1952](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1952)
+Defined in: [src/class/SimpleTable.ts:1961](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1961)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5525,7 +5596,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1823](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1823)
+Defined in: [src/class/SimpleTable.ts:1832](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1832)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5595,7 +5666,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1873](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1873)
+Defined in: [src/class/SimpleTable.ts:1882](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1882)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -5682,7 +5753,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1370](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1370)
+Defined in: [src/class/SimpleTable.ts:1379](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1379)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -5771,7 +5842,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1648](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1648)
+Defined in: [src/class/SimpleTable.ts:1657](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1657)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -5855,7 +5926,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1736](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1736)
+Defined in: [src/class/SimpleTable.ts:1745](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1745)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -5945,7 +6016,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1528)
+Defined in: [src/class/SimpleTable.ts:1537](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1537)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
@@ -12854,7 +12925,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1427](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1427)
+Defined in: [src/class/SimpleTable.ts:1436](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1436)
 
 Downloads a file from Google Cloud Storage and loads it into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -12926,7 +12997,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1684](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1684)
+Defined in: [src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1693)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -12972,7 +13043,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1775](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1775)
+Defined in: [src/class/SimpleTable.ts:1784](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1784)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13020,7 +13091,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1593](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1593)
+Defined in: [src/class/SimpleTable.ts:1602](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1602)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.0/docs/functions/getSheetData.md). Refer to its documentation for more details.

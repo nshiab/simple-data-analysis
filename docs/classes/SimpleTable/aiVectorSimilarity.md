@@ -8,7 +8,7 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:583](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L583)
+Defined in: [src/class/SimpleTable.ts:592](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L592)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.

@@ -35,7 +35,7 @@ export type AskOllamaOptions = Omit<
 > & { ollamaParameters?: unknown };
 
 /**
- * Selects Gemini generation and exposes the corresponding `askGemini` options.
+ * Exposes the options for Gemini generation.
  *
  * @example
  * ```ts
@@ -46,13 +46,13 @@ export type AskOllamaOptions = Omit<
  * };
  * ```
  */
-export type GeminiGenerationOptions = AskGeminiOptions & {
+type GeminiGenerationOptions = AskGeminiOptions & {
   /** Selects Gemini or Vertex AI for generation. */
-  provider: "gemini";
+  provider?: "gemini" | undefined;
 };
 
 /**
- * Selects Ollama generation and exposes the corresponding `askOllama` options.
+ * Exposes the options for Ollama generation.
  *
  * @example
  * ```ts
@@ -63,23 +63,9 @@ export type GeminiGenerationOptions = AskGeminiOptions & {
  * };
  * ```
  */
-export type OllamaGenerationOptions = AskOllamaOptions & {
+type OllamaGenerationOptions = AskOllamaOptions & {
   /** Selects Ollama for generation. */
-  provider: "ollama";
-};
-
-/**
- * Uses environment variables to select the generation provider while still
- * passing options to the selected journalism-ai function.
- *
- * @example
- * ```ts
- * const generation: EnvironmentGenerationOptions = { cache: false };
- * ```
- */
-export type EnvironmentGenerationOptions = (AskGeminiOptions | AskOllamaOptions) & {
-  /** Uses `AI_PROVIDER` to select the generation provider. */
-  provider?: undefined;
+  provider?: "ollama" | undefined;
 };
 
 /**
@@ -93,10 +79,7 @@ export type EnvironmentGenerationOptions = (AskGeminiOptions | AskOllamaOptions)
  * };
  * ```
  */
-export type GenerationOptions =
-  | GeminiGenerationOptions
-  | OllamaGenerationOptions
-  | EnvironmentGenerationOptions;
+export type GenerationOptions = GeminiGenerationOptions | OllamaGenerationOptions;
 
 type WithoutSchemaJson<T> = T extends GenerationOptions ? Omit<T, "schemaJson"> : never;
 

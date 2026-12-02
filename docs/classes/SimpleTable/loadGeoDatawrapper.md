@@ -8,7 +8,7 @@
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1775](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1775)
+Defined in: [src/class/SimpleTable.ts:1784](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1784)
 
 Loads geospatial data from a Datawrapper map into the table.
 

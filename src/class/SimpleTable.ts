@@ -76,27 +76,32 @@ export default class SimpleTable extends SimpleTableCore {
   // ===================== AI METHODS =====================
 
   /**
-   * Applies a prompt to the value of each row in a specified column, storing the AI's response in one or more new columns. Requests are processed by a worker pool with configurable batching and concurrency.
+   * Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
    *
-   * This method automatically appends instructions to your prompt; set `verbose` to `true` to see the full prompt.
+   * This method adds instructions for the response format. Set `verbose` to `true` to see the user and system prompts.
    *
    * This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
    *
-   * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. The `concurrency` option controls how many requests may run in parallel.
+   * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
    *
-   * **Caching**: model calls can be slow and costly, so original responses are cached in Journalism AI's `.journalism-cache` folder by default. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable caching.
+   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+   *
+   * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
+   *
+   * **Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
+   * If you used `cache()`, also clear the table's cache entry in `.sda-cache` for a fresh run.
    *
-   * Pass a plain JSON Schema object through `generation.schemaJson`. The schema describes an array with one object per input row, even with `batchSize: 1`. Each object's properties match the requested output columns.
+   * Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
    * If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
    *
    * `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
    *
    * By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
    *
-   * Only the input column and generated columns pass through JavaScript. Unrelated SQL values and types, including vectors and geometry, remain in DuckDB. Generated columns are staged in bounded batches and replace existing output columns with inferred types. Uncaught generation or staging failures leave the original table data unchanged.
+   * Only the selected input columns and generated columns pass through JavaScript. Unrelated SQL values and types, including vectors and geometry, remain in DuckDB. SDA writes generated columns to a temporary DuckDB table in batches and merges them into the original table after all batches finish. Generated values determine the output column types. If generation or staging throws, the original table keeps its prior data.
    *
    * This method queues the AI processing; requests are sent when an async observer method (like `getData()` or `log()`) is awaited, or when `run()` is called.
    *
@@ -207,19 +212,51 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
-   * @param column - The name of the column to be used as input for the AI prompt.
+   * @example
+   * Attach a clip from each YouTube video and include its title in the prompt.
+   *
+   * ```ts
+   * await sdb
+   *   .newTable("videos")
+   *   .loadArray([
+   *     {
+   *       "Video URL": "https://www.youtube.com/watch?v=0cBh_LwbkfE",
+   *       "Video title": "Example video",
+   *     },
+   *   ])
+   *   .aiRowByRow(["Video URL", "Video title"], "Summary", "Summarize the clip in one sentence.", {
+   *     file: {
+   *       column: "Video URL",
+   *       type: "video",
+   *       // FPS means frames per second. At 0.5 FPS, Gemini samples one frame every two seconds.
+   *       videoMetadata: { startOffset: "0s", endOffset: "5s", fps: 0.5 },
+   *     },
+   *     generation: { provider: "gemini" },
+   *     errorColumn: "AI error",
+   *   })
+   *   .log();
+   * ```
+   *
+   * @param columns - The name of an input column or an array of input column names.
    * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
    * @param prompt - The input string to guide the AI's response.
    * @param options - Configuration options for the AI request.
-   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1`.
+   * @param options.file - Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
+   * @param options.file.column - The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
+   * @param options.file.type - The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
+   * @param options.file.videoMetadata - Optional video processing settings for all rows. Requires `type: "video"`.
+   * @param options.file.videoMetadata.startOffset - The start of the clip as a duration, for example `"0s"`.
+   * @param options.file.videoMetadata.endOffset - The end of the clip as a duration, for example `"5s"`.
+   * @param options.file.videoMetadata.fps - The frames to sample per second. For example, `0.5` samples one frame every two seconds.
+   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
-   * @param options.generation - Optional Gemini or Ollama generation configuration.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request.
    * @param options.retry - The number of times to retry the request in case of failure. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
-   * @param options.verbose - If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
+   * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
    * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @param options.metrics - An object to track cumulative metrics across multiple AI requests. Pass an object with totalCost, totalInputTokens, totalOutputTokens, and totalRequests properties (all initialized to 0). The function will update these values after each request. Note: totalCost is only calculated for Google GenAI models, not for Ollama.
@@ -227,21 +264,28 @@ export default class SimpleTable extends SimpleTableCore {
    * @category AI
    */
   aiRowByRow(
-    column: string,
+    columns: string | string[],
     newColumn: string | string[],
     prompt: string,
     options: {
+      file?: {
+        column?: string;
+        type: "text" | "image" | "video" | "audio" | "pdf";
+        videoMetadata?: {
+          startOffset?: string;
+          endOffset?: string;
+          fps?: number;
+        };
+      };
       generation?: {
         systemPrompt?: string;
         model?: string;
-        /** JSON Schema object describing the response array, with one object per input row. */
         schemaJson?: unknown;
-        /** Cache the model response before user processing. Defaults to true. */
         cache?: boolean;
         temperature?: number;
       } & (
         | {
-            provider: "gemini";
+            provider?: "gemini" | undefined;
             apiKey?: string;
             vertex?: boolean;
             project?: string;
@@ -260,42 +304,7 @@ export default class SimpleTable extends SimpleTableCore {
             ollamaParameters?: never;
           }
         | {
-            provider: "ollama";
-            ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
-            contextWindow?: number;
-            thinkingLevel?: boolean | "low" | "medium" | "high";
-            ollamaParameters?: unknown;
-            apiKey?: never;
-            vertex?: never;
-            project?: never;
-            location?: never;
-            webSearch?: never;
-            thinkingBudget?: never;
-            safetyEnabled?: never;
-            geminiParameters?: never;
-          }
-        | {
-            provider?: undefined;
-            apiKey?: string;
-            vertex?: boolean;
-            project?: string;
-            location?: string;
-            webSearch?: boolean;
-            files?: {
-              path: string;
-              type: "image" | "video" | "audio" | "pdf" | "text";
-            }[];
-            thinkingBudget?: number;
-            thinkingLevel?: "minimal" | "low" | "medium" | "high";
-            safetyEnabled?: boolean;
-            geminiParameters?: unknown;
-            ollama?: never;
-            contextWindow?: never;
-            ollamaParameters?: never;
-          }
-        | {
-            provider?: undefined;
+            provider?: "ollama" | undefined;
             ollama?: unknown;
             files?: { path: string; type: "image" | "text" }[];
             contextWindow?: number;
@@ -331,7 +340,7 @@ export default class SimpleTable extends SimpleTableCore {
       };
     } = {},
   ): this {
-    aiRowByRow(this, column, newColumn, prompt, options);
+    aiRowByRow(this, columns, newColumn, prompt, options);
     return this;
   }
 
@@ -933,7 +942,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param textColumn - The name of the column containing the text content to search through and use as context.
    * @param nbResults - The number of most similar rows to retrieve and use as context for the AI.
    * @param options - Configuration options for the RAG process.
-   * @param options.generation - Optional Gemini or Ollama generation configuration.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes the AI model's reasoning process in the logged output when using models that support extended thinking. Only relevant when used with thinking-capable models. Defaults to `false`.
@@ -1222,7 +1231,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param prompt - The input string to guide the AI in generating the SQL query.
    * @param options - Configuration options for the AI request.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
-   * @param options.generation - Optional Gemini or Ollama generation configuration.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the query results.
    * @param options.verbose - If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes the AI model's reasoning process in the logged output when using models that support extended thinking. Only relevant when used with thinking-capable models. Defaults to `false`.

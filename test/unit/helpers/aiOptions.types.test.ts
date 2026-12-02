@@ -53,6 +53,18 @@ function checkPublicMethodOptions(table: SimpleTable): void {
   table.aiRowByRow("text", "label", "Classify", {
     processResponse: async (response) => response,
   });
+  table.aiRowByRow(["path", "title"], "summary", "Describe the video", {
+    file: { column: "path", type: "video", videoMetadata: { endOffset: "5s", fps: 0.5 } },
+    generation: { provider: undefined, vertex: true },
+  });
+  table.aiRowByRow("path", "summary", "Describe the file", {
+    // @ts-expect-error Attachment types must be specified explicitly.
+    file: { column: "path" },
+  });
+  table.aiRowByRow("text", "label", "Classify", {
+    // @ts-expect-error An explicit Gemini provider cannot use Ollama's context window.
+    generation: { provider: "gemini", contextWindow: 8_192 },
+  });
   table.aiRowByRow("text", "label", "Classify", {
     // @ts-expect-error Validation now uses the single processResponse callback.
     test: () => {},
