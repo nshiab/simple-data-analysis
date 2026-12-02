@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.27**](../../index.md)
+[**Simple Data Analysis v6.0.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1693)
+Defined in: [src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1693)
 
 Loads data from a Datawrapper chart or table into the table.
 

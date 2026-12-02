@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.27**](../../index.md)
+[**Simple Data Analysis v6.0.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1241)
+Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1241)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.

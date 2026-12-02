@@ -1,4 +1,4 @@
-**Simple Data Analysis v6.0.27**
+**Simple Data Analysis v6.0.28**
 
 ***
 
@@ -137,9 +137,9 @@ stays close to raw DuckDB while keeping the code simple and readable.
 
 <!-- benchmark-tabular:start -->
 
-![Horizontal bars comparing mean duration for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/benchmark-tabular-duration.png)
+![Horizontal bars comparing mean duration for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/benchmark-tabular-duration.png)
 
-![Horizontal bars comparing mean peak memory for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/benchmark-tabular-memory.png)
+![Horizontal bars comparing mean peak memory for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/benchmark-tabular-memory.png)
 
 <!-- benchmark-tabular:end -->
 
@@ -156,9 +156,9 @@ DuckDB's geospatial tools to the same simple, chainable API.
 
 <!-- benchmark-spatial:start -->
 
-![Horizontal bars comparing mean duration for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/benchmark-spatial-duration.png)
+![Horizontal bars comparing mean duration for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/benchmark-spatial-duration.png)
 
-![Horizontal bars comparing mean peak memory for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/benchmark-spatial-memory.png)
+![Horizontal bars comparing mean peak memory for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/benchmark-spatial-memory.png)
 
 <!-- benchmark-spatial:end -->
 
@@ -356,7 +356,7 @@ await table.writeChart(
 await sdb.close();
 ```
 
-![Beeswarm chart showing the size of wildfires in Canada in 2023.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/beeswarm.png)
+![Beeswarm chart showing the size of wildfires in Canada in 2023.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/beeswarm.png)
 
 #### Maps
 
@@ -426,7 +426,7 @@ await provinces.writeMap(
 await sdb.close();
 ```
 
-![Map showing the wildfires in Canada in 2023.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/map.png)
+![Map showing the wildfires in Canada in 2023.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/map.png)
 
 ### Public data sources
 
@@ -716,7 +716,7 @@ await recipes.writeChart(
 await sdb.close();
 ```
 
-![UMAP scatterplot of 335 recipe descriptions, colored by manually named HDBSCAN clusters, with unclustered recipes in gray.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/recipes-umap.png)
+![UMAP scatterplot of 335 recipe descriptions, colored by manually named HDBSCAN clusters, with unclustered recipes in gray.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/recipes-umap.png)
 
 #### Semantic search
 
@@ -1014,7 +1014,7 @@ await sdb.close();
 Clustering and UMAP reveal five groups of wines. Our reference wine is
 highlighted, with its closest matches appearing nearby.
 
-![UMAP scatterplot of wines colored by HDBSCAN group, with opacity highlighting similarity scores above 0.95, with Louis Jadot Bourgogne Pinot Noir highlighted.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.27/assets/wines-umap.png)
+![UMAP scatterplot of wines colored by HDBSCAN group, with opacity highlighting similarity scores above 0.95, with Louis Jadot Bourgogne Pinot Noir highlighted.](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.28/assets/wines-umap.png)
 
 #### Network analysis
 
@@ -1487,7 +1487,7 @@ SimpleDB ran for 399 ms / 246 ms saved by using the cache / 4 ms spent writing t
 
 ### SimpleTable
 
-Defined in: [src/class/SimpleTable.ts:69](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L69)
+Defined in: [src/class/SimpleTable.ts:69](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L69)
 
 Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
 Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/docs/classes/SimpleTable.md) class
@@ -1595,7 +1595,7 @@ A boolean indicating whether to include data types when logging a table.
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:438](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L438)
+Defined in: [src/class/SimpleTable.ts:438](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L438)
 
 Generates embeddings for a specified text column and stores the results in a new column.
 
@@ -1773,7 +1773,7 @@ await table
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1241)
+Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1241)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1882,7 +1882,7 @@ const averageSalaryByDepartment = await table
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:972](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L972)
+Defined in: [src/class/SimpleTable.ts:972](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L972)
 
 Performs Retrieval-Augmented Generation (RAG) by combining semantic vector search and BM25 full-text search to retrieve the most relevant context, then passing it to an LLM for answering queries. This hybrid approach uses both `aiVectorSimilarity` (embeddings-based) and `bm25` (keyword-based) methods in parallel, fusing their results using Reciprocal Rank Fusion (RRF) before using [journalism-ai](https://nshiab.github.io/journalism-ai/) to generate an answer.
 
@@ -2145,7 +2145,7 @@ const answer = await table.aiRAG(
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:266](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L266)
+Defined in: [src/class/SimpleTable.ts:266](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L266)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -2468,7 +2468,7 @@ await sdb
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:592](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L592)
+Defined in: [src/class/SimpleTable.ts:592](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L592)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -2621,7 +2621,7 @@ await table
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:753](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L753)
+Defined in: [src/class/SimpleTable.ts:753](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L753)
 
 Performs hybrid text search combining vector similarity and BM25 text search using Reciprocal Rank Fusion (RRF).
 
@@ -5201,7 +5201,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2085](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2085)
+Defined in: [src/class/SimpleTable.ts:2085](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L2085)
 
 Generates and logs a bar chart to the console.
 
@@ -5289,7 +5289,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2039](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2039)
+Defined in: [src/class/SimpleTable.ts:2039](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L2039)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5408,7 +5408,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2133](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L2133)
+Defined in: [src/class/SimpleTable.ts:2133](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L2133)
 
 Generates and logs a histogram of a numeric column to the console.
 
@@ -5477,7 +5477,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1961](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1961)
+Defined in: [src/class/SimpleTable.ts:1961](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1961)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5596,7 +5596,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1832](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1832)
+Defined in: [src/class/SimpleTable.ts:1832](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1832)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5666,7 +5666,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1882](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1882)
+Defined in: [src/class/SimpleTable.ts:1882](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1882)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -5753,7 +5753,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1379](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1379)
+Defined in: [src/class/SimpleTable.ts:1379](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1379)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -5842,7 +5842,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1657](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1657)
+Defined in: [src/class/SimpleTable.ts:1657](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1657)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -5926,7 +5926,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1745](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1745)
+Defined in: [src/class/SimpleTable.ts:1745](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1745)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -6016,7 +6016,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1537](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1537)
+Defined in: [src/class/SimpleTable.ts:1537](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1537)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
@@ -12925,7 +12925,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1436](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1436)
+Defined in: [src/class/SimpleTable.ts:1436](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1436)
 
 Downloads a file from Google Cloud Storage and loads it into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -12997,7 +12997,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1693)
+Defined in: [src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1693)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -13043,7 +13043,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1784](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1784)
+Defined in: [src/class/SimpleTable.ts:1784](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1784)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13091,7 +13091,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1602](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1602)
+Defined in: [src/class/SimpleTable.ts:1602](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1602)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.0/docs/functions/getSheetData.md). Refer to its documentation for more details.
@@ -17873,7 +17873,7 @@ await table
 
 ### SimpleDB
 
-Defined in: [src/class/SimpleDB.ts:46](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleDB.ts#L46)
+Defined in: [src/class/SimpleDB.ts:46](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleDB.ts#L46)
 
 Manages a DuckDB database instance, providing a simplified interface for database operations.
 Extends the core [`SimpleDB`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/docs/classes/SimpleDB.md) class
@@ -17925,7 +17925,7 @@ const sdb = new SimpleDB({
 
 > **new SimpleDB**(`options?`): [`SimpleDB`](#simpledb)
 
-Defined in: [src/class/SimpleDB.ts:88](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleDB.ts#L88)
+Defined in: [src/class/SimpleDB.ts:88](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleDB.ts#L88)
 
 Creates a new SimpleDB instance.
 
