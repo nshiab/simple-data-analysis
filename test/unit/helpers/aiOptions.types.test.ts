@@ -55,7 +55,7 @@ function checkPublicMethodOptions(table: SimpleTable): void {
   });
   table.aiRowByRow(["path", "title"], "summary", "Describe the video", {
     file: { column: "path", type: "video", videoMetadata: { endOffset: "5s", fps: 0.5 } },
-    generation: { vertex: true },
+    generation: { provider: undefined, vertex: true },
   });
   table.aiRowByRow("path", "summary", "Describe the file", {
     // @ts-expect-error Attachment types must be specified explicitly.

@@ -86,9 +86,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
    *
-   * Gemini supports local files, HTTP(S) URLs including YouTube, and `gs://` URIs. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
    *
-   * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. File attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
+   * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
    *
    * **Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
@@ -285,7 +285,7 @@ export default class SimpleTable extends SimpleTableCore {
         temperature?: number;
       } & (
         | {
-            provider?: "gemini";
+            provider?: "gemini" | undefined;
             apiKey?: string;
             vertex?: boolean;
             project?: string;
@@ -304,7 +304,7 @@ export default class SimpleTable extends SimpleTableCore {
             ollamaParameters?: never;
           }
         | {
-            provider?: "ollama";
+            provider?: "ollama" | undefined;
             ollama?: unknown;
             files?: { path: string; type: "image" | "text" }[];
             contextWindow?: number;

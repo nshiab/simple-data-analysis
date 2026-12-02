@@ -14,7 +14,10 @@ type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
 type RowFileOptions = NonNullable<AIRowByRowOptions["file"]>;
 
-const fileTypes: readonly string[] = ["text", "image", "video", "audio", "pdf"];
+const fileTypes = { text: true, image: true, video: true, audio: true, pdf: true } satisfies Record<
+  RowFileOptions["type"],
+  true
+>;
 
 function isRemotePath(path: string): boolean {
   return path.startsWith("gs://") || /^https?:\/\//i.test(path);
@@ -93,8 +96,8 @@ async function runAIRowByRow(
     if (column === undefined || !columns.includes(column)) {
       throw new Error("file.column must identify one of the selected input columns.");
     }
-    if (!fileTypes.includes(file.type)) {
-      throw new Error('file.type must be "text", "image", "video", "audio", or "pdf".');
+    if (!Object.hasOwn(fileTypes, file.type)) {
+      throw new Error(`file.type must be one of ${Object.keys(fileTypes).join(", ")}.`);
     }
     if (file.videoMetadata !== undefined && file.type !== "video") {
       throw new Error('file.videoMetadata requires file.type to be "video".');
@@ -133,10 +136,6 @@ async function runAIRowByRow(
           hasAttachment: rowFile !== undefined,
         });
 
-        if (options.verbose) {
-          console.log(`\nPrompt:\n${request.prompt}\n\nSystem prompt:\n${request.systemPrompt}`);
-        }
-
         return (beforeRequest: () => Promise<void>) => {
           const generation = rowFile
             ? addRowFile(options.generation, rowFile, batch[0])
@@ -146,7 +145,7 @@ async function runAIRowByRow(
             systemPrompt: request.systemPrompt,
             schemaJson: request.schemaJson,
             metrics: options.metrics,
-            verbose: options.verbose ? "response" : undefined,
+            verbose: options.verbose ? "row" : undefined,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
             beforeRequest,

@@ -413,7 +413,7 @@ function registerRowProcessingContract(
 registerRowProcessingContract("gemini", createGeminiFixture);
 registerRowProcessingContract("ollama", createOllamaFixture);
 
-test("aiRowByRow sends each video with its row context and shared attachments", async () => {
+test("aiRowByRow sends each video to Vertex AI with its row context and shared attachments", async () => {
   const rows = [
     { path: "https://www.youtube.com/watch?v=0cBh_LwbkfE", title: "First video", secret: "hidden" },
     { path: "gs://example-bucket/other-video", title: "Second video", secret: "private" },
@@ -454,6 +454,7 @@ test("aiRowByRow sends each video with its row context and shared attachments", 
         file: { column: "path", type: "video", videoMetadata },
         generation: {
           ...fileGeneration,
+          vertex: true,
           schemaJson,
           files: [{ path: sharedPath, type: "pdf" }],
           cache: false,
@@ -462,6 +463,9 @@ test("aiRowByRow sends each video with its row context and shared attachments", 
       });
     expect(await table.getValues("verdict")).toEqual(["first", "second"]);
     expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [input, init] of fetch.mock.calls) {
+      expect(new URL(new Request(input, init).url).hostname).toBe("aiplatform.googleapis.com");
+    }
   } finally {
     fetch.mockRestore();
     await sdb.close();
@@ -531,6 +535,36 @@ test("aiRowByRow logs each prompt once and shows video metadata with verbose out
     log.mockRestore();
     dir.mockRestore();
     fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow logs the schema instructions sent to Ollama", async () => {
+  let sentPrompt: string | undefined;
+  const client = createOllamaClient((prompt) => {
+    sentPrompt = prompt;
+    return ollamaResponse([{ summary: "A council meeting." }]);
+  });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
+  const sdb = new SimpleDB();
+  try {
+    await sdb
+      .newTable()
+      .loadArray([{ title: "Council vote" }])
+      .aiRowByRow("title", "summary", "Summarize this.", {
+        generation: { provider: "ollama", model: "mock-ollama", ollama: client, cache: false },
+        verbose: true,
+      })
+      .run();
+
+    expect(sentPrompt).toContain("Return JSON matching this schema exactly:");
+    expect(log).toHaveBeenLastCalledWith(
+      expect.stringContaining(`\nPrompt:\n${sentPrompt}\n\nSystem prompt:\n`),
+    );
+  } finally {
+    log.mockRestore();
+    dir.mockRestore();
     await sdb.close();
   }
 });

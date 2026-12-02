@@ -25,7 +25,7 @@ type AskAIOptions<TResponse = unknown> = {
   generation?: GenerationOptions;
   systemPrompt?: string;
   schemaJson?: unknown;
-  verbose?: boolean | "response";
+  verbose?: boolean | "row";
   includeThoughts?: boolean;
   metrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
@@ -41,9 +41,14 @@ export default async function askAI<TResponse = unknown>(
   const schemaJson = options.schemaJson ?? generationOptions.schemaJson;
   const systemPrompt = options.systemPrompt ?? generationOptions.systemPrompt;
   const promptWithSchema =
-    provider === "ollama" && schemaJson
+    provider === "ollama" && schemaJson !== undefined
       ? `${prompt}\n\nReturn JSON matching this schema exactly:\n${JSON.stringify(schemaJson)}`
       : prompt;
+  const logRowRequest = options.verbose === "row";
+  if (logRowRequest) {
+    console.log(`\nPrompt:\n${promptWithSchema}\n\nSystem prompt:\n${systemPrompt ?? ""}`);
+  }
+
   const modelCacheFile =
     generationOptions.cache !== false && options.processResponse
       ? getAIResponseCacheFile({
@@ -121,7 +126,7 @@ export default async function askAI<TResponse = unknown>(
     options.metrics.totalRequests++;
   }
 
-  if (options.verbose === "response") {
+  if (logRowRequest) {
     const {
       prompt: _prompt,
       systemPrompt: _systemPrompt,

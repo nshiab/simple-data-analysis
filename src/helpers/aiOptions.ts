@@ -48,7 +48,7 @@ export type AskOllamaOptions = Omit<
  */
 type GeminiGenerationOptions = AskGeminiOptions & {
   /** Selects Gemini or Vertex AI for generation. */
-  provider?: "gemini";
+  provider?: "gemini" | undefined;
 };
 
 /**
@@ -65,7 +65,7 @@ type GeminiGenerationOptions = AskGeminiOptions & {
  */
 type OllamaGenerationOptions = AskOllamaOptions & {
   /** Selects Ollama for generation. */
-  provider?: "ollama";
+  provider?: "ollama" | undefined;
 };
 
 /**
