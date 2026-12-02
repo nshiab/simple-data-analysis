@@ -1,7 +1,7 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, vi } from "vite-plus/test";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { Ollama } from "ollama";
 import type { GenerationOptions } from "../../../src/helpers/aiOptions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -138,6 +138,34 @@ function createOllamaFixture(): ProviderFixture {
     run: <T>(callback: () => Promise<T>) => callback(),
   };
 }
+
+type GeminiRequestPart = {
+  text?: string;
+  fileData?: { fileUri: string; mimeType: string };
+  inlineData?: { data: string; mimeType: string };
+};
+
+function mockGeminiResponse(respond: (parts: GeminiRequestPart[], schema: unknown) => unknown) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = (await new Request(input, init).json()) as {
+      contents: { parts: GeminiRequestPart[] }[];
+      generationConfig: { responseJsonSchema: unknown };
+    };
+    const response = respond(
+      request.contents[0].parts,
+      request.generationConfig.responseJsonSchema,
+    );
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }],
+    });
+  });
+}
+
+const fileGeneration = {
+  provider: "gemini",
+  model: "fake-gemini-attachments",
+  apiKey: "fake-key",
+} as const;
 
 function createOllamaClient(
   respond: (prompt: string) => OllamaChatResponse | Promise<OllamaChatResponse>,
@@ -384,6 +412,285 @@ function registerRowProcessingContract(
 
 registerRowProcessingContract("gemini", createGeminiFixture);
 registerRowProcessingContract("ollama", createOllamaFixture);
+
+test("aiRowByRow sends each video with its row context and shared attachments", async () => {
+  const rows = [
+    { path: "https://www.youtube.com/watch?v=0cBh_LwbkfE", title: "First video", secret: "hidden" },
+    { path: "gs://example-bucket/other-video", title: "Second video", secret: "private" },
+  ];
+  const sharedPath = "https://example.com/editorial-guidelines.pdf";
+  const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
+  const schemaJson = {
+    type: "array",
+    items: {
+      type: "object",
+      properties: { verdict: { type: "string", enum: ["first", "second"] } },
+      required: ["verdict"],
+    },
+  };
+  const fetch = mockGeminiResponse((parts, schema) => {
+    const video = parts.find((part) => part.fileData?.mimeType === "video/mp4");
+    const rowIndex = rows.findIndex(({ path }) => path === video?.fileData?.fileUri);
+    expect(rowIndex).toBeGreaterThanOrEqual(0);
+    const { path, title, secret } = rows[rowIndex];
+    expect(parts[0].text).toContain(title);
+    expect(parts[0].text).toContain('"title"');
+    expect(parts[0].text).not.toContain(path);
+    expect(parts[0].text).not.toContain(secret);
+    expect(parts.slice(1)).toHaveLength(2);
+    expect(video).toEqual({ fileData: { fileUri: path, mimeType: "video/mp4" }, videoMetadata });
+    expect(parts).toContainEqual({
+      fileData: { fileUri: sharedPath, mimeType: "application/pdf" },
+    });
+    expect(schema).toEqual(schemaJson);
+    return [{ verdict: rowIndex === 0 ? "first" : "second" }];
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("row_videos")
+      .loadArray(rows)
+      .aiRowByRow(["path", "title"], "verdict", "Assess each video's title.", {
+        file: { column: "path", type: "video", videoMetadata },
+        generation: {
+          ...fileGeneration,
+          schemaJson,
+          files: [{ path: sharedPath, type: "pdf" }],
+          cache: false,
+        },
+        concurrency: 2,
+      });
+    expect(await table.getValues("verdict")).toEqual(["first", "second"]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow includes names and values from multiple text input columns", async () => {
+  const fetch = mockGeminiResponse((parts) => {
+    expect(parts).toHaveLength(1);
+    expect(parts[0].text).toMatch(/"title":\s*"City vote"/);
+    expect(parts[0].text).toMatch(/"description":\s*"Council meets"/);
+    expect(parts[0].text).toMatch(/"title":\s*"County vote"/);
+    expect(parts[0].text).toMatch(/"description":\s*"Board meets"/);
+    return [{ topic: "city" }, { topic: "county" }];
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("row_text_inputs")
+      .loadArray([
+        { title: "City vote", description: "Council meets" },
+        { title: "County vote", description: "Board meets" },
+      ])
+      .aiRowByRow(["title", "description"], "topic", "Classify.", {
+        generation: { ...fileGeneration, cache: false },
+        batchSize: 2,
+      });
+    expect(await table.getValues("topic")).toEqual(["city", "county"]);
+    expect(fetch).toHaveBeenCalledOnce();
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow logs each prompt once and shows video metadata with verbose output", async () => {
+  const path = "https://www.youtube.com/watch?v=0cBh_LwbkfE";
+  const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
+  const fetch = mockGeminiResponse(() => [{ summary: "A council meeting." }]);
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
+  const sdb = new SimpleDB();
+  try {
+    await sdb
+      .newTable()
+      .loadArray([{ path }])
+      .aiRowByRow("path", "summary", "Summarize the clip.", {
+        file: { type: "video", videoMetadata },
+        generation: { ...fileGeneration, cache: false },
+        verbose: true,
+      })
+      .run();
+
+    expect(log.mock.calls).toEqual([
+      ["\naiRowByRow()"],
+      [
+        "\nPrompt:\nSummarize the clip.\n\nSystem prompt:\nUse the attached file to answer. Return a JSON array containing exactly one object.",
+      ],
+    ]);
+    expect(dir).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ files: [{ path, type: "video", videoMetadata }] }),
+      { depth: 3 },
+    );
+    expect(dir.mock.calls[0][0]).not.toHaveProperty("prompt");
+    expect(dir.mock.calls[0][0]).not.toHaveProperty("systemPrompt");
+  } finally {
+    log.mockRestore();
+    dir.mockRestore();
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow rejects invalid attachment options before requesting Gemini", async () => {
+  const fetch = mockGeminiResponse(() => [{ verdict: "unexpected" }]);
+  const sdb = new SimpleDB();
+  try {
+    const source = () =>
+      sdb.newTable().loadArray([{ path: "https://example.com/video", title: "Video" }]);
+    await expect(
+      source()
+        .aiRowByRow("path", "verdict", "Assess.", {
+          file: { type: "video" },
+          batchSize: 2,
+          generation: fileGeneration,
+        })
+        .run(),
+    ).rejects.toThrow(/batchSize/);
+    await expect(
+      source()
+        .aiRowByRow(["path", "title"], "verdict", "Assess.", {
+          file: { type: "video" },
+          generation: fileGeneration,
+        })
+        .run(),
+    ).rejects.toThrow(/file\.column/);
+    await expect(
+      source()
+        .aiRowByRow("path", "verdict", "Assess.", {
+          file: { type: "image", videoMetadata: { fps: 0.5 } },
+          generation: fileGeneration,
+        })
+        .run(),
+    ).rejects.toThrow(/videoMetadata/);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow reports missing and unreadable attachment paths by row", async () => {
+  const missingFile = "row-attachment-does-not-exist.pdf";
+  const validUrl = "https://example.com/valid-report.pdf";
+  const fetch = mockGeminiResponse((parts) => {
+    expect(parts[1].fileData?.fileUri).toBe(validUrl);
+    return [{ label: "valid" }];
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("row_invalid_attachments")
+      .loadArray([{ path: null }, { path: missingFile }, { path: validUrl }])
+      .aiRowByRow("path", "label", "Classify the attachment.", {
+        file: { type: "pdf" },
+        errorColumn: "error",
+        generation: { ...fileGeneration, cache: false },
+      });
+    const rows = await table.getData();
+    expect(rows.map((row) => row.label)).toEqual([null, null, "valid"]);
+    expect(rows[0].error).toMatch(/path/i);
+    expect(rows[1].error).toContain(missingFile);
+    expect(rows[2].error).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow attaches local text files with Ollama and reports remote paths by row", async () => {
+  const path = "row-attachment-ollama-notes";
+  writeFileSync(path, "Notes from today's meeting.");
+  let requests = 0;
+  const client = createOllamaClient((message) => {
+    requests++;
+    expect(message).toContain("Notes from today's meeting.");
+    return ollamaResponse([{ label: "meeting" }]);
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("row_ollama_attachments")
+      .loadArray([{ path }, { path: "https://example.com/remote-notes" }])
+      .aiRowByRow("path", "label", "Classify these notes.", {
+        file: { type: "text" },
+        errorColumn: "error",
+        generation: { provider: "ollama", model: "fake-ollama-attachments", ollama: client },
+      });
+    const rows = await table.getData();
+    expect(rows.map((row) => row.label)).toEqual(["meeting", null]);
+    expect(rows[0].error).toBeNull();
+    expect(rows[1].error).toMatch(/ollama|local/i);
+    expect(requests).toBe(1);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow reuses a local attachment's cached response until the cache is cleared", async () => {
+  const path = "row-attachment-updated-in-place";
+  const fetch = mockGeminiResponse((parts) => {
+    const { data, mimeType } = parts[1].inlineData!;
+    expect(mimeType).toBe("video/mp4");
+    return [{ label: Buffer.from(data, "base64").toString("utf-8") }];
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("row_updated_attachment").loadArray([{ path }]);
+    const generate = () =>
+      table
+        .aiRowByRow("path", "label", "Classify the local attachment.", {
+          file: { type: "video" },
+          generation: fileGeneration,
+        })
+        .getValues("label");
+
+    writeFileSync(path, "before");
+    expect(await generate()).toEqual(["before"]);
+    writeFileSync(path, "after");
+    expect(await generate()).toEqual(["before"]);
+    expect(fetch).toHaveBeenCalledOnce();
+
+    rmSync(".journalism-cache", { recursive: true });
+    expect(await generate()).toEqual(["after"]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow caches remote attachments by URL and video metadata", async () => {
+  const first = "https://example.com/first-video";
+  const second = "https://example.com/second-video";
+  let requests = 0;
+  const fetch = mockGeminiResponse(() => [{ label: `request ${++requests}` }]);
+  const sdb = new SimpleDB();
+  try {
+    const run = async (path: string, endOffset: string, expected: string) => {
+      const table = sdb
+        .newTable()
+        .loadArray([{ path }])
+        .aiRowByRow("path", "label", "Classify the remote attachment.", {
+          file: { type: "video", videoMetadata: { endOffset } },
+          generation: fileGeneration,
+        });
+      expect(await table.getValues("label")).toEqual([expected]);
+    };
+    await run(first, "5s", "request 1");
+    await run(first, "5s", "request 1");
+    await run(first, "10s", "request 2");
+    await run(second, "5s", "request 3");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
 
 test("aiRowByRow stores failed batches and continues", async () => {
   const client = createOllamaClient((prompt) => {

@@ -25,7 +25,7 @@ type AskAIOptions<TResponse = unknown> = {
   generation?: GenerationOptions;
   systemPrompt?: string;
   schemaJson?: unknown;
-  verbose?: boolean;
+  verbose?: boolean | "response";
   includeThoughts?: boolean;
   metrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
@@ -121,7 +121,15 @@ export default async function askAI<TResponse = unknown>(
     options.metrics.totalRequests++;
   }
 
-  if (options.verbose) {
+  if (options.verbose === "response") {
+    const {
+      prompt: _prompt,
+      systemPrompt: _systemPrompt,
+      thoughts: _thoughts,
+      ...details
+    } = result;
+    console.dir(details, { depth: 3 });
+  } else if (options.verbose) {
     if (options.includeThoughts) {
       console.log(result);
     } else {
