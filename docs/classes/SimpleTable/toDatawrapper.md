@@ -8,7 +8,7 @@
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1639](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1639)
+Defined in: [src/class/SimpleTable.ts:1648](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1648)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 

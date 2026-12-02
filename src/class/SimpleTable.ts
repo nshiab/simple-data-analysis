@@ -89,7 +89,8 @@ export default class SimpleTable extends SimpleTableCore {
    * **Caching**: model calls can be slow and costly, so original responses are cached in Journalism AI's `.journalism-cache` folder by default. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable caching.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * Pass a JSON Schema for the response array through `generation.schemaJson`. Convert a Zod array schema with `z.toJSONSchema()`.
+   * Pass a plain JSON Schema object through `generation.schemaJson`. The schema describes an array with one object per input row, even with `batchSize: 1`. Each object's properties match the requested output columns.
+   * If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
    *
    * `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
    *
@@ -100,39 +101,47 @@ export default class SimpleTable extends SimpleTableCore {
    * This method queues the AI processing; requests are sent when an async observer method (like `getData()` or `log()`) is awaited, or when `run()` is called.
    *
    * @example
-   * ```ts
-   * import { z } from "zod";
+   * Restrict an output column to a fixed set of values with `generation.schemaJson`.
+   * This example uses your configured AI provider and model.
    *
-   * // aiRowByRow requests an array of objects, even with batchSize: 1.
-   * // Each object represents one input row and contains the new columns.
-   * const schemaJson = z.toJSONSchema(
-   *   z.array(z.object({ gender: z.enum(["Man", "Woman", "Neutral"]) })),
-   * );
-   * const people = await sdb
-   *   .newTable("people")
-   *   .loadArray([
-   *     { name: "Marie" },
-   *     { name: "John" },
-   *     { name: "Alex" },
-   *   ])
-   *   .aiRowByRow(
-   *     "name",
-   *     "gender",
-   *     `Guess whether it's a "Man" or a "Woman". If it could be both, return "Neutral".`,
-   *     {
-   *       generation: {
-   *         provider: "gemini",
-   *         model: "gemini-3-flash-preview",
-   *         schemaJson,
-   *       },
-   *       batchSize: 10, // Process up to 10 rows per request
-   *       concurrency: 5, // Process up to 5 requests concurrently
-   *       errorColumn: "error", // Store failed rows instead of throwing
-   *       retry: 3, // Retry the batch up to 3 times on failure
-   *       rateLimitPerMinute: 15, // Limit requests to 15 per minute
-   *       verbose: true, // Log detailed information
+   * ```ts
+   * const schemaJson = {
+   *   type: "array",
+   *   items: {
+   *     type: "object",
+   *     properties: {
+   *       gender: { type: "string", enum: ["Man", "Woman", "Neutral"] },
    *     },
-   *   )
+   *     required: ["gender"],
+   *     additionalProperties: false,
+   *   },
+   * };
+   *
+   * await sdb
+   *   .newTable("people")
+   *   .loadArray([{ name: "Marie" }, { name: "John" }, { name: "Alex" }])
+   *   .aiRowByRow("name", "gender", 'Infer gender from name. Use "Neutral" for unisex names.', {
+   *     generation: { schemaJson },
+   *   })
+   *   .log();
+   * ```
+   *
+   * @example
+   * Configure the provider, batching, concurrency, retries, rate limiting, error handling, and verbose logging.
+   *
+   * ```ts
+   * await sdb
+   *   .newTable("people_batched")
+   *   .loadArray([{ name: "Marie" }, { name: "John" }, { name: "Alex" }])
+   *   .aiRowByRow("name", "gender", 'Infer gender from name. Use "Neutral" for unisex names.', {
+   *     generation: { provider: "gemini", model: "gemini-3-flash-preview" },
+   *     batchSize: 10, // Process up to 10 rows per request
+   *     concurrency: 5, // Process up to 5 requests concurrently
+   *     errorColumn: "error", // Store failed rows instead of throwing
+   *     retry: 3, // Retry the batch up to 3 times on failure
+   *     rateLimitPerMinute: 15, // Limit requests to 15 per minute
+   *     verbose: true, // Log detailed information
+   *   })
    *   .log();
    *
    * // Example results:
@@ -225,7 +234,7 @@ export default class SimpleTable extends SimpleTableCore {
       generation?: {
         systemPrompt?: string;
         model?: string;
-        /** JSON Schema describing the response array, for example z.toJSONSchema(z.array(rowSchema)). */
+        /** JSON Schema object describing the response array, with one object per input row. */
         schemaJson?: unknown;
         /** Cache the model response before user processing. Defaults to true. */
         cache?: boolean;

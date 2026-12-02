@@ -1595,7 +1595,7 @@ A boolean indicating whether to include data types when logging a table.
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:420](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L420)
+Defined in: [src/class/SimpleTable.ts:429](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L429)
 
 Generates embeddings for a specified text column and stores the results in a new column.
 
@@ -1773,7 +1773,7 @@ await table
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1223](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1223)
+Defined in: [src/class/SimpleTable.ts:1232](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1232)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1882,7 +1882,7 @@ const averageSalaryByDepartment = await table
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:954](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L954)
+Defined in: [src/class/SimpleTable.ts:963](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L963)
 
 Performs Retrieval-Augmented Generation (RAG) by combining semantic vector search and BM25 full-text search to retrieve the most relevant context, then passing it to an LLM for answering queries. This hybrid approach uses both `aiVectorSimilarity` (embeddings-based) and `bm25` (keyword-based) methods in parallel, fusing their results using Reciprocal Rank Fusion (RRF) before using [journalism-ai](https://nshiab.github.io/journalism-ai/) to generate an answer.
 
@@ -2145,7 +2145,7 @@ const answer = await table.aiRAG(
 
 > **aiRowByRow**(`column`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:220](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L220)
+Defined in: [src/class/SimpleTable.ts:229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L229)
 
 Applies a prompt to the value of each row in a specified column, storing the AI's response in one or more new columns. Requests are processed by a worker pool with configurable batching and concurrency.
 
@@ -2160,7 +2160,8 @@ To manage rate limits, use `batchSize` to process multiple rows per request and 
 **Caching**: model calls can be slow and costly, so original responses are cached in Journalism AI's `.journalism-cache` folder by default. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable caching.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
 
-Pass a JSON Schema for the response array through `generation.schemaJson`. Convert a Zod array schema with `z.toJSONSchema()`.
+Pass a plain JSON Schema object through `generation.schemaJson`. The schema describes an array with one object per input row, even with `batchSize: 1`. Each object's properties match the requested output columns.
+If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
 
 `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
 
@@ -2290,39 +2291,46 @@ The table, so methods can be chained.
 
 ###### Examples
 
-```ts
-import { z } from "zod";
+Restrict an output column to a fixed set of values with `generation.schemaJson`.
+This example uses your configured AI provider and model.
 
-// aiRowByRow requests an array of objects, even with batchSize: 1.
-// Each object represents one input row and contains the new columns.
-const schemaJson = z.toJSONSchema(
-  z.array(z.object({ gender: z.enum(["Man", "Woman", "Neutral"]) })),
-);
-const people = await sdb
-  .newTable("people")
-  .loadArray([
-    { name: "Marie" },
-    { name: "John" },
-    { name: "Alex" },
-  ])
-  .aiRowByRow(
-    "name",
-    "gender",
-    `Guess whether it's a "Man" or a "Woman". If it could be both, return "Neutral".`,
-    {
-      generation: {
-        provider: "gemini",
-        model: "gemini-3-flash-preview",
-        schemaJson,
-      },
-      batchSize: 10, // Process up to 10 rows per request
-      concurrency: 5, // Process up to 5 requests concurrently
-      errorColumn: "error", // Store failed rows instead of throwing
-      retry: 3, // Retry the batch up to 3 times on failure
-      rateLimitPerMinute: 15, // Limit requests to 15 per minute
-      verbose: true, // Log detailed information
+```ts
+const schemaJson = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      gender: { type: "string", enum: ["Man", "Woman", "Neutral"] },
     },
-  )
+    required: ["gender"],
+    additionalProperties: false,
+  },
+};
+
+await sdb
+  .newTable("people")
+  .loadArray([{ name: "Marie" }, { name: "John" }, { name: "Alex" }])
+  .aiRowByRow("name", "gender", 'Infer gender from name. Use "Neutral" for unisex names.', {
+    generation: { schemaJson },
+  })
+  .log();
+```
+
+Configure the provider, batching, concurrency, retries, rate limiting, error handling, and verbose logging.
+
+```ts
+await sdb
+  .newTable("people_batched")
+  .loadArray([{ name: "Marie" }, { name: "John" }, { name: "Alex" }])
+  .aiRowByRow("name", "gender", 'Infer gender from name. Use "Neutral" for unisex names.', {
+    generation: { provider: "gemini", model: "gemini-3-flash-preview" },
+    batchSize: 10, // Process up to 10 rows per request
+    concurrency: 5, // Process up to 5 requests concurrently
+    errorColumn: "error", // Store failed rows instead of throwing
+    retry: 3, // Retry the batch up to 3 times on failure
+    rateLimitPerMinute: 15, // Limit requests to 15 per minute
+    verbose: true, // Log detailed information
+  })
   .log();
 
 // Example results:
@@ -2389,7 +2397,7 @@ await sdb
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:574](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L574)
+Defined in: [src/class/SimpleTable.ts:583](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L583)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -2542,7 +2550,7 @@ await table
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:735](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L735)
+Defined in: [src/class/SimpleTable.ts:744](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L744)
 
 Performs hybrid text search combining vector similarity and BM25 text search using Reciprocal Rank Fusion (RRF).
 
@@ -5122,7 +5130,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2067](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2067)
+Defined in: [src/class/SimpleTable.ts:2076](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2076)
 
 Generates and logs a bar chart to the console.
 
@@ -5210,7 +5218,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2021](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2021)
+Defined in: [src/class/SimpleTable.ts:2030](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2030)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5329,7 +5337,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2115](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2115)
+Defined in: [src/class/SimpleTable.ts:2124](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L2124)
 
 Generates and logs a histogram of a numeric column to the console.
 
@@ -5398,7 +5406,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1943](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1943)
+Defined in: [src/class/SimpleTable.ts:1952](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1952)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5517,7 +5525,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1814](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1814)
+Defined in: [src/class/SimpleTable.ts:1823](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1823)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5587,7 +5595,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1864](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1864)
+Defined in: [src/class/SimpleTable.ts:1873](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1873)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -5674,7 +5682,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1361](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1361)
+Defined in: [src/class/SimpleTable.ts:1370](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1370)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -5763,7 +5771,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1639](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1639)
+Defined in: [src/class/SimpleTable.ts:1648](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1648)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -5847,7 +5855,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1727](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1727)
+Defined in: [src/class/SimpleTable.ts:1736](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1736)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -5937,7 +5945,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1519](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1519)
+Defined in: [src/class/SimpleTable.ts:1528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1528)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
@@ -12846,7 +12854,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1418](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1418)
+Defined in: [src/class/SimpleTable.ts:1427](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1427)
 
 Downloads a file from Google Cloud Storage and loads it into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -12918,7 +12926,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1675](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1675)
+Defined in: [src/class/SimpleTable.ts:1684](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1684)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -12964,7 +12972,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1766](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1766)
+Defined in: [src/class/SimpleTable.ts:1775](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1775)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13012,7 +13020,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1584](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1584)
+Defined in: [src/class/SimpleTable.ts:1593](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1593)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.0/docs/functions/getSheetData.md). Refer to its documentation for more details.
