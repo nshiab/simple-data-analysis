@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.26**](../../index.md)
+[**Simple Data Analysis v6.0.27**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiRowByRow**(`column`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L229)
+Defined in: [src/class/SimpleTable.ts:229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L229)
 
 Applies a prompt to the value of each row in a specified column, storing the AI's response in one or more new columns. Requests are processed by a worker pool with configurable batching and concurrency.
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.26**](../../index.md)
+[**Simple Data Analysis v6.0.27**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1952](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1952)
+Defined in: [src/class/SimpleTable.ts:1952](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1952)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 

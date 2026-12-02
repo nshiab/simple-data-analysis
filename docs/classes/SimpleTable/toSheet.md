@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.26**](../../index.md)
+[**Simple Data Analysis v6.0.27**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.26/src/class/SimpleTable.ts#L1528)
+Defined in: [src/class/SimpleTable.ts:1528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.27/src/class/SimpleTable.ts#L1528)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
