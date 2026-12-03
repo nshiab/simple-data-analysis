@@ -8,7 +8,7 @@
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1882](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1882)
+Defined in: [src/class/SimpleTable.ts:1884](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1884)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.

@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1241](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1241)
+Defined in: [src/class/SimpleTable.ts:1243](https://github.com/nshiab/simple-data-analysis/blob/v6.0.28/src/class/SimpleTable.ts#L1243)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -17,7 +17,7 @@ This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to cal
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
 
-Ollama temperature defaults to 0, while Gemini uses the provider's default. Provider-specific controls live under `generation`.
+The sampling temperature defaults to 0 for Gemini and Ollama. Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the thinking default, set either option to a value your model supports.
 
 **Caching**: model calls can be slow and costly, so Journalism AI caches generated SQL responses in `.journalism-cache` by default. The SQL query still executes against the current table on every call; query results are not cached. Set `generation.cache: false` to disable caching.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
@@ -51,7 +51,7 @@ Optional Gemini or Ollama generation configuration. Use `generation.files` to at
 
 `boolean`
 
-If `true`, includes the AI model's reasoning process in the logged output when using models that support extended thinking. Only relevant when used with thinking-capable models. Defaults to `false`.
+If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
 
 #### outputTable?
 
