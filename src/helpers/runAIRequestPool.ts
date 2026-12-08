@@ -1,3 +1,6 @@
+/** Starts a provider request when the next pacing slot is available. */
+export type ScheduleAIRequest = <T>(start: () => T) => Promise<Awaited<T>>;
+
 type PoolOptions = {
   retry?: number;
   retryCheck?: (error: unknown) => Promise<boolean> | boolean;
@@ -11,7 +14,7 @@ type PoolOptions = {
 
 /** Runs indexed AI request tasks with bounded concurrency and retry handling. */
 export default async function runAIRequestPool<T>(
-  tasks: ((beforeRequest: () => Promise<void>) => Promise<T>)[],
+  tasks: ((scheduleRequest: ScheduleAIRequest) => Promise<T>)[],
   poolSize: number,
   options: PoolOptions = {},
 ): Promise<{
@@ -41,14 +44,18 @@ export default async function runAIRequestPool<T>(
     if (failure) throw failure.error;
   };
 
-  const beforeRequest = async () => {
+  const scheduleRequest = async <T>(start: () => T): Promise<Awaited<T>> => {
     while (true) {
       throwIfStopped();
-      const now = Date.now();
-      const wait = state.nextRequestStart - now;
+      const wait = state.nextRequestStart - Date.now();
       if (wait <= 0) {
-        state.nextRequestStart = now + interval;
-        return;
+        try {
+          return Promise.resolve(start());
+        } finally {
+          // Synchronous preparation can delay dispatch. Start the gap after
+          // this call returns, while its response is still in flight.
+          state.nextRequestStart = Date.now() + interval;
+        }
       }
       await new Promise<void>((resolve) => {
         const finish = () => {
@@ -72,7 +79,7 @@ export default async function runAIRequestPool<T>(
         while (true) {
           throwIfStopped();
           try {
-            results[index] = await tasks[index](beforeRequest);
+            results[index] = await tasks[index](scheduleRequest);
             break;
           } catch (error) {
             throwIfStopped();

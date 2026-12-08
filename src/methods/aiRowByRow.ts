@@ -9,6 +9,7 @@ import type {
 import { snapshotAIOptions } from "../helpers/aiOptions.ts";
 import processAIRowsResponse from "../helpers/processAIRowsResponse.ts";
 import resolveAIProvider from "../helpers/resolveAIProvider.ts";
+import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 
 type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
@@ -139,7 +140,7 @@ async function runAIRowByRow(
           hasAttachment: rowFile !== undefined,
         });
 
-        return (beforeRequest: () => Promise<void>) => {
+        return (scheduleRequest: ScheduleAIRequest) => {
           const generation = rowFile
             ? addRowFile(options.generation, rowFile, batch[0])
             : options.generation;
@@ -151,7 +152,7 @@ async function runAIRowByRow(
             verbose: options.verbose ? "row" : undefined,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
-            beforeRequest,
+            scheduleRequest,
           });
         };
       });

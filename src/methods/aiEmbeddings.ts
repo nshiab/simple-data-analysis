@@ -1,6 +1,7 @@
 import type { SimpleTable } from "../index.ts";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
+import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
 import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
 
@@ -164,7 +165,7 @@ export async function generateEmbeddingColumn(
           import("../helpers/getEmbeddingForProvider.ts"),
           import("../helpers/runAIRequestPool.ts"),
         ]);
-      const tasks = rows.map((row, i) => async (beforeRequest: () => Promise<void>) => {
+      const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
         if (typeof text !== "string") {
           throw new Error(
@@ -179,7 +180,9 @@ export async function generateEmbeddingColumn(
             )})`,
           );
         }
-        return await getEmbeddingForProvider(text, options.embeddings, beforeRequest);
+        return await getEmbeddingForProvider(text, options.embeddings, () =>
+          scheduleRequest(() => undefined),
+        );
       });
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
         stopOnError: options.errorColumn === undefined,
