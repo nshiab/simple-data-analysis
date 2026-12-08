@@ -20,7 +20,7 @@ import { runAIVectorSimilarity } from "./aiVectorSimilarity.ts";
  * ```
  */
 export type HybridSearchTimes = {
-  /** Start of the complete hybrid-search operation. */
+  /** Start time supplied by the caller when passing a timing object. */
   start?: number;
   /** Start of embedding generation or cache loading. */
   embeddingStart?: number;
@@ -181,7 +181,7 @@ async function runHybridSearch(
 
   const embeddingColumn = `${textColumn}_embeddings`;
 
-  // Only generate embeddings if vector search is enabled
+  // Resolve compatible embeddings only for vector search.
   if (enableVectorSearch) {
     validateAIRequestOptions({ concurrency: options.embeddingsConcurrency });
     const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");

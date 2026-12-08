@@ -261,7 +261,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
    * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
-   * @param options.metrics - An object to track cumulative metrics across multiple AI requests. Pass an object with totalCost, totalInputTokens, totalOutputTokens, and totalRequests properties (all initialized to 0). The function will update these values after each request. Note: totalCost is only calculated for Google GenAI models, not for Ollama.
+   * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
    * @returns The table, so methods can be chained.
    * @category AI
    */
@@ -364,9 +364,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Every call generates embeddings from the current text and replaces the output column if it already exists. Unchanged text can reuse cached embedding responses. Call this method again after changing the source text to refresh its embeddings.
    *
-   * If `createIndex` is `true`, an HNSW index will be created on the new column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss). This is useful for speeding up the `aiVectorSimilarity` method. When refreshing an existing embedding column, its managed VSS index is dropped and rebuilt if `createIndex` is `true`.
+   * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
-   * Only the input text and generated vectors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+   * Input text, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -585,7 +585,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
-   * @param options.outputTable - The name of the output table where the results will be stored. If not provided, the current table will be modified. Defaults to `undefined`.
+   * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @returns The table that will contain the similarity results, so methods can be chained.
@@ -667,13 +667,7 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Performs hybrid text search combining vector similarity and BM25 text search using Reciprocal Rank Fusion (RRF).
-   *
-   * This method:
-   * 1. Ensures compatible embeddings exist for the text column
-   * 2. Runs vector similarity search and BM25 text search in parallel
-   * 3. Fuses the results using Reciprocal Rank Fusion to get the best matches
-   * 4. Returns the top results ordered by relevance, replacing the current table unless `outputTable` is specified
+   * Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
    *
    * When vector search is enabled, embedding responses are cached in `.journalism-cache`, and the table with its generated embedding column is cached in `.sda-cache`. Set `embeddings.cache` to `false` to disable both caches.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
@@ -734,7 +728,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @param options.embeddingsConcurrency - The number of concurrent requests to send to the embeddings service. Defaults to `1`.
    * @param options.stemmer - The language stemmer to apply for BM25 word normalization. Supports multiple languages or "none" to disable stemming. Defaults to `'porter'`.
-   * @param options.stopwords - The table containing the stopwords to use for the BM25 FTS index. Supports multiple languages or "none" to disable stopwords. Defaults to "english".
+   * @param options.stopwords - The stopword list for the BM25 full-text index. Use `"english"` (the default), `"none"`, or the name of a custom stopwords table.
    * @param options.ignore - The regular expression of patterns to be ignored for the BM25 FTS index. Defaults to "(\\.|[^a-z])+".
    * @param options.stripAccents - A boolean indicating whether to remove accents for the BM25 FTS index. Defaults to true.
    * @param options.lower - A boolean indicating whether to convert all text to lowercase for the BM25 FTS index. Defaults to true.
@@ -743,10 +737,10 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.conjunctive - If `true`, all terms in the query string must be present in order for a document to be retrieved during the BM25 search. Defaults to `false`.
    * @param options.bm25 - If `true`, includes BM25 text search in the hybrid search. Defaults to `true`.
    * @param options.bm25MinScore - A threshold to filter BM25 results. Only rows with a BM25 score above this value will be included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.bm25ScoreColumn - If provided, a new column with this name will be added to the output table containing the BM25 score for each row.
+   * @param options.bm25ScoreColumn - Adds a column with this name containing the BM25 scores. Rows outside the BM25 results receive `NULL`.
    * @param options.vectorSearch - If `true`, includes vector similarity search in the hybrid search. Defaults to `true`.
    * @param options.vectorMinSimilarity - A threshold between 0.0 and 1.0 to filter out vector search results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.vectorSimilarityColumn - If provided, a new column with this name will be added to the output table containing the vector similarity score (from 0.0 to 1.0) for each row.
+   * @param options.vectorSimilarityColumn - Adds a column with this name containing the vector similarity scores. Rows outside the vector results receive `NULL`.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the search results.
    * @param options.times - An optional object to track timing information. If provided, it will be updated with detailed timing breakdowns (embeddingStart, embeddingEnd, vectorSearchStart, vectorSearchEnd, bm25Start, bm25End). Useful when calling from aiRAG to get combined timing information.
    * @returns The table that will contain the search results, so methods can be chained.
@@ -878,9 +872,9 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Performs Retrieval-Augmented Generation (RAG) by combining semantic vector search and BM25 full-text search to retrieve the most relevant context, then passing it to an LLM for answering queries. This hybrid approach uses both `aiVectorSimilarity` (embeddings-based) and `bm25` (keyword-based) methods in parallel, fusing their results using Reciprocal Rank Fusion (RRF) before using [journalism-ai](https://nshiab.github.io/journalism-ai/) to generate an answer.
+   * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [journalism-ai](https://nshiab.github.io/journalism-ai/) generates an answer using the retrieved identifiers and text.
    *
-   * Internally, this method uses the `hybridSearch` method to retrieve relevant rows. If you want to perform hybrid search without the LLM step (i.e., to get the table of results directly), use `hybridSearch` instead.
+   * Call `hybridSearch` directly to get the table of search results.
    *
    * When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
    *
@@ -942,20 +936,20 @@ export default class SimpleTable extends SimpleTableCore {
    * @param query - The question or query to answer using the retrieved context.
    * @param idColumn - The name of the column containing unique identifiers for each row.
    * @param textColumn - The name of the column containing the text content to search through and use as context.
-   * @param nbResults - The number of most similar rows to retrieve and use as context for the AI.
+   * @param nbResults - The maximum number of retrieved rows to use as context for the AI.
    * @param options - Configuration options for the RAG process.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
-   * @param options.metrics - An object to track cumulative metrics across multiple AI requests. Pass an object with totalCost, totalInputTokens, totalOutputTokens, and totalRequests properties (all initialized to 0). The function will update these values after each request. Note: totalCost is only calculated for Google GenAI models, not for Ollama.
+   * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
    * @param options.embeddingsConcurrency - The number of concurrent requests to send to the embeddings service. Defaults to `1`.
    * @param options.createIndex - If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @param options.stemmer - The language stemmer to apply for BM25 word normalization. Supports multiple languages or "none" to disable stemming. Defaults to `'porter'`.
-   * @param options.stopwords - The table containing the stopwords to use for the BM25 FTS index. Supports multiple languages or "none" to disable stopwords. Defaults to "english".
+   * @param options.stopwords - The stopword list for the BM25 full-text index. Use `"english"` (the default), `"none"`, or the name of a custom stopwords table.
    * @param options.ignore - The regular expression of patterns to be ignored for the BM25 FTS index. Defaults to "(\\.|[^a-z])+".
    * @param options.stripAccents - A boolean indicating whether to remove accents for the BM25 FTS index. Defaults to true.
    * @param options.lower - A boolean indicating whether to convert all text to lowercase for the BM25 FTS index. Defaults to true.
@@ -964,10 +958,10 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.conjunctive - If `true`, all terms in the query string must be present in order for a document to be retrieved during the BM25 search. Defaults to `false`.
    * @param options.bm25 - If `true`, includes BM25 text search in the hybrid search. Defaults to `true`.
    * @param options.bm25MinScore - A threshold to filter BM25 results. Only rows with a BM25 score above this value will be included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.bm25ScoreColumn - If provided, a new column with this name will be added to the output table containing the BM25 score for each row.
+   * @param options.bm25ScoreColumn - The name of an optional BM25 score column in the intermediate search results.
    * @param options.vectorSearch - If `true`, includes vector similarity search in the hybrid search. Defaults to `true`.
    * @param options.vectorMinSimilarity - A threshold between 0.0 and 1.0 to filter out vector search results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.vectorSimilarityColumn - If provided, a new column with this name will be added to the output table containing the vector similarity score (from 0.0 to 1.0) for each row.
+   * @param options.vectorSimilarityColumn - The name of an optional vector similarity score column in the intermediate search results.
    * @returns A promise that resolves to the AI's answer to the query based on the retrieved context.
    * @category AI
    */
@@ -1195,7 +1189,7 @@ export default class SimpleTable extends SimpleTableCore {
    * // AI_KEY=your-gemini-api-key
    * // The AI will generate a query that will be executed, and
    * // the result will replace the existing table.
-   * // If run again, it will use the previous query from the cache.
+   * // Rerunning with the same prompt, table name, column types, and settings can reuse the cached query.
    * // Don't forget to add .journalism-cache to your .gitignore file!
    * const averageSalaryByDepartment = await table
    *   .aiQuery("Give me the average salary by department", {
@@ -1339,15 +1333,15 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * This method uses the `toBucket` function from the
    * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs).
-   * Set `BUCKET_PROJECT` and `BUCKET_NAME` in your `.env` file, or pass
+   * Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
    * `project` and `bucket`.
    * Authentication uses Google Application Default Credentials. To load
    * credentials from a specific JSON file, set `GOOGLE_APPLICATION_CREDENTIALS`
-   * in your `.env` file to that file's path.
+   * to that file's path.
    *
    * @example
    * ```ts
-   * // Set BUCKET_PROJECT and BUCKET_NAME in .env, and configure Google Application Default Credentials.
+   * // Set BUCKET_PROJECT and BUCKET_NAME and configure Google Application Default Credentials.
    * const uri = await sdb
    *   .newTable("results")
    *   .loadData("results.csv")
@@ -1398,18 +1392,18 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * This method uses the `downloadFromBucket` function from the
    * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs).
-   * Set `BUCKET_PROJECT` and `BUCKET_NAME` in your `.env` file, or pass
+   * Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
    * `project` and `bucket`.
    * Authentication uses Google Application Default Credentials. To load
    * credentials from a specific JSON file, set `GOOGLE_APPLICATION_CREDENTIALS`
-   * in your `.env` file to that file's path.
+   * to that file's path.
    *
    * The download and load are queued and run in chain order at the next awaited
    * observer or `run()` call.
    *
    * @example
    * ```ts
-   * // Set BUCKET_PROJECT and BUCKET_NAME in .env, and configure Google Application Default Credentials.
+   * // Set BUCKET_PROJECT and BUCKET_NAME and configure Google Application Default Credentials.
    * await sdb
    *   .newTable("results")
    *   .loadBucket("exports/results.parquet")
@@ -1522,7 +1516,7 @@ export default class SimpleTable extends SimpleTableCore {
    * await table.log();
    * ```
    *
-   * @param sheetUrl - A Google Sheets URL. It can point to a spreadsheet or a specific tab.
+   * @param sheetUrl - A Google Sheets URL. Include the tab's `gid` unless you pass `tabTitle`.
    * @param options - An optional object with configuration options:
    * @param options.mode - Whether to overwrite the tab or append rows. Defaults to `"overwrite"`.
    * @param options.tabTitle - Selects a tab by title instead of using the URL's `gid`.
@@ -1593,7 +1587,7 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
-   * @param sheetUrl - The URL pointing to a specific Google Sheet (e.g., `"https://docs.google.com/spreadsheets/d/.../edit#gid=0"`).
+   * @param sheetUrl - A Google Sheets URL containing the tab's `gid`, such as `"https://docs.google.com/spreadsheets/d/.../edit#gid=0"`.
    * @param options - An optional object with configuration options:
    * @param options.skip - The number of rows to skip from the top of the sheet before reading data. Useful when the sheet contains metadata or headers that should not be included in the data.
    * @param options.apiEmailEnvVar - A custom environment-variable name from which to read the Google service-account email. Defaults to `"GOOGLE_SERVICE_ACCOUNT_EMAIL"`.
@@ -1918,7 +1912,6 @@ export default class SimpleTable extends SimpleTableCore {
    * ]
    * await table
    *   .loadArray(data)
-   *   .convert({ date: "string" }, { datetimeFormat: "%x" })
    *   .logLineChart("date", "value")
    *
    * await table.log();
@@ -1939,7 +1932,6 @@ export default class SimpleTable extends SimpleTableCore {
    * ]
    * await table
    *   .loadArray(data)
-   *   .convert({ date: "string" }, { datetimeFormat: "%x" })
    *   .logLineChart("date", "value", {
    *     smallMultiples: "category",
    *   })
@@ -1953,7 +1945,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.formatX - A function to format the x-axis values for display. It receives the raw x-value as input and should return a string. If the first data point's x value is a Date, it defaults to formatting the date as "YYYY-MM-DD".
    * @param options.formatY - A function to format the y-axis values for display. It receives the raw y-value as input and should return a string.
    * @param options.smallMultiples - The name of a column to create small multiples (also known as facets or trellis charts). Each unique value in this column will generate a separate chart.
-   * @param options.fixedScales - If `true`, all small multiples will share the same y-axis scale. Defaults to `false`.
+   * @param options.fixedScales - If `true`, all small multiples share the same x- and y-axis scales. Defaults to `false`.
    * @param options.smallMultiplesPerRow - The number of small multiples to display per row.
    * @param options.width - The width of the chart in characters.
    * @param options.height - The height of the chart in characters.
@@ -1996,7 +1988,6 @@ export default class SimpleTable extends SimpleTableCore {
    * ]
    * await table
    *   .loadArray(data)
-   *   .convert({ date: "string" }, { datetimeFormat: "%x" })
    *   .logDotChart("date", "value")
    *
    * await table.log();
@@ -2017,7 +2008,6 @@ export default class SimpleTable extends SimpleTableCore {
    * ]
    * await table
    *   .loadArray(data)
-   *   .convert({ date: "string" }, { datetimeFormat: "%x" })
    *   .logDotChart("date", "value", {
    *     smallMultiples: "category",
    *   })
@@ -2031,7 +2021,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.formatX - A function to format the x-axis values for display. It receives the raw x-value as input and should return a string. If the first data point's x value is a Date, it defaults to formatting the date as "YYYY-MM-DD".
    * @param options.formatY - A function to format the y-axis values for display. It receives the raw y-value as input and should return a string.
    * @param options.smallMultiples - The name of a column to create small multiples (also known as facets). Each unique value in this column will generate a separate chart.
-   * @param options.fixedScales - If `true`, all small multiples will share the same y-axis scale. Defaults to `false`.
+   * @param options.fixedScales - If `true`, all small multiples share the same x- and y-axis scales. Defaults to `false`.
    * @param options.smallMultiplesPerRow - The number of small multiples to display per row.
    * @param options.width - The width of the chart in characters.
    * @param options.height - The height of the chart in characters.
@@ -2075,7 +2065,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param values - The name of the column to be used for the values.
    * @param options - An optional object with configuration options:
    * @param options.formatLabels - A function to format the labels. Defaults to converting the label to a string.
-   * @param options.formatValues - A function to format the values. Defaults to converting the value to a string.
+   * @param options.formatValues - A function to format the values. Defaults to `formatNumber` from `@nshiab/journalism-format`.
    * @param options.showPercentages - If `true`, displays the percentage each bar represents relative to the total. Defaults to `false`.
    * @param options.showTotal - If `true`, calculates and displays a total summary row. Defaults to `false`.
    * @param options.totalLabel - Allows customizing the label used for the total row. Defaults to "Total".

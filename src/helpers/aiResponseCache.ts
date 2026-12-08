@@ -14,7 +14,7 @@ export function readAIResponseCache(cacheFile: string): unknown {
   return existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf-8")) : undefined;
 }
 
-/** Removes a model response cached by SDA after validation rejects it. */
+/** Removes a cached model response after response processing rejects it. */
 export function removeAIResponseCache(cacheFile: string): void {
   if (existsSync(cacheFile)) {
     rmSync(cacheFile);
