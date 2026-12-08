@@ -102,24 +102,24 @@ export default async function askAI<TResponse = unknown>(
     }
   }
 
-  // Row processing handles caching above. Both adapters prepare local files
-  // synchronously before dispatching an uncached request.
-  const start = () =>
+  const startOllama = () =>
+    askOllamaAdapter(prompt, {
+      generation: providerGeneration as AskOllamaOptions,
+      systemPrompt,
+      schemaJson,
+      disableCache: Boolean(modelCacheFile),
+      deferValidation: options.processResponse !== undefined,
+    });
+  const result =
     provider === "ollama"
-      ? askOllamaAdapter(prompt, {
-          generation: providerGeneration as AskOllamaOptions,
-          systemPrompt,
-          schemaJson,
-          disableCache: Boolean(modelCacheFile),
-          deferValidation: options.processResponse !== undefined,
-        })
-      : askGeminiAdapter(prompt, {
+      ? await (options.scheduleRequest ? options.scheduleRequest(startOllama) : startOllama())
+      : await askGeminiAdapter(prompt, {
           generation: providerGeneration as AskGeminiOptions,
           systemPrompt,
           schemaJson,
           disableCache: Boolean(modelCacheFile),
+          scheduleRequest: options.scheduleRequest,
         });
-  const result = await (options.scheduleRequest ? options.scheduleRequest(start) : start());
 
   if (options.metrics) {
     options.metrics.totalCost += "estimatedCost" in result ? (result.estimatedCost ?? 0) : 0;

@@ -152,7 +152,7 @@ async function runAIRowByRow(
             verbose: options.verbose ? "row" : undefined,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
-            scheduleRequest,
+            scheduleRequest: options.rateLimitPerMinute === undefined ? undefined : scheduleRequest,
           });
         };
       });

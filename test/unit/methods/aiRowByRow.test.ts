@@ -3,6 +3,7 @@ import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
 import fs, { existsSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { GoogleAuth } from "google-auth-library";
 import { Ollama } from "ollama";
 import type { GenerationOptions } from "../../../src/helpers/aiOptions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -885,6 +886,52 @@ test("aiRowByRow globally spaces provider request starts", async () => {
   assert(starts[2] - starts[1] >= 40);
   await sdb.close();
 });
+
+test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first request", async () => {
+  const bothAuthenticating = Promise.withResolvers<void>();
+  let authenticationCalls = 0;
+  const authenticate = vi
+    .spyOn(GoogleAuth.prototype, "getRequestHeaders")
+    .mockImplementation(async () => {
+      if (++authenticationCalls === 2) bothAuthenticating.resolve();
+      await bothAuthenticating.promise;
+      return new Headers({ authorization: "Bearer offline-test" });
+    });
+  const starts: number[] = [];
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+    starts.push(performance.now());
+    return Promise.resolve(
+      Response.json({ candidates: [{ content: { parts: [{ text: '[{"label":"ready"}]' }] } }] }),
+    );
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("vertex_request_spacing")
+      .loadArray([{ text: "First" }, { text: "Second" }])
+      .aiRowByRow("text", "label", "Label each row.", {
+        generation: {
+          provider: "gemini",
+          vertex: true,
+          project: "offline-test",
+          location: "global",
+          model: "fake-gemini-generation",
+          cache: false,
+        },
+        concurrency: 2,
+        rateLimitPerMinute: 1_200,
+      });
+
+    expect(await table.getValues("label")).toEqual(["ready", "ready"]);
+    expect(authenticate).toHaveBeenCalledTimes(2);
+    expect(starts).toHaveLength(2);
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(45);
+  } finally {
+    authenticate.mockRestore();
+    fetch.mockRestore();
+    await sdb.close();
+  }
+}, 5_000);
 
 test.each([
   ["ollama", "shared"],

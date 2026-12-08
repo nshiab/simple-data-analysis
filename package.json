@@ -57,7 +57,7 @@
     "benchmark": "node benchmarks/run.ts"
   },
   "dependencies": {
-    "@nshiab/journalism-ai": "^3.0.9",
+    "@nshiab/journalism-ai": "^3.0.10",
     "@nshiab/journalism-dataviz": "^1.0.27",
     "@nshiab/journalism-format": "^1.1.12",
     "@nshiab/journalism-google": "^2.0.0",
@@ -69,6 +69,7 @@
   "devDependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
     "@types/node": "24.19.2",
+    "google-auth-library": "10.9.1",
     "typedoc": "0.28.20",
     "typedoc-github-theme": "0.4.0",
     "typedoc-plugin-llms-txt": "0.1.2",
