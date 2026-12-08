@@ -61,13 +61,13 @@
     "@nshiab/journalism-dataviz": "^1.0.27",
     "@nshiab/journalism-format": "^1.1.12",
     "@nshiab/journalism-google": "^2.0.0",
-    "@nshiab/simple-data-analysis-core": "2.1.27",
+    "@nshiab/simple-data-analysis-core": "2.1.28",
     "@observablehq/plot": "^0.6.17",
     "ollama": "^0.6.4",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@duckdb/node-api": "1.5.6-r.1",
+    "@duckdb/node-api": "2.0.1-r.1",
     "@types/node": "24.19.2",
     "typedoc": "0.28.20",
     "typedoc-github-theme": "0.4.0",
