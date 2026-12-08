@@ -239,6 +239,13 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.aiRowByRow("city", "country", "Return the country name.", {
+   *   generation: { credentials: "./generation-service-account.json" },
+   * }).log();
+   * ```
+   *
    * @param columns - The name of an input column or an array of input column names.
    * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
    * @param prompt - The input string to guide the AI's response.
@@ -254,12 +261,12 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
-   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.retry - The number of times to retry the request in case of failure. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
    * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
-   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
+   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy. When `generation.credentials` is set, each batch requests a fresh response.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
    * @returns The table, so methods can be chained.
@@ -292,6 +299,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: boolean;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             webSearch?: boolean;
             files?: {
               path: string;
@@ -316,6 +324,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             webSearch?: never;
             thinkingBudget?: never;
             safetyEnabled?: never;
@@ -418,6 +427,13 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.aiEmbeddings("text", "text_embeddings", {
+   *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+   * }).log();
+   * ```
+   *
    * @param column - The name of the column to be used as input for generating embeddings.
    * @param newColumn - The name of the new column where the generated embeddings will be stored.
    * @param options - Configuration options for the AI request.
@@ -427,7 +443,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
+   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Must be positive and finite. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
    * @param options.errorColumn - Column receiving terminal request errors instead of throwing. Failed embeddings are `NULL`; successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
@@ -451,6 +467,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -463,6 +480,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -475,6 +493,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             ollama?: never;
             contextWindow?: never;
           }
@@ -496,6 +515,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
           };
       createIndex?: boolean;
       overwriteIndex?: boolean;
@@ -574,6 +594,13 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
+   *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+   * }).log();
+   * ```
+   *
    * @param text - The text for which to generate an embedding and find similar content.
    * @param column - The name of the column containing the embeddings to be used for the similarity search.
    * @param nbResults - The maximum number of most similar results to return.
@@ -586,7 +613,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
+   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @returns The table that will contain the similarity results, so methods can be chained.
    * @category AI
@@ -606,6 +633,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -618,6 +646,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -630,6 +659,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             ollama?: never;
             contextWindow?: never;
           }
@@ -651,6 +681,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
           };
       createIndex?: boolean;
       overwriteIndex?: boolean;
@@ -670,6 +701,7 @@ export default class SimpleTable extends SimpleTableCore {
    * Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
    *
    * When vector search is enabled, embedding responses are cached in `.journalism-cache`, and the table with its generated embedding column is cached in `.sda-cache`. Set `embeddings.cache` to `false` to disable both caches.
+   * With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
    * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked embeddings are generated automatically. Managed vector indexes are dropped before replacing existing embeddings.
@@ -715,12 +747,19 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
+   *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+   * }).log();
+   * ```
+   *
    * @param query - The search query text.
    * @param idColumn - The name of the column containing unique identifiers for each row.
    * @param textColumn - The name of the column containing the text content to search through.
    * @param nbResults - The number of most similar rows to retrieve.
    * @param options - Configuration options for the hybrid search.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
+   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @param options.createIndex - If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
@@ -762,6 +801,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -774,6 +814,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -786,6 +827,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             ollama?: never;
             contextWindow?: never;
           }
@@ -807,6 +849,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
           };
       verbose?: boolean;
       createIndex?: boolean;
@@ -933,13 +976,22 @@ export default class SimpleTable extends SimpleTableCore {
    * );
    * ```
    *
+   * @example
+   * ```ts
+   * const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Recipe", 5, {
+   *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+   *   generation: { credentials: "./generation-service-account.json" },
+   * });
+   * console.log(answer);
+   * ```
+   *
    * @param query - The question or query to answer using the retrieved context.
    * @param idColumn - The name of the column containing unique identifiers for each row.
    * @param textColumn - The name of the column containing the text content to search through and use as context.
    * @param nbResults - The maximum number of retrieved rows to use as context for the AI.
    * @param options - Configuration options for the RAG process.
-   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
+   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
@@ -981,6 +1033,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -993,6 +1046,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: never;
             location?: never;
+            credentials?: never;
             ollama?: never;
             contextWindow?: never;
           }
@@ -1005,6 +1059,7 @@ export default class SimpleTable extends SimpleTableCore {
             apiKey?: string;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             ollama?: never;
             contextWindow?: never;
           }
@@ -1026,6 +1081,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
           };
       verbose?: boolean;
       createIndex?: boolean;
@@ -1090,6 +1146,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: boolean;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             webSearch?: boolean;
             files?: {
               path: string;
@@ -1114,6 +1171,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             webSearch?: never;
             thinkingBudget?: never;
             safetyEnabled?: never;
@@ -1125,6 +1183,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: boolean;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             webSearch?: boolean;
             files?: {
               path: string;
@@ -1149,6 +1208,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             webSearch?: never;
             thinkingBudget?: never;
             safetyEnabled?: never;
@@ -1224,10 +1284,17 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.aiQuery("Give me the top 10 employees by salary", {
+   *   generation: { credentials: "./generation-service-account.json" },
+   * }).log();
+   * ```
+   *
    * @param prompt - The input string to guide the AI in generating the SQL query.
    * @param options - Configuration options for the AI request.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
-   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query.
+   * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the query results.
    * @param options.verbose - If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
@@ -1251,6 +1318,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: boolean;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             webSearch?: boolean;
             files?: {
               path: string;
@@ -1275,6 +1343,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             webSearch?: never;
             thinkingBudget?: never;
             safetyEnabled?: never;
@@ -1286,6 +1355,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: boolean;
             project?: string;
             location?: string;
+            credentials?: { email: string; privateKey: string } | string;
             webSearch?: boolean;
             files?: {
               path: string;
@@ -1310,6 +1380,7 @@ export default class SimpleTable extends SimpleTableCore {
             vertex?: never;
             project?: never;
             location?: never;
+            credentials?: never;
             webSearch?: never;
             thinkingBudget?: never;
             safetyEnabled?: never;
@@ -1332,12 +1403,12 @@ export default class SimpleTable extends SimpleTableCore {
    * `.parquet`, `.geojson`, `.geoparquet`, and `.shp.zip`.
    *
    * This method uses the `toBucket` function from the
-   * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs).
+   * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs).
    * Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
    * `project` and `bucket`.
-   * Authentication uses Google Application Default Credentials. To load
-   * credentials from a specific JSON file, set `GOOGLE_APPLICATION_CREDENTIALS`
-   * to that file's path.
+   * Pass `options.credentials` to select a service account for this call.
+   * When omitted, authentication uses Google Application Default Credentials,
+   * including a file configured through `GOOGLE_APPLICATION_CREDENTIALS`.
    *
    * @example
    * ```ts
@@ -1359,6 +1430,7 @@ export default class SimpleTable extends SimpleTableCore {
    *   .toBucket("maps/districts.shp.zip", {
    *     project: "my-project",
    *     bucket: "my-bucket",
+   *     credentials: "./bucket-service-account.json",
    *   });
    * ```
    *
@@ -1366,6 +1438,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options - Upload options.
    * @param options.project - The Google Cloud project ID. Defaults to `BUCKET_PROJECT`.
    * @param options.bucket - The Google Cloud Storage bucket name. Defaults to `BUCKET_NAME`.
+   * @param options.credentials - A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
    * @param options.overwrite - If `true`, replaces an existing object. Cannot be combined with `skip`. Defaults to `false`.
    * @param options.skip - If `true`, skips the upload when the object already exists. Cannot be combined with `overwrite`. Defaults to `false`.
    * @param options.metadata - Metadata object passed to `journalism-google` for the uploaded object.
@@ -1377,6 +1450,7 @@ export default class SimpleTable extends SimpleTableCore {
     options: {
       project?: string;
       bucket?: string;
+      credentials?: { email: string; privateKey: string } | string;
       overwrite?: boolean;
       skip?: boolean;
       metadata?: unknown;
@@ -1391,12 +1465,12 @@ export default class SimpleTable extends SimpleTableCore {
    * `.geojson`, `.geoparquet`, and `.shp.zip`.
    *
    * This method uses the `downloadFromBucket` function from the
-   * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs).
+   * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs).
    * Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
    * `project` and `bucket`.
-   * Authentication uses Google Application Default Credentials. To load
-   * credentials from a specific JSON file, set `GOOGLE_APPLICATION_CREDENTIALS`
-   * to that file's path.
+   * Pass `options.credentials` to select a service account for this call.
+   * When omitted, authentication uses Google Application Default Credentials,
+   * including a file configured through `GOOGLE_APPLICATION_CREDENTIALS`.
    *
    * The download and load are queued and run in chain order at the next awaited
    * observer or `run()` call.
@@ -1418,6 +1492,7 @@ export default class SimpleTable extends SimpleTableCore {
    *   .loadBucket("maps/districts.shp.zip", {
    *     project: "my-project",
    *     bucket: "my-bucket",
+   *     credentials: "./bucket-service-account.json",
    *   })
    *   .log();
    * ```
@@ -1426,6 +1501,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options - Download options.
    * @param options.project - The Google Cloud project ID. Defaults to `BUCKET_PROJECT`.
    * @param options.bucket - The Google Cloud Storage bucket name. Defaults to `BUCKET_NAME`.
+   * @param options.credentials - A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
    * @returns The table, so methods can be chained.
    * @category Loading Data
    */
@@ -1434,6 +1510,7 @@ export default class SimpleTable extends SimpleTableCore {
     options: {
       project?: string;
       bucket?: string;
+      credentials?: { email: string; privateKey: string } | string;
     } = {},
   ): this {
     loadBucket(this, source, options);
@@ -1444,7 +1521,7 @@ export default class SimpleTable extends SimpleTableCore {
 
   /**
    * Writes the table data to a Google Sheet.
-   * This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
+   * This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
    *
    * By default, the selected tab is overwritten and values are written without Google Sheets interpretation.
    *
@@ -1524,9 +1601,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.prepend - Text to add above the header row in overwrite mode.
    * @param options.lastUpdate - If `true`, adds a UTC timestamp. Pass a Canadian time zone to use it for the timestamp. Available only in overwrite mode.
    * @param options.raw - If `true`, writes values without Google Sheets interpretation. Defaults to `true`.
-   * @param options.credentials - Optional Google service-account credentials.
-   * @param options.credentials.email - The Google service-account email.
-   * @param options.credentials.privateKey - The Google service-account private key.
+   * @param options.credentials - A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
    * @returns A promise that resolves to this table after the data has been written to the sheet.
    * @category Exporting Data
    */
@@ -1548,10 +1623,7 @@ export default class SimpleTable extends SimpleTableCore {
         | "Canada/Saskatchewan"
         | "Canada/Yukon";
       raw?: boolean;
-      credentials?: {
-        email: string;
-        privateKey: string;
-      };
+      credentials?: { email: string; privateKey: string } | string;
     } = {},
   ): Promise<this> {
     await toSheet(this, sheetUrl, options);
@@ -1560,9 +1632,10 @@ export default class SimpleTable extends SimpleTableCore {
 
   /**
    * Loads data from a Google Sheet into the table.
-   * This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.0/docs/functions/getSheetData.md). Refer to its documentation for more details.
+   * This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.4/docs/functions/getSheetData.md). Refer to its documentation for more details.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `GOOGLE_SERVICE_ACCOUNT_EMAIL` (for example, `"service-account@example.iam.gserviceaccount.com"`) with `GOOGLE_PRIVATE_KEY` (for example, `"-----BEGIN PRIVATE KEY-----\n..."`). Alternatively, set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON path (for example, `"./service-account.json"`).
+   * Pass `options.credentials` to select a service account for this call.
    * The download is queued and runs in chain order at the next awaited observer or `run()` call.
    *
    * @example
@@ -1587,11 +1660,19 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * ```ts
+   * await table.loadSheet("https://docs.google.com/spreadsheets/d/.../edit#gid=0", {
+   *   credentials: "./sheets-service-account.json",
+   * }).log();
+   * ```
+   *
    * @param sheetUrl - A Google Sheets URL containing the tab's `gid`, such as `"https://docs.google.com/spreadsheets/d/.../edit#gid=0"`.
    * @param options - An optional object with configuration options:
    * @param options.skip - The number of rows to skip from the top of the sheet before reading data. Useful when the sheet contains metadata or headers that should not be included in the data.
    * @param options.apiEmailEnvVar - A custom environment-variable name from which to read the Google service-account email. Defaults to `"GOOGLE_SERVICE_ACCOUNT_EMAIL"`.
    * @param options.apiKeyEnvVar - A custom environment-variable name from which to read the Google service-account private key. Defaults to `"GOOGLE_PRIVATE_KEY"`.
+   * @param options.credentials - A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
    * @returns The table, so methods can be chained.
    * @category Loading Data
    */
@@ -1601,6 +1682,7 @@ export default class SimpleTable extends SimpleTableCore {
       skip?: number;
       apiEmailEnvVar?: string;
       apiKeyEnvVar?: string;
+      credentials?: { email: string; privateKey: string } | string;
     } = {},
   ): this {
     loadSheet(this, sheetUrl, options);

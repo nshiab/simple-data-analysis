@@ -109,7 +109,7 @@ async function runAIEmbeddings(
     newColumn,
     identity,
     () => generateEmbeddingColumn(simpleTable, column, newColumn, options),
-    { reuseExisting: false },
+    { reuseExisting: false, recordProvenance: options.embeddings?.credentials === undefined },
   );
 
   if (options.createIndex) {

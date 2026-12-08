@@ -4,6 +4,7 @@ import type {
   getEmbedding,
   getEmbeddingIdentity,
 } from "@nshiab/journalism-ai";
+import resolveAIProvider, { type AIProvider } from "./resolveAIProvider.ts";
 
 /** Canonical embedding identity returned by the installed provider library. */
 export type EmbeddingIdentity = ReturnType<typeof getEmbeddingIdentity>;
@@ -66,6 +67,8 @@ type GeminiGenerationOptions = AskGeminiOptions & {
 type OllamaGenerationOptions = AskOllamaOptions & {
   /** Selects Ollama for generation. */
   provider?: "ollama" | undefined;
+  /** Google service-account credentials require Vertex AI. */
+  credentials?: never;
 };
 
 /**
@@ -185,6 +188,18 @@ function cloneAIOptionValue(
  */
 export function snapshotAIOptions<T extends object>(options: T): T {
   return cloneAIOptionValue(options, undefined, new WeakMap()) as T;
+}
+
+/** Resolves the provider, treating explicit service-account credentials as Vertex AI. */
+export function resolveGenerationProvider(generation?: GenerationOptions): AIProvider {
+  const provider = generation?.provider;
+  if (generation?.credentials !== undefined) {
+    if (provider === "ollama") {
+      throw new Error("Vertex AI credentials cannot be used with Ollama.");
+    }
+    return "gemini";
+  }
+  return provider ?? resolveAIProvider();
 }
 
 /** Removes SDA's provider discriminator before calling journalism-ai. */

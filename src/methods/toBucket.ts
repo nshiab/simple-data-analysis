@@ -3,13 +3,7 @@ import classifyBucketFile from "../helpers/classifyBucketFile.ts";
 import withTemporaryDirectory from "../helpers/withTemporaryDirectory.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
-type ToBucketOptions = {
-  project?: string;
-  bucket?: string;
-  overwrite?: boolean;
-  skip?: boolean;
-  metadata?: unknown;
-};
+type ToBucketOptions = NonNullable<Parameters<SimpleTable["toBucket"]>[1]>;
 
 export default async function toBucket(
   table: SimpleTable,
@@ -36,9 +30,11 @@ export default async function toBucket(
     }
 
     const { toBucket: uploadToBucket } = await import("@nshiab/journalism-google");
+    const { credentials } = options;
     return await uploadToBucket(localFile, destination, {
       project: options.project,
       bucket: options.bucket,
+      ...(credentials === undefined ? {} : { credentials }),
       overwrite: options.overwrite,
       skip: options.skip,
       metadata: options.metadata,

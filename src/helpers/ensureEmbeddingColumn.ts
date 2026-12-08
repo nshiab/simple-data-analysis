@@ -122,7 +122,7 @@ async function writeMetadata(
  * @param embeddingColumn SDA-managed vector column.
  * @param identity Canonical upstream embedding identity for the request.
  * @param generate Regenerates the managed column when reuse is unsafe.
- * @param options Controls whether compatible existing vectors may be reused.
+ * @param options Controls whether compatible existing vectors may be reused and whether their provenance is recorded.
  * @returns Whether the existing vectors were reused or regenerated.
  * @internal
  */
@@ -132,20 +132,21 @@ export default async function ensureEmbeddingColumn(
   embeddingColumn: string,
   identity: EmbeddingIdentity,
   generate: () => Promise<void>,
-  options: { reuseExisting?: boolean } = {},
+  options: { reuseExisting?: boolean; recordProvenance?: boolean } = {},
 ): Promise<"reused" | "generated"> {
+  const recordProvenance = options.recordProvenance !== false;
   const identityJson = JSON.stringify(identity);
   await ensureMetadataTable(table);
 
   const columnExists = await table.hasColumn(embeddingColumn);
-  const metadata = await readMetadata(table, embeddingColumn);
-  if (options.reuseExisting !== false && columnExists && metadata !== undefined) {
-    const dimensions = await getDimensions(table, embeddingColumn);
+  if (recordProvenance && options.reuseExisting !== false && columnExists) {
+    const metadata = await readMetadata(table, embeddingColumn);
     if (
+      metadata !== undefined &&
       metadata.schema_version === METADATA_SCHEMA_VERSION &&
       metadata.source_column === sourceColumn &&
       metadata.identity_json === identityJson &&
-      metadata.dimensions === dimensions
+      metadata.dimensions === (await getDimensions(table, embeddingColumn))
     ) {
       return "reused";
     }
@@ -164,7 +165,9 @@ export default async function ensureEmbeddingColumn(
       )} in table ${quoteIdentifier(table.name)}.`,
     );
   }
-  const dimensions = await getDimensions(table, embeddingColumn);
-  await writeMetadata(table, sourceColumn, embeddingColumn, identityJson, dimensions);
+  if (recordProvenance) {
+    const dimensions = await getDimensions(table, embeddingColumn);
+    await writeMetadata(table, sourceColumn, embeddingColumn, identityJson, dimensions);
+  }
   return "generated";
 }

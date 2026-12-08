@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { quoteIdentifier } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
 import hybridSearch, { type HybridSearchOptions } from "./hybridSearch.ts";
-import type { AIRequestMetrics, UnstructuredGenerationOptions } from "../helpers/aiOptions.ts";
+import {
+  type AIRequestMetrics,
+  snapshotAIOptions,
+  type UnstructuredGenerationOptions,
+} from "../helpers/aiOptions.ts";
 
 /**
  * Options for retrieval and the final generation request in `aiRAG`.
@@ -30,7 +36,7 @@ export default async function aiRAG(
   nbResults: number,
   options: AIRAGOptions = {},
 ) {
-  const { generation, includeThoughts, metrics, ...searchOptions } = options;
+  const { generation, includeThoughts, metrics, ...searchOptions } = snapshotAIOptions(options);
   const times = {
     start: Date.now(),
     embeddingStart: 0,
@@ -45,18 +51,30 @@ export default async function aiRAG(
 
   const searchResultsTable = hybridSearch(table, query, idColumn, textColumn, nbResults, {
     ...searchOptions,
-    outputTable: `${table.name}_rag_search_results`,
+    outputTable: `_sda_rag_search_results_${randomUUID().replaceAll("-", "")}`,
     times,
   });
 
-  searchResultsTable.selectColumns([idColumn, textColumn]);
-
-  // Get the retrieved data
-  const retrievedData = (await searchResultsTable.getData()) as {
-    [key: string]: string;
-  }[];
-
-  // Clean up the temporary table
+  let retrievedData: { [key: string]: string }[];
+  try {
+    retrievedData = (await searchResultsTable.selectColumns([idColumn, textColumn]).getData()) as {
+      [key: string]: string;
+    }[];
+  } catch (error) {
+    // Cleanup can flush pending work. Leave a requeued search alone if an earlier operation failed.
+    if (searchResultsTable.pendingOps.length === 0) {
+      try {
+        // Core can deregister the result handle only after dropping its physical table.
+        await table.sdb.customQuery(
+          `CREATE TABLE IF NOT EXISTS ${quoteIdentifier(searchResultsTable.name)} (_placeholder BOOLEAN);`,
+        );
+        await searchResultsTable.removeTable();
+      } catch {
+        // Preserve the original retrieval error if cleanup also fails.
+      }
+    }
+    throw error;
+  }
   await searchResultsTable.removeTable();
 
   if (searchOptions.verbose) {

@@ -4,10 +4,7 @@ import classifyBucketFile from "../helpers/classifyBucketFile.ts";
 import withTemporaryDirectory from "../helpers/withTemporaryDirectory.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
-type LoadBucketOptions = {
-  project?: string;
-  bucket?: string;
-};
+type LoadBucketOptions = NonNullable<Parameters<SimpleTable["loadBucket"]>[1]>;
 
 export default function loadBucket(
   table: SimpleTable,
@@ -15,18 +12,19 @@ export default function loadBucket(
   options: LoadBucketOptions = {},
 ): SimpleTable {
   const file = classifyBucketFile(source);
-  options = structuredClone(options);
+  const { credentials, ...bucketOptions } = structuredClone(options);
 
   queueAsyncBarrier(table, {
     method: "loadBucket()",
-    parameters: { source, options },
+    parameters: { source, options: bucketOptions },
     execute: async () => {
       await withTemporaryDirectory("sda-bucket-download-", async (directory) => {
         const localFile = join(directory, basename(source));
         const { downloadFromBucket } = await import("@nshiab/journalism-google");
         await downloadFromBucket(source, localFile, {
-          project: options.project,
-          bucket: options.bucket,
+          project: bucketOptions.project,
+          bucket: bucketOptions.bucket,
+          ...(credentials === undefined ? {} : { credentials }),
         });
 
         if (file.kind === "data") {

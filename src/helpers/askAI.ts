@@ -6,12 +6,12 @@ import {
   removeAIResponseCache,
   writeAIResponseCache,
 } from "./aiResponseCache.ts";
-import resolveAIProvider from "./resolveAIProvider.ts";
 import {
   type AIRequestMetrics,
   type AskGeminiOptions,
   type AskOllamaOptions,
   type GenerationOptions,
+  resolveGenerationProvider,
   withoutProvider,
 } from "./aiOptions.ts";
 import askGeminiAdapter from "./askGeminiAdapter.ts";
@@ -37,7 +37,7 @@ export default async function askAI<TResponse = unknown>(
   prompt: string,
   options: AskAIOptions<TResponse> = {},
 ): Promise<TResponse> {
-  const provider = options.generation?.provider ?? resolveAIProvider();
+  const provider = resolveGenerationProvider(options.generation);
   const generationOptions = options.generation ? withoutProvider(options.generation) : {};
   const schemaJson = options.schemaJson ?? generationOptions.schemaJson;
   const systemPrompt = options.systemPrompt ?? generationOptions.systemPrompt;
@@ -50,8 +50,11 @@ export default async function askAI<TResponse = unknown>(
     console.log(`\nPrompt:\n${promptWithSchema}\n\nSystem prompt:\n${systemPrompt ?? ""}`);
   }
 
+  // The SDA cache writes only after processing succeeds and has no account scope.
+  const credentialedProcessing =
+    options.generation?.credentials !== undefined && options.processResponse !== undefined;
   const modelCacheFile =
-    generationOptions.cache !== false && options.processResponse
+    !credentialedProcessing && generationOptions.cache !== false && options.processResponse
       ? getAIResponseCacheFile({
           provider,
           prompt: promptWithSchema,
@@ -117,7 +120,7 @@ export default async function askAI<TResponse = unknown>(
           generation: providerGeneration as AskGeminiOptions,
           systemPrompt,
           schemaJson,
-          disableCache: Boolean(modelCacheFile),
+          disableCache: Boolean(modelCacheFile) || credentialedProcessing,
           scheduleRequest: options.scheduleRequest,
         });
 
