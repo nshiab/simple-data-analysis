@@ -2093,6 +2093,7 @@ export default class SimpleTable extends SimpleTableCore {
 
   /**
    * Generates and logs a histogram of a numeric column to the console.
+   * Each bin includes its lower bound, and the final bin also includes its upper bound.
    *
    * @example
    * // Basic histogram of the 'temperature' column

@@ -11,46 +11,62 @@ export default async function logHistogram(
   } = {},
 ) {
   const bins = options.bins ?? 10;
-  const formatLabels = options.formatLabels ?? ((a, b) => `[${a} | ${b})`);
 
   const data = await simpleTable.sdb.customQuery(
     `
 WITH params AS (
-  SELECT 
-    ${bins} AS N_BINS,
-    min("${values}") AS min_distance,
-    max("${values}") AS max_distance,
+  SELECT
+    ${bins} - 1 AS last_bin,
+    min("${values}") AS min_value,
+    max("${values}") AS max_value,
     (max("${values}") - min("${values}")) / ${bins} AS bin_size
   FROM "${simpleTable.name}"
 ),
-histogram AS (
-  SELECT 
-    floor(("${values}" - min_distance) / bin_size) AS bin_number,
-    min_distance + floor(("${values}" - min_distance) / bin_size) * bin_size AS bin_start,
-    min_distance + (floor(("${values}" - min_distance) / bin_size) + 1) * bin_size AS bin_end,
-    CAST(count(*) AS INTEGER) AS frequency
-  FROM "${simpleTable.name}", params
-  WHERE "${values}" >= min_distance AND "${values}" < max_distance
-  GROUP BY 1, 2, 3
+bin_numbers AS (
+  SELECT
+    params.*,
+    CASE
+      WHEN data."${values}" = params.max_value THEN params.last_bin
+      ELSE least(
+        floor((data."${values}" - params.min_value) / params.bin_size),
+        params.last_bin
+      )
+    END AS bin_number
+  FROM "${simpleTable.name}" AS data CROSS JOIN params
+  WHERE data."${values}" IS NOT NULL
 )
-SELECT 
-  bin_start,
-  bin_end,
-  frequency
-FROM histogram
-ORDER BY bin_start;`,
+SELECT
+  min_value + bin_number * bin_size AS bin_start,
+  CASE
+    WHEN bin_number = last_bin THEN max_value
+    ELSE min_value + (bin_number + 1) * bin_size
+  END AS bin_end,
+  bin_number = last_bin AS includes_end,
+  CAST(count(*) AS INTEGER) AS frequency
+FROM bin_numbers
+GROUP BY bin_number, last_bin, min_value, max_value, bin_size
+ORDER BY bin_number;`,
     { returnData: true },
   );
 
+  const histogram = data as {
+    bin_start: number;
+    bin_end: number;
+    includes_end: boolean;
+    frequency: number;
+  }[];
   const { logBarChart } = await import("@nshiab/journalism-dataviz");
   logBarChart(
-    (data as { [key: string]: unknown }[]).map((d) => ({
-      binRange: formatLabels(
-        parseFloat((d.bin_start as number).toFixed(10)),
-        parseFloat((d.bin_end as number).toFixed(10)),
-      ),
-      frequency: d.frequency,
-    })),
+    histogram.map((bin) => {
+      const start = parseFloat(bin.bin_start.toFixed(10));
+      const end = parseFloat(bin.bin_end.toFixed(10));
+      return {
+        binRange: options.formatLabels
+          ? options.formatLabels(start, end)
+          : `[${start} | ${end}${bin.includes_end ? "]" : ")"}`,
+        frequency: bin.frequency,
+      };
+    }),
     "binRange",
     "frequency",
     {
