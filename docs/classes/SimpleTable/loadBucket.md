@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1438](https://github.com/nshiab/simple-data-analysis/blob/v6.0.30/src/class/SimpleTable.ts#L1438)
+Defined in: [src/class/SimpleTable.ts:1438](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L1438)
 
 Downloads a file from Google Cloud Storage and loads it into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,

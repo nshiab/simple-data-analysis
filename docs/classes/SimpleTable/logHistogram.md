@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2135](https://github.com/nshiab/simple-data-analysis/blob/v6.0.30/src/class/SimpleTable.ts#L2135)
+Defined in: [src/class/SimpleTable.ts:2135](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L2135)
 
 Generates and logs a histogram of a numeric column to the console.
 

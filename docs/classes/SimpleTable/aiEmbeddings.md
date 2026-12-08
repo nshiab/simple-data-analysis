@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:440](https://github.com/nshiab/simple-data-analysis/blob/v6.0.30/src/class/SimpleTable.ts#L440)
+Defined in: [src/class/SimpleTable.ts:440](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L440)
 
 Generates embeddings for a specified text column and stores the results in a new column.
 

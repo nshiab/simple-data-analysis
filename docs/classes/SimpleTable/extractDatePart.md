@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **extractDatePart**(`column`, `parts`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4839](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L4839)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4839](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L4839)
 
 Extracts one or more components from a temporal column into new columns.
 Pass a single part to create a column with that part's name, or pass an

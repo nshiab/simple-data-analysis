@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **cache**(`compute`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9477](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L9477)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9477](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L9477)
 
 Caches the results of computations in `./.sda-cache`.
 You should add `./.sda-cache` to your `.gitignore` file.
@@ -17,10 +17,10 @@ Callback code and function/class inputs ignore comments, indentation, and
 line wrapping where safe.
 
 `cache()` automatically tracks whether earlier SDA operations changed the
-table. It also records every other already registered `SimpleTable` read
-through `SimpleTable` methods while `compute` runs and invalidates the
-cached step when any of their generations change. Tables created inside
-`compute` are part of the computation itself and are not dependencies.
+table. It also tracks existing tables read through `SimpleTable` methods,
+including those opened with `getTable()` inside `compute`. A change to any
+tracked table invalidates the cached step. Tables created inside `compute`
+are part of the computation itself and are not dependencies.
 
 Inside `compute`, you may modify the table being cached and create or
 modify temporary tables, provided you remove them before the callback

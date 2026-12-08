@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getData**(`options?`): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8149](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L8149)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8149](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L8149)
 
 Returns the data from the table as an array of objects, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -91,7 +91,7 @@ const preview = await table.getData({ limit: 2 });
 await sdb.customQuery(`CREATE TABLE nested_example AS SELECT
   [42::BIGINT, 9007199254740993::BIGINT] AS ids,
   {'count': 2::INTEGER, 'amount': 123.450::DECIMAL(6,3)} AS details`);
-const nested = sdb.newTable("nested_example");
+const nested = await sdb.getTable("nested_example");
 const rows = await nested.getData();
 // [{ ids: ["42", "9007199254740993"], details: { count: 2, amount: "123.450" } }]
 await nested.log();

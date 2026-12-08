@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **run**(): `Promise`\<`SimpleDB`\<`SimpleTable`\>\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1009](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleDB.ts#L1009)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1002](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleDB.ts#L1002)
 
 Executes all queued methods across every table in the database. Sync
 builder methods (like `filter()` or `convert()`) only queue their

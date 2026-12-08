@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.30**](../../index.md)
+[**Simple Data Analysis v6.0.31**](../../index.md)
 
 ***
 
@@ -8,12 +8,15 @@
 
 > **customQuery**(`query`, `options?`): `Promise`\<`object`[] \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:871](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleDB.ts#L871)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:864](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleDB.ts#L864)
 
 Executes a custom SQL query directly against the DuckDB instance.
 With the default `SimpleDB.expressionSyntax: "js"`, queries support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
 Queries run in UTC. When data is returned, temporal values use the same
 JavaScript representations as `SimpleTable.getData()`.
+
+Pending table operations run before the SQL query. For a table created
+by the query, `getTable()` returns a `SimpleTable` instance.
 
 `customQuery()` bypasses the dependency and table-generation tracking used
 by `SimpleTable.cache()`. Reading or changing a table with `customQuery()`
@@ -54,8 +57,11 @@ A promise that resolves to the query result as an array of objects if `returnDat
 ## Examples
 
 ```ts
-// Execute a query without returning data
-await sdb.customQuery("CREATE TABLE young_employees AS SELECT * FROM employees WHERE age > 30");
+// Create a table with SQL, then retrieve and log it
+sdb.newTable("observations").loadArray([{ year: 2024, value: 0 }]);
+await sdb.customQuery("CREATE TABLE annual AS SELECT * FROM observations");
+const annual = await sdb.getTable("annual");
+await annual.log();
 ```
 
 ```ts
