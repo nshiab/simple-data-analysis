@@ -204,13 +204,14 @@ async function runHybridSearch(
         await generateEmbeddingColumn(table, textColumn, embeddingColumn, embeddingOptions);
       };
       const identity = getEmbeddingIdentity(options.embeddings);
+      const hasCredentials = options.embeddings?.credentials !== undefined;
       const embeddingStatus = await ensureEmbeddingColumn(
         table,
         textColumn,
         embeddingColumn,
         identity,
         async () => {
-          if (options.embeddings?.cache === false) {
+          if (hasCredentials || options.embeddings?.cache === false) {
             await computeEmbeddings();
             return;
           }
@@ -226,6 +227,8 @@ async function runHybridSearch(
           });
           await table.cache(computeEmbeddings);
         },
+        // The provider identity describes the vector space without the service account.
+        { recordProvenance: !hasCredentials },
       );
 
       if (options.verbose) {

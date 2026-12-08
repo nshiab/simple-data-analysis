@@ -6,9 +6,8 @@ import type {
   AskOllamaOptions,
   GenerationOptions,
 } from "../helpers/aiOptions.ts";
-import { snapshotAIOptions } from "../helpers/aiOptions.ts";
+import { resolveGenerationProvider, snapshotAIOptions } from "../helpers/aiOptions.ts";
 import processAIRowsResponse from "../helpers/processAIRowsResponse.ts";
-import resolveAIProvider from "../helpers/resolveAIProvider.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 
 type AIRow = { [key: string]: unknown };
@@ -37,7 +36,7 @@ function addRowFile(
     throw new Error(`File column ${JSON.stringify(file.column)} must contain a non-empty path.`);
   }
 
-  const provider = generation?.provider ?? resolveAIProvider();
+  const provider = resolveGenerationProvider(generation);
   const { type, videoMetadata } = file;
   if (provider === "ollama") {
     if ((type !== "image" && type !== "text") || isRemotePath(path)) {
