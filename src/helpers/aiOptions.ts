@@ -18,7 +18,7 @@ export type EmbeddingIdentity = ReturnType<typeof getEmbeddingIdentity>;
  */
 export type AskGeminiOptions = Omit<
   NonNullable<Parameters<typeof askGemini>[1]>,
-  "geminiParameters"
+  "geminiParameters" | "scheduleRequest"
 > & { geminiParameters?: unknown };
 
 /**
