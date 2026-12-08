@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1381](https://github.com/nshiab/simple-data-analysis/blob/v6.0.29/src/class/SimpleTable.ts#L1381)
+Defined in: [src/class/SimpleTable.ts:1381](https://github.com/nshiab/simple-data-analysis/blob/v6.0.30/src/class/SimpleTable.ts#L1381)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,

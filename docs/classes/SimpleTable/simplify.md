@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,9 +8,9 @@
 
 > **simplify**(`tolerance`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8929](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L8929)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8935](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L8935)
 
-Simplifies geometries while preserving their overall coverage. A higher tolerance results in more significant simplification.
+Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
 
 ## Parameters
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **centroid**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8955](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L8955)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8961](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L8961)
 
 Computes the centroid of geometries.
 The values are returned in the SRS unit of the input geometries.

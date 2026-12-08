@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:974](https://github.com/nshiab/simple-data-analysis/blob/v6.0.29/src/class/SimpleTable.ts#L974)
+Defined in: [src/class/SimpleTable.ts:974](https://github.com/nshiab/simple-data-analysis/blob/v6.0.30/src/class/SimpleTable.ts#L974)
 
 Performs Retrieval-Augmented Generation (RAG) by combining semantic vector search and BM25 full-text search to retrieve the most relevant context, then passing it to an LLM for answering queries. This hybrid approach uses both `aiVectorSimilarity` (embeddings-based) and `bm25` (keyword-based) methods in parallel, fusing their results using Reciprocal Rank Fusion (RRF) before using [journalism-ai](https://nshiab.github.io/journalism-ai/) to generate an answer.
 

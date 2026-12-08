@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,12 +8,13 @@
 
 > **writeDB**(`file`, `options?`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:970](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleDB.ts#L970)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:978](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleDB.ts#L978)
 
 Exports a snapshot of the current database after executing pending work.
 Does not change the working database or where subsequent changes persist.
 DuckDB outputs (`.db` and `.duckdb`) preserve database objects and embed SDA
-index definitions in the reserved `__sda` schema.
+index definitions in the reserved `__sda` schema. They use the latest storage
+format supported by the bundled DuckDB version.
 
 SQLite output (`.sqlite`) materializes main-schema tables and views as
 tables. It does not preserve DuckDB schemas, indexes, constraints, or SDA

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,10 +8,12 @@
 
 > **loadGeoData**(`file`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:903](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L903)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:905](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L905)
 
 Loads geospatial data from an external file or URL into the table.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
+
+A local `.zip` or `.shp.zip` archive can be read directly.
 
 ## Parameters
 
@@ -77,7 +79,7 @@ await table.loadGeoData("./some-data/some-data.shp", { toEPSG4326: true }).log()
 
 ```ts
 // Load geospatial data from a zipped shapefile and reproject to EPSG:4326 (WGS84)
-await table.loadGeoData("./some-data.shp.zip", { toEPSG4326: true }).log();
+await table.loadGeoData("./some-data.zip", { toEPSG4326: true }).log();
 ```
 
 ```ts

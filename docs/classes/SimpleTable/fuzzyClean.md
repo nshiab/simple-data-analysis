@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **fuzzyClean**(`column`, `newColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5111](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L5111)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5114](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5114)
 
 Normalizes string values in a column by detecting fuzzy duplicates and replacing them with a single canonical value.
 
@@ -16,8 +16,9 @@ Similar strings are grouped into clusters. Matching is transitive: if `"New York
 `"New Yorke"` is similar to `"New Yorkk"`, all three land in the same cluster even if `"New York"` and `"New Yorkk"`
 would not match directly. Each cluster is then collapsed to one representative value based on the `strategy` option.
 
-Similarity is computed using the [rapidfuzz](https://query.farm/duckdb_extension_rapidfuzz) DuckDB community extension,
-which is installed and loaded automatically.
+Similarity is computed using the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
+DuckDB extension, which is installed and loaded automatically. It scores non-ASCII text by
+character.
 
 ## Parameters
 

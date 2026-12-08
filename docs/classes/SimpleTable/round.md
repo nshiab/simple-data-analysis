@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,9 +8,11 @@
 
 > **round**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5970](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L5970)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5975](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5975)
 
 Rounds numeric values in specified columns.
+
+Floating-point rounding uses the stored binary value.
 
 ## Parameters
 
@@ -40,13 +42,13 @@ An optional integer specifying the number of decimal places, or an object with c
 
 `number`
 
-The number of decimal places to round to. Defaults to `0` (rounds to the nearest integer).
+The number of decimal places for the `"round"` method. Defaults to `0` (rounds to the nearest integer).
 
 ##### method?
 
 `"round"` \| `"ceiling"` \| `"floor"`
 
-The rounding method to use: `"round"` (rounds to the nearest integer, with halves rounding up), `"ceiling"` (rounds up to the nearest integer), or `"floor"` (rounds down to the nearest integer). Defaults to `"round"`.
+The rounding method to use. `"round"` rounds to the requested number of decimal places, with exact halfway values rounded away from zero. `"ceiling"` rounds up to an integer and `"floor"` rounds down to an integer. Defaults to `"round"`.
 
 ## Returns
 

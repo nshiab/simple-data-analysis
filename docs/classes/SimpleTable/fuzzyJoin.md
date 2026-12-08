@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,11 +8,12 @@
 
 > **fuzzyJoin**(`rightTable`, `leftColumn`, `rightColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5036](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L5036)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5038](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5038)
 
 Performs a fuzzy left join between this table (considered the left table) and another table
-(the right table) based on string similarity between two text columns. Uses the
-[rapidfuzz](https://query.farm/duckdb_extension_rapidfuzz) DuckDB community extension.
+(the right table) based on string similarity between two text columns. The
+[RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
+installed and loaded automatically. It scores non-ASCII text by character.
 
 If a similarity score column is added to the results, the rows will be ordered alphabetically by the left column, and then by descending similarity score within each group of identical left column values. Otherwise, the rows will be order alphabetically by the left column and then by the right column.
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.29**](../../index.md)
+[**Simple Data Analysis v6.0.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **stream**(`options?`): `AsyncGenerator`\<\{\[`key`: `string`\]: `unknown`; \}, `void`, `undefined`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8189](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L8189)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8195](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L8195)
 
 Streams the table rows one by one as an async iterator, without
 materializing the whole table in memory. Values are converted to
@@ -16,8 +16,9 @@ JavaScript types the same way as `getData()`.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
 
 The underlying DuckDB result is streamed chunk by chunk, so tables
-larger than the available memory can be iterated. Avoid running other
-queries on the same database while iterating.
+larger than the available memory can be iterated. A `for await...of` loop
+closes the stream automatically, even if you break early. Run other
+queries on the same database after the loop ends.
 
 ## Parameters
 
