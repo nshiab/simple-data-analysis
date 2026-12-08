@@ -128,7 +128,7 @@ test("reprocesses a cached raw response with the current callback", async () => 
   process.chdir(temporaryDirectory);
   try {
     let calls = 0;
-    let beforeRequests = 0;
+    let scheduledRequests = 0;
     const client = new Ollama();
     client.chat = (() => {
       calls++;
@@ -152,9 +152,9 @@ test("reprocesses a cached raw response with the current callback", async () => 
       processResponse: (response) => ({
         value: `${(response as { value: string }).value}-first`,
       }),
-      beforeRequest: () => {
-        beforeRequests++;
-        return Promise.resolve();
+      scheduleRequest: (start) => {
+        scheduledRequests++;
+        return Promise.resolve(start());
       },
     });
     const second = await askAI<{ value: string }>("Return one value.", {
@@ -168,16 +168,16 @@ test("reprocesses a cached raw response with the current callback", async () => 
       processResponse: (response) => ({
         value: `${(response as { value: string }).value}-second`,
       }),
-      beforeRequest: () => {
-        beforeRequests++;
-        return Promise.resolve();
+      scheduleRequest: (start) => {
+        scheduledRequests++;
+        return Promise.resolve(start());
       },
     });
 
     expect(first).toEqual({ value: "one-first" });
     expect(second).toEqual({ value: "one-second" });
     expect(calls).toEqual(1);
-    expect(beforeRequests).toEqual(1);
+    expect(scheduledRequests).toEqual(1);
   } finally {
     process.chdir(previousDirectory);
     await rm(temporaryDirectory, { recursive: true });

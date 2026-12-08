@@ -1,7 +1,8 @@
 import { test, expect, vi } from "vite-plus/test";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { Ollama } from "ollama";
 import type { GenerationOptions } from "../../../src/helpers/aiOptions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -883,6 +884,70 @@ test("aiRowByRow globally spaces provider request starts", async () => {
   assert(starts[1] - starts[0] >= 40);
   assert(starts[2] - starts[1] >= 40);
   await sdb.close();
+});
+
+test.each([
+  ["ollama", "shared"],
+  ["ollama", "per-row"],
+  ["gemini", "shared"],
+  ["gemini", "per-row"],
+] as const)("aiRowByRow paces %s requests after slow %s attachments", async (provider, mode) => {
+  const path = `slow-${provider}-${mode}.txt`;
+  writeFileSync(path, "attachment contents");
+  const originalRead = fs.readFileSync;
+  let attachmentReads = 0;
+  const read = vi.spyOn(fs, "readFileSync").mockImplementation((file, options) => {
+    if (file === path && ++attachmentReads === 1) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 140);
+    }
+    return originalRead(file, options);
+  });
+  syncBuiltinESMExports();
+
+  const starts: number[] = [];
+  const respond = () => {
+    starts.push(performance.now());
+    return [{ label: "ready" }];
+  };
+  const geminiFetch = provider === "gemini" ? mockGeminiResponse(respond) : undefined;
+  const generation =
+    provider === "gemini"
+      ? fileGeneration
+      : {
+          provider: "ollama" as const,
+          model: "fake-ollama-attachments",
+          ollama: createOllamaClient(() => ollamaResponse(respond())),
+        };
+
+  const sdb = new SimpleDB();
+  try {
+    await sdb
+      .newTable("slow_attachment_requests")
+      .loadArray([
+        { path, row: 1 },
+        { path, row: 2 },
+      ])
+      .aiRowByRow(mode === "shared" ? "row" : "path", "label", "Classify the attachment.", {
+        concurrency: 2,
+        rateLimitPerMinute: 1_200,
+        ...(mode === "per-row" ? { file: { type: "text" as const } } : {}),
+        generation: {
+          ...generation,
+          cache: false,
+          ...(mode === "shared" ? { files: [{ path, type: "text" as const }] } : {}),
+        },
+      })
+      .run();
+
+    expect(attachmentReads).toBe(2);
+    expect(starts).toHaveLength(2);
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(45);
+  } finally {
+    read.mockRestore();
+    syncBuiltinESMExports();
+    geminiFetch?.mockRestore();
+    await sdb.close();
+  }
 });
 
 test("aiRowByRow preserves geometry columns", async () => {

@@ -5,7 +5,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 import { assert, assertInstanceOf, assertRejects } from "../../helpers/assertions.ts";
-import runAIRequestPool from "../../../src/helpers/runAIRequestPool.ts";
+import runAIRequestPool, { type ScheduleAIRequest } from "../../../src/helpers/runAIRequestPool.ts";
 
 test("retries a failed processed response", async () => {
   let attempts = 0;
@@ -67,11 +67,14 @@ test("preserves task order with concurrent workers", async () => {
 test("spaces provider request starts across concurrent workers", async () => {
   const starts: number[] = [];
   await runAIRequestPool(
-    Array.from({ length: 3 }, () => async (beforeRequest) => {
-      await beforeRequest();
-      starts.push(performance.now());
-      return "done";
-    }),
+    Array.from(
+      { length: 3 },
+      () => (scheduleRequest: ScheduleAIRequest) =>
+        scheduleRequest(() => {
+          starts.push(performance.now());
+          return "done";
+        }),
+    ),
     3,
     { minRequestIntervalMs: 30 },
   );
@@ -85,15 +88,17 @@ test("does not release overdue requests together after the event loop stalls", a
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   const starts: number[] = [];
   const pending = runAIRequestPool(
-    Array.from({ length: 3 }, (_, index) => async (beforeRequest) => {
-      await beforeRequest();
-      starts.push(Date.now());
+    Array.from({ length: 3 }, (_, index) => async (scheduleRequest) => {
+      const result = await scheduleRequest(() => {
+        starts.push(Date.now());
+        return index;
+      });
       if (index === 0) {
         // Expire timers without yielding to their promise continuations, as a
         // synchronous provider operation or an overloaded event loop would.
         vi.advanceTimersByTime(120);
       }
-      return index;
+      return result;
     }),
     2,
     { minRequestIntervalMs: 50 },
@@ -108,16 +113,9 @@ test("does not release overdue requests together after the event loop stalls", a
 
 test("does not wait after the final provider request", async () => {
   const start = performance.now();
-  await runAIRequestPool(
-    [
-      async (beforeRequest) => {
-        await beforeRequest();
-        return "done";
-      },
-    ],
-    100,
-    { minRequestIntervalMs: 1_000 },
-  );
+  await runAIRequestPool([(scheduleRequest) => scheduleRequest(() => "done")], 100, {
+    minRequestIntervalMs: 1_000,
+  });
 
   assert(performance.now() - start < 500);
 });
@@ -154,15 +152,15 @@ test("paces dispatched retries and sequential batches while cache hits bypass pa
   const state = { nextRequestStart: 0, completed: 0, total: 4 };
   const starts: number[] = [];
   let attempts = 0;
-  const task = async (beforeRequest: () => Promise<void>) => {
-    await beforeRequest();
-    starts.push(Date.now());
-    return "provider";
-  };
+  const task = (scheduleRequest: ScheduleAIRequest) =>
+    scheduleRequest(() => {
+      starts.push(Date.now());
+      return "provider";
+    });
   const first = runAIRequestPool(
     [
-      async (beforeRequest) => {
-        await task(beforeRequest);
+      async (scheduleRequest) => {
+        await task(scheduleRequest);
         if (++attempts === 1) throw new Error("retry me");
         return "retried";
       },
@@ -229,11 +227,14 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   let requests = 0;
   const pending = runAIRequestPool(
-    Array.from({ length: 5 }, () => async (beforeRequest: () => Promise<void>) => {
-      await beforeRequest();
-      requests++;
-      throw new Error("provider failed");
-    }),
+    Array.from(
+      { length: 5 },
+      () => (scheduleRequest: ScheduleAIRequest) =>
+        scheduleRequest(() => {
+          requests++;
+          throw new Error("provider failed");
+        }),
+    ),
     2,
     { stopOnError: true, minRequestIntervalMs: 60_000 },
   );

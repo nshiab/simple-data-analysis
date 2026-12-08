@@ -16,6 +16,7 @@ import {
 } from "./aiOptions.ts";
 import askGeminiAdapter from "./askGeminiAdapter.ts";
 import askOllamaAdapter, { parseOllamaStructuredResponse } from "./askOllamaAdapter.ts";
+import type { ScheduleAIRequest } from "./runAIRequestPool.ts";
 export {
   normalizeOllamaStructuredText,
   parseOllamaStructuredResponse,
@@ -29,7 +30,7 @@ type AskAIOptions<TResponse = unknown> = {
   includeThoughts?: boolean;
   metrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
-  beforeRequest?: () => Promise<void>;
+  scheduleRequest?: ScheduleAIRequest;
 };
 
 export default async function askAI<TResponse = unknown>(
@@ -101,23 +102,24 @@ export default async function askAI<TResponse = unknown>(
     }
   }
 
-  await options.beforeRequest?.();
-
-  const result =
+  // Row processing handles caching above. Both adapters prepare local files
+  // synchronously before dispatching an uncached request.
+  const start = () =>
     provider === "ollama"
-      ? await askOllamaAdapter(prompt, {
+      ? askOllamaAdapter(prompt, {
           generation: providerGeneration as AskOllamaOptions,
           systemPrompt,
           schemaJson,
           disableCache: Boolean(modelCacheFile),
           deferValidation: options.processResponse !== undefined,
         })
-      : await askGeminiAdapter(prompt, {
+      : askGeminiAdapter(prompt, {
           generation: providerGeneration as AskGeminiOptions,
           systemPrompt,
           schemaJson,
           disableCache: Boolean(modelCacheFile),
         });
+  const result = await (options.scheduleRequest ? options.scheduleRequest(start) : start());
 
   if (options.metrics) {
     options.metrics.totalCost += "estimatedCost" in result ? (result.estimatedCost ?? 0) : 0;
