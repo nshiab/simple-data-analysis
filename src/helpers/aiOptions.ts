@@ -129,7 +129,7 @@ export type AIRequestMetrics = {
   totalInputTokens: number;
   /** Cumulative number of output tokens. */
   totalOutputTokens: number;
-  /** Cumulative number of provider requests. */
+  /** Number of generation responses included in the totals. */
   totalRequests: number;
 };
 

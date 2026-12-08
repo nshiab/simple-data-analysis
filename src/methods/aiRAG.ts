@@ -43,7 +43,6 @@ export default async function aiRAG(
     llmEnd: 0,
   };
 
-  // Perform hybrid search (vector similarity + BM25 with RRF fusion)
   const searchResultsTable = hybridSearch(table, query, idColumn, textColumn, nbResults, {
     ...searchOptions,
     outputTable: `${table.name}_rag_search_results`,

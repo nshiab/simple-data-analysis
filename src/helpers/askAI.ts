@@ -76,7 +76,7 @@ export default async function askAI<TResponse = unknown>(
           schemaJson,
         })
       : undefined;
-  // SDA owns both callbacks when it owns the cache, so neither output is stored.
+  // Run both response processors in SDA when a method supplies its own processor.
   const providerGeneration = options.processResponse
     ? { ...generationOptions, processResponse: undefined }
     : generationOptions;
