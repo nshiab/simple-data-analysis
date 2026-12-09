@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2041](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L2041)
+Defined in: [src/class/SimpleTable.ts:2113](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L2113)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -39,7 +39,7 @@ An optional object with configuration options:
 
 `boolean`
 
-If `true`, all small multiples will share the same y-axis scale. Defaults to `false`.
+If `true`, all small multiples share the same x- and y-axis scales. Defaults to `false`.
 
 #### formatX?
 
@@ -95,7 +95,6 @@ const data = [
 ]
 await table
   .loadArray(data)
-  .convert({ date: "string" }, { datetimeFormat: "%x" })
   .logDotChart("date", "value")
 
 await table.log();
@@ -115,7 +114,6 @@ const data = [
 ]
 await table
   .loadArray(data)
-  .convert({ date: "string" }, { datetimeFormat: "%x" })
   .logDotChart("date", "value", {
     smallMultiples: "category",
   })

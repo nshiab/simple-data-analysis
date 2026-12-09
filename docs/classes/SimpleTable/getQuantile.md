@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getQuantile**(`column`, `quantile`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7851](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L7851)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7950](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L7950)
 
 Returns the value of a specific quantile from the values in a given numeric column.
 

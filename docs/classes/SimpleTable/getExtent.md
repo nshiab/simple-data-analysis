@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getExtent**(`column`, `options?`): `Promise`\<\[`unknown`, `unknown`\]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7640](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L7640)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7739](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L7739)
 
 Returns the extent (minimum and maximum values) of a specific column as an array.
 Temporal values use the same JavaScript representations as `getData()`.

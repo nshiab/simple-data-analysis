@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:594](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L594)
+Defined in: [src/class/SimpleTable.ts:621](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L621)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -67,9 +67,9 @@ The number of candidate vertices to consider during search. Higher values result
 
 #### embeddings?
 
-\{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
+\{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
-Optional Gemini or Ollama embedding configuration.
+Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
 #### M?
 
@@ -87,7 +87,7 @@ A threshold between 0.0 and 1.0 to filter out results that are not similar enoug
 
 `string`
 
-The name of the output table where the results will be stored. If not provided, the current table will be modified. Defaults to `undefined`.
+The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
 
 #### overwriteIndex?
 
@@ -155,4 +155,10 @@ await table
     similarityColumn: true,
   })
   .log();
+```
+
+```ts
+await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
+  embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+}).log();
 ```

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:268](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L268)
+Defined in: [src/class/SimpleTable.ts:275](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L275)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -133,9 +133,9 @@ The start of the clip as a duration, for example `"0s"`.
 
 #### generation?
 
-\{ systemPrompt?: string \| undefined; model?: string \| undefined; schemaJson?: unknown; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider?: "gemini" \| undefined; ... 12 more ...; ollamaParameters?: undefined; \} \| \{ ...; \})
+\{ systemPrompt?: string \| undefined; model?: string \| undefined; schemaJson?: unknown; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider?: "gemini" \| undefined; ... 13 more ...; ollamaParameters?: undefined; \} \| \{ ...; \})
 
-Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request.
+Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
 
 #### logProgress?
 
@@ -147,7 +147,7 @@ If `true`, logs request-pool progress. Defaults to `false`.
 
 \{ `totalCost`: `number`; `totalInputTokens`: `number`; `totalOutputTokens`: `number`; `totalRequests`: `number`; \}
 
-An object to track cumulative metrics across multiple AI requests. Pass an object with totalCost, totalInputTokens, totalOutputTokens, and totalRequests properties (all initialized to 0). The function will update these values after each request. Note: totalCost is only calculated for Google GenAI models, not for Ollama.
+An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
 
 #### metrics.totalCost
 
@@ -169,7 +169,7 @@ An object to track cumulative metrics across multiple AI requests. Pass an objec
 
 (`response`) => \{\[`key`: `string`\]: `unknown`; \} \| `Promise`\<\{\[`key`: `string`\]: `unknown`; \}\>
 
-Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
+Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy. When `generation.credentials` is set, each batch requests a fresh response.
 
 #### rateLimitPerMinute?
 
@@ -327,4 +327,10 @@ await sdb
     errorColumn: "AI error",
   })
   .log();
+```
+
+```ts
+await table.aiRowByRow("city", "country", "Return the country name.", {
+  generation: { credentials: "./generation-service-account.json" },
+}).log();
 ```

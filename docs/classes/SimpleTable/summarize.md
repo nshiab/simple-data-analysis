@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,11 +8,14 @@
 
 > **summarize**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6610](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L6610)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6709](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L6709)
 
 Creates a summary table from selected columns, optionally grouped by other columns.
 This method allows you to aggregate data, calculate statistics (e.g., count,
 mean, sum), and group results by categorical columns.
+
+Use `columns: "all"` to summarize every column except the columns in `by`.
+
 With `keepRows: true`, every original row is retained and the statistics
 are added as new columns.
 
@@ -32,13 +35,13 @@ The column name or an array of column names to group by.
 
 `string` \| `string`[]
 
-The column name or an array of column names to summarize. If omitted, only the row count is returned.
+A column name, an array of column names, or `"all"` to select all columns. Use `["all"]` to select a column named `all`. If omitted, only the row count is returned by default.
 
 #### datesToMs?
 
 `boolean`
 
-If `true`, timestamps, dates, and times will be converted to milliseconds before summarizing. This is useful when summarizing mixed data types (numbers and dates) as columns must be of the same type for aggregation.
+If `true`, convert timestamps, dates, and times to milliseconds before computing statistics. Use this to get numeric statistics for dates and times.
 
 #### decimals?
 
@@ -74,20 +77,17 @@ A table instance containing the summarized data, or the original rows plus stati
 
 ```ts
 // Summarize all columns with all available statistics, overwriting the current table
-const columns = await table.getColumns();
-await table.summarize({ columns }).log();
+await table.summarize({ columns: "all" }).log();
 ```
 
 ```ts
 // Summarize all columns and store the results in a new table with a generated name
-const columns = await table.getColumns();
-const summaryTable = await table.summarize({ columns, outputTable: true }).log();
+const summaryTable = await table.summarize({ columns: "all", outputTable: true }).log();
 ```
 
 ```ts
 // Summarize all columns and store the results in a new table named 'mySummary'
-const columns = await table.getColumns();
-const mySummaryTable = await table.summarize({ columns, outputTable: "mySummary" }).log();
+const mySummaryTable = await table.summarize({ columns: "all", outputTable: "mySummary" }).log();
 ```
 
 ```ts

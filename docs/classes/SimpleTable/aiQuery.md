@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1243](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L1243)
+Defined in: [src/class/SimpleTable.ts:1304](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L1304)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -43,9 +43,9 @@ Additional instructions to append to the prompt, providing more context or guida
 
 #### generation?
 
-\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 11 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
+\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 12 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
 
-Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query.
+Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
 
 #### includeThoughts?
 
@@ -80,7 +80,7 @@ The table that will contain the query results, so methods can be chained.
 // AI_KEY=your-gemini-api-key
 // The AI will generate a query that will be executed, and
 // the result will replace the existing table.
-// If run again, it will use the previous query from the cache.
+// Rerunning with the same prompt, table name, column types, and settings can reuse the cached query.
 // Don't forget to add .journalism-cache to your .gitignore file!
 const averageSalaryByDepartment = await table
   .aiQuery("Give me the average salary by department", {
@@ -111,4 +111,10 @@ const averageSalaryByDepartment = await table
     generation: { provider: "ollama", model: "gemma3:4b" },
   })
   .log();
+```
+
+```ts
+await table.aiQuery("Give me the top 10 employees by salary", {
+  generation: { credentials: "./generation-service-account.json" },
+}).log();
 ```

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2087](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L2087)
+Defined in: [src/class/SimpleTable.ts:2159](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L2159)
 
 Generates and logs a bar chart to the console.
 
@@ -46,7 +46,7 @@ A function to format the labels. Defaults to converting the label to a string.
 
 (`d`) => `string`
 
-A function to format the values. Defaults to converting the value to a string.
+A function to format the values. Defaults to formatting numbers with thousands separators.
 
 #### showPercentages?
 

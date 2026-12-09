@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **convert**(`types`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2552](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L2552)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2652](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L2652)
 
 Converts data types of specified columns to target types (JavaScript or SQL types).
 
@@ -22,13 +22,17 @@ When converting timestamps, dates, or times to/from numbers, the numerical repre
 
 When converting strings to numbers, commas (often used as thousand separators) will be automatically removed before conversion.
 
+Use `DECIMAL(precision, scale)` for a fixed number of decimal places.
+Precision is the total number of digits. Scale is the number of digits
+after the decimal point. Values are rounded to the requested scale.
+
 ## Parameters
 
 ### types
 
-\{\[`key`: `string`\]: `"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"integer"` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"json"` \| `"JSON"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `` `geometry('${string}')` `` \| `` `GEOMETRY('${string}')` ``; \}
+\{\[`key`: `string`\]: `"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"integer"` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"json"` \| `"JSON"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `` `geometry('${string}')` `` \| `` `GEOMETRY('${string}')` `` \| `` `decimal(${number},${number})` `` \| `` `DECIMAL(${number},${number})` ``; \}
 
-An object mapping column names to their target data types for conversion, including JSON, FLOAT[n] vectors, and GEOMETRY with a CRS.
+An object mapping column names to their target types, including DECIMAL, JSON, FLOAT[n] vectors, and GEOMETRY with a CRS.
 
 ### options?
 
@@ -87,6 +91,32 @@ await table.convert({ column3: "string" }, { datetimeFormat: "%Y-%m-%d %H:%M:%S"
 ```ts
 // Convert 'amount' to float, replacing unconvertible values with NULL
 await table.convert({ amount: "float" }, { strict: false }).log();
+```
+
+```ts
+// "12.345" would round to 12.35.
+// The conversion throws because "1000" is too large and "unknown" is invalid.
+await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
+  .convert({ cost: "DECIMAL(5,2)" }).log();
+```
+
+```ts
+// "12.345" becomes 12.35. "1000" and "unknown" both become NULL.
+await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
+  .convert({ cost: "DECIMAL(5,2)" }, { strict: false }).log();
+```
+
+```ts
+// Convert numbers to decimals. 12 becomes 12.00 and 12.125 becomes 12.13.
+await table.loadArray([{ cost: 12 }, { cost: 12.125 }])
+  .convert({ cost: "DECIMAL(5,2)" }).log();
+```
+
+```ts
+// Convert two decimal columns back to text and numbers.
+// The decimal 12.30 becomes "12.30" as text or 12.3 as a number.
+// Use text when you need to keep every digit.
+await table.convert({ exactCost: "string", numericCost: "number" }).log();
 ```
 
 ```ts

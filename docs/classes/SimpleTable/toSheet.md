@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,10 +8,10 @@
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1539](https://github.com/nshiab/simple-data-analysis/blob/v6.0.31/src/class/SimpleTable.ts#L1539)
+Defined in: [src/class/SimpleTable.ts:1608](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L1608)
 
 Writes the table data to a Google Sheet.
-This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.0/docs). Refer to its documentation for more details.
+This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
 
 By default, the selected tab is overwritten and values are written without Google Sheets interpretation.
 
@@ -23,7 +23,7 @@ Environment variables are named configuration values supplied to the running pro
 
 `string`
 
-A Google Sheets URL. It can point to a spreadsheet or a specific tab.
+A Google Sheets URL. Include the tab's `gid` unless you pass `tabTitle`.
 
 ### options?
 
@@ -37,21 +37,9 @@ If `true`, creates a missing tab selected by `tabTitle`. Defaults to `false`.
 
 #### credentials?
 
-\{ `email`: `string`; `privateKey`: `string`; \}
+`string` \| \{ `email`: `string`; `privateKey`: `string`; \}
 
-Optional Google service-account credentials.
-
-#### credentials.email
-
-`string`
-
-The Google service-account email.
-
-#### credentials.privateKey
-
-`string`
-
-The Google service-account private key.
+A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
 
 #### lastUpdate?
 

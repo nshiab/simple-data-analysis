@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,11 +8,10 @@
 
 > **joinGeo**(`rightTable`, `method`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8754](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L8754)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8853](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L8853)
 
 Merges the data of this table (considered the left table) with another table (the right table) based on a spatial relationship.
 Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
 
 ## Parameters
 
@@ -26,7 +25,7 @@ The SimpleTable instance to be joined with this table.
 
 `"intersect"` \| `"inside"` \| `"withinDistance"`
 
-The spatial join method to use: `"intersect"` (geometries overlap), `"inside"` (geometries of the left table are entirely within geometries of the right table), or `"withinDistance"` (geometries of the left table are within a specified distance of geometries in the right table).
+Use `"intersect"` for geometries that share a point, `"inside"` when the right geometry covers the left geometry, or `"withinDistance"` for geometries within the specified distance.
 
 ### options?
 
@@ -78,7 +77,7 @@ The name of the column storing geometries in the right table. If omitted, the me
 
 `"inner"` \| `"left"` \| `"right"` \| `"full"`
 
-The type of join operation to perform: `"inner"`, `"left"` (default), `"right"`, or `"full"`. For some types (like `"inside"`), the table order is important.
+The join type (`"inner"`, `"left"`, `"right"`, or `"full"`). Defaults to `"left"`.
 
 ## Returns
 
@@ -112,9 +111,8 @@ await tableA.joinGeo(tableB, "withinDistance", { distance: 10 }).log();
 ```
 
 ```ts
-// Merge data where geometries in tableA are within 10 kilometers (Haversine) of geometries in tableB
-// Input geometries must be in EPSG:4326 (WGS84).
-await tableA.joinGeo(tableB, "withinDistance", { distance: 10, distanceMethod: "haversine", unit: "km" }).log();
+// Join EPSG:4326 points less than 10 kilometres (10,000 metres) apart.
+await tableA.joinGeo(tableB, "withinDistance", { distance: 10_000, distanceMethod: "haversine" }).log();
 ```
 
 ```ts

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,16 +8,14 @@
 
 > **fuzzyJoin**(`rightTable`, `leftColumn`, `rightColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5038](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L5038)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5137](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5137)
 
 Performs a fuzzy left join between this table (considered the left table) and another table
 (the right table) based on string similarity between two text columns. The
 [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
 installed and loaded automatically. It scores non-ASCII text by character.
 
-If a similarity score column is added to the results, the rows will be ordered alphabetically by the left column, and then by descending similarity score within each group of identical left column values. Otherwise, the rows will be order alphabetically by the left column and then by the right column.
-
-This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
+Results are ordered by the left column, then by descending similarity when a score column is requested. By default, the right column supplies the second sort key.
 
 ## Parameters
 
@@ -54,7 +52,7 @@ An optional object with configuration options:
 `"ratio"` \| `"partial_ratio"` \| `"token_sort_ratio"` \| `"token_set_ratio"`
 
 The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
-  - `"ratio"`: Overall similarity (Levenshtein-based).
+  - `"ratio"`: Overall similarity.
   - `"partial_ratio"`: Best partial/substring similarity.
   - `"token_sort_ratio"`: Similarity after sorting tokens (words), useful for reordered words.
   - `"token_set_ratio"`: Similarity based on sets of tokens, ignoring duplicates and word order.

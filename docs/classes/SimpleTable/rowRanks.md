@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.31**](../../index.md)
+[**Simple Data Analysis v6.0.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **rowRanks**(`columns`, `options`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6294](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L6294)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6393](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L6393)
 
 Selects a ranked numeric value within each row and adds its source column
 name, its value, or both as new columns.
@@ -30,7 +30,7 @@ The numeric columns to rank within each row.
 
 ### options
 
-\{ `nameColumn`: `string`; `valueColumn?`: `string`; \} \| \{ `nameColumn?`: `string`; `valueColumn`: `string`; \} & `object`
+(\{ `nameColumn`: `string`; `valueColumn?`: `string`; \} \| \{ `nameColumn?`: `string`; `valueColumn`: `string`; \}) & `object`
 
 The output columns and ranking configuration. At least one of `nameColumn` or `valueColumn` is required.
 
