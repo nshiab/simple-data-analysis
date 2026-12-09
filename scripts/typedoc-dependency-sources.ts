@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { Converter, DeclarationReflection, SignatureReflection, type Application } from "typedoc";
 import ts from "typescript";
 
-// Bundled declarations retain source-file regions, but npm packages have no Git
-// checkout. Resolve their declarations against the shipped TypeScript source.
+// Resolve bundled declarations against the TypeScript source shipped on npm.
 export function load(app: Application) {
   const files = new Map<string, { text: string; locations: ReturnType<typeof namedLocations> }>();
   function readSource(path: string) {
@@ -36,13 +35,14 @@ export function load(app: Application) {
         let resolved = cache.get(key);
         if (!resolved) {
           const declaration = readSource(source.fullFileName);
-          const before = declaration.text.split("\n").slice(0, source.line).join("\n");
-          const region = [...before.matchAll(/^\/\/#region (src\/.+)\.d\.ts$/gm)].at(-1);
-          if (!region) throw new Error(`Missing source region for ${key}`);
-          const fileName = `${region[1]}.ts`;
           const names = declaration.locations.find(
             (entry) => entry.line === source.line && entry.character === source.character,
           )?.names;
+          if (!names) throw new Error(`Cannot identify the declaration for ${key}`);
+          const before = declaration.text.split("\n").slice(0, source.line).join("\n");
+          const region = [...before.matchAll(/^\/\/#region (src\/.+)\.d\.ts$/gm)].at(-1);
+          // Newer bundles omit regions. Inherited Core members live in the owning class file.
+          const fileName = region ? `${region[1]}.ts` : `src/class/${names.split(".", 1)[0]}.ts`;
           const original = readSource(join(root, fileName)).locations.find(
             (entry) => entry.names === names,
           );
