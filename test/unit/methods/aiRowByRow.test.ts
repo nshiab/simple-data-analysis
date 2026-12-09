@@ -2,8 +2,7 @@ import { test, expect, vi } from "vite-plus/test";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
 import fs, { existsSync, rmSync, writeFileSync } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
-import { GoogleAuth } from "google-auth-library";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { Ollama } from "ollama";
 import type { GenerationOptions } from "../../../src/helpers/aiOptions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -888,6 +887,12 @@ test("aiRowByRow globally spaces provider request starts", async () => {
 });
 
 test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first request", async () => {
+  // Mock the copy used by the Vertex SDK, even when npm installs it separately.
+  const requireJournalismAI = createRequire(import.meta.resolve("@nshiab/journalism-ai"));
+  const requireVertexSDK = createRequire(requireJournalismAI.resolve("@google/genai"));
+  const { GoogleAuth } = requireVertexSDK("google-auth-library") as {
+    GoogleAuth: { prototype: { getRequestHeaders(): Promise<Headers> } };
+  };
   const bothAuthenticating = Promise.withResolvers<void>();
   let authenticationCalls = 0;
   const authenticate = vi
