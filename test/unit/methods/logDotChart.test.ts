@@ -3,7 +3,7 @@ import { test, expect, vi, afterEach } from "vite-plus/test";
 afterEach(() => vi.restoreAllMocks());
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
-import { formatDate, formatNumber } from "@nshiab/journalism-format";
+import { formatNumber } from "@nshiab/simple-data-analysis-core/helpers";
 
 test("should log a dot chart", async () => {
   const sdb = new SimpleDB();
@@ -37,7 +37,8 @@ test("should log a dot chart with formatting options", async () => {
   ];
   table.loadArray(data);
   await table.logDotChart("date", "value", {
-    formatX: (d) => formatDate(d as Date, "Month DD", { utc: true }),
+    formatX: (d) =>
+      (d as Date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
     formatY: (d) => formatNumber(d as number, { abbreviation: true }),
   });
 

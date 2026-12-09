@@ -5,7 +5,6 @@ const fixtures: Record<string, string> = {
   "@nshiab/journalism-dataviz": "dataviz",
   "@nshiab/journalism-google": scenario === "failure" ? "googleFailure" : "google",
   "@nshiab/journalism-ai": "ai",
-  "@nshiab/journalism-format": "format",
   zod: "zod",
   ollama: "ollama",
 };

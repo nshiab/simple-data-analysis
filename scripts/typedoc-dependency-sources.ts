@@ -23,9 +23,9 @@ export function load(app: Application) {
   const cache = new Map<string, { fileName: string; line: number; url: string }>();
   app.converter.on(Converter.EVENT_RESOLVE_END, (context) => {
     for (const reflection of Object.values(context.project.reflections)) {
-      if (
-        !(reflection instanceof DeclarationReflection || reflection instanceof SignatureReflection)
-      )
+      if (!(
+        reflection instanceof DeclarationReflection || reflection instanceof SignatureReflection
+      ))
         continue;
       for (const source of reflection.sources ?? []) {
         if (updated.has(source)) continue;

@@ -3,6 +3,7 @@ import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
 import {
   parseValue,
+  prettyDuration,
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
@@ -439,7 +440,6 @@ async function runHybridSearch(
   }
   if (options.verbose) {
     await outputTableInstance.log("all");
-    const { prettyDuration } = await import("@nshiab/journalism-format");
 
     const logParts = [`\nHybrid search times:`];
 

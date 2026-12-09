@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { quoteIdentifier } from "@nshiab/simple-data-analysis-core/helpers";
+import { prettyDuration, quoteIdentifier } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
 import hybridSearch, { type HybridSearchOptions } from "./hybridSearch.ts";
 import {
@@ -109,7 +109,6 @@ Rules of Engagement:
 
   if (searchOptions.verbose) {
     times.llmEnd = Date.now();
-    const { prettyDuration } = await import("@nshiab/journalism-format");
     const enableVectorSearch = searchOptions.vectorSearch !== false;
     const enableBm25 = searchOptions.bm25 !== false;
     const parallelLabel = enableVectorSearch && enableBm25 ? " (parallel)" : "";

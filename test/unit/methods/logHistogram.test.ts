@@ -4,7 +4,7 @@ import { test, expect, vi, afterEach } from "vite-plus/test";
 afterEach(() => vi.restoreAllMocks());
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
-import { formatNumber } from "@nshiab/journalism-format";
+import { formatNumber } from "@nshiab/simple-data-analysis-core/helpers";
 
 test("should log a histogram", async () => {
   const sdb = new SimpleDB();

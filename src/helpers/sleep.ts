@@ -1,4 +1,4 @@
-import { prettyDuration } from "@nshiab/journalism-format";
+import { prettyDuration } from "@nshiab/simple-data-analysis-core/helpers";
 
 export default function sleep(
   ms: number,

@@ -3,7 +3,11 @@ import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.t
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
-import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
+import {
+  formatNumber,
+  queueAsyncBarrier,
+  updateColumnsWithJS,
+} from "@nshiab/simple-data-analysis-core/helpers";
 
 /**
  * Options for generating an embedding column.
@@ -159,12 +163,10 @@ export async function generateEmbeddingColumn(
     [column],
     options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn],
     async (rows) => {
-      const [{ formatNumber }, { getEmbeddingForProvider }, { default: runAIRequestPool }] =
-        await Promise.all([
-          import("@nshiab/journalism-format"),
-          import("../helpers/getEmbeddingForProvider.ts"),
-          import("../helpers/runAIRequestPool.ts"),
-        ]);
+      const [{ getEmbeddingForProvider }, { default: runAIRequestPool }] = await Promise.all([
+        import("../helpers/getEmbeddingForProvider.ts"),
+        import("../helpers/runAIRequestPool.ts"),
+      ]);
       const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
         if (typeof text !== "string") {

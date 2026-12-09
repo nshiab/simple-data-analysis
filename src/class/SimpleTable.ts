@@ -2147,7 +2147,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param values - The name of the column to be used for the values.
    * @param options - An optional object with configuration options:
    * @param options.formatLabels - A function to format the labels. Defaults to converting the label to a string.
-   * @param options.formatValues - A function to format the values. Defaults to `formatNumber` from `@nshiab/journalism-format`.
+   * @param options.formatValues - A function to format the values. Defaults to formatting numbers with thousands separators.
    * @param options.showPercentages - If `true`, displays the percentage each bar represents relative to the total. Defaults to `false`.
    * @param options.showTotal - If `true`, calculates and displays a total summary row. Defaults to `false`.
    * @param options.totalLabel - Allows customizing the label used for the total row. Defaults to "Total".
