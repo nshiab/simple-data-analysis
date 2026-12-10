@@ -59,7 +59,7 @@
   "dependencies": {
     "@nshiab/journalism-ai": "^3.0.11",
     "@nshiab/journalism-dataviz": "^1.0.32",
-    "@nshiab/journalism-google": "^2.0.5",
+    "@nshiab/journalism-google": "^2.0.6",
     "@nshiab/simple-data-analysis-core": "2.1.30",
     "@observablehq/plot": "^0.6.19",
     "ollama": "^0.6.4",
