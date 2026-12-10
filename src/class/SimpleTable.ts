@@ -1479,6 +1479,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @example
    * ```ts
    * // Set BUCKET_PROJECT and BUCKET_NAME and configure Google Application Default Credentials.
+   * // DuckDB can fetch less data by skipping unused columns and row groups that cannot match.
    * await sdb
    *   .newTable("results")
    *   .loadBucket("exports/results.parquet", {
