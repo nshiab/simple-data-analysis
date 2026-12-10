@@ -1460,19 +1460,20 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Downloads a file from Google Cloud Storage and loads it into the table.
+   * Loads a file from Google Cloud Storage into the table.
    * Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
    * `.geojson`, `.geoparquet`, and `.shp.zip`.
    *
-   * This method uses the `downloadFromBucket` function from the
-   * [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs).
+   * For Parquet, passing `columns` or `conditions` lets DuckDB read the parts
+   * needed for the query directly from the bucket when possible. For CSV and
+   * JSON, the file is downloaded before applying those options.
    * Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
    * `project` and `bucket`.
    * Pass `options.credentials` to select a service account for this call.
    * When omitted, authentication uses Google Application Default Credentials,
    * including a file configured through `GOOGLE_APPLICATION_CREDENTIALS`.
    *
-   * The download and load are queued and run in chain order at the next awaited
+   * The load is queued and runs in chain order at the next awaited
    * observer or `run()` call.
    *
    * @example
@@ -1480,8 +1481,10 @@ export default class SimpleTable extends SimpleTableCore {
    * // Set BUCKET_PROJECT and BUCKET_NAME and configure Google Application Default Credentials.
    * await sdb
    *   .newTable("results")
-   *   .loadBucket("exports/results.parquet")
-   *   .filter("value > 0")
+   *   .loadBucket("exports/results.parquet", {
+   *     columns: ["name", "value"],
+   *     conditions: "value > 0",
+   *   })
    *   .log();
    * ```
    *
@@ -1498,10 +1501,12 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @param source - The path and filename of the object within the bucket.
-   * @param options - Download options.
+   * @param options - Bucket and load options.
    * @param options.project - The Google Cloud project ID. Defaults to `BUCKET_PROJECT`.
    * @param options.bucket - The Google Cloud Storage bucket name. Defaults to `BUCKET_NAME`.
    * @param options.credentials - A service-account JSON file path or an object with the service account’s `email` and `privateKey`.
+   * @param options.columns - Columns to keep from a CSV, JSON, or Parquet file. Omit the option or pass an empty array to keep all columns.
+   * @param options.conditions - A SQL expression to filter rows from a CSV, JSON, or Parquet file. It can reference columns excluded from `columns`.
    * @returns The table, so methods can be chained.
    * @category Loading Data
    */
@@ -1511,6 +1516,8 @@ export default class SimpleTable extends SimpleTableCore {
       project?: string;
       bucket?: string;
       credentials?: { email: string; privateKey: string } | string;
+      columns?: string[];
+      conditions?: string;
     } = {},
   ): this {
     loadBucket(this, source, options);

@@ -62,6 +62,7 @@
     "@nshiab/journalism-google": "^2.0.5",
     "@nshiab/simple-data-analysis-core": "2.1.30",
     "@observablehq/plot": "^0.6.19",
+    "google-auth-library": "^11.4.0",
     "ollama": "^0.6.4",
     "zod": "^4.6.5"
   },
