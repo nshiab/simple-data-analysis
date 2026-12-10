@@ -124,6 +124,9 @@ and readable.
 
 These benchmarks were run on a MacBook Pro with an Apple M4 Max and 64 GB of
 memory.
+The December 10, 2026 run used SDA commit
+[a4f5f95](https://github.com/nshiab/simple-data-analysis/commit/a4f5f9564fb62bfee3b040c4aedf1272cc809992)
+with [Core 2.1.31](https://github.com/nshiab/simple-data-analysis-core/releases/tag/v2.1.31).
 
 ### Tabular data
 
@@ -137,9 +140,9 @@ stays close to raw DuckDB while keeping the code simple and readable.
 
 <!-- benchmark-tabular:start -->
 
-![Horizontal bars comparing mean duration for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.32/assets/benchmark-tabular-duration.png)
+![Horizontal bars comparing mean duration for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/assets/benchmark-tabular-duration.png)
 
-![Horizontal bars comparing mean peak memory for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.32/assets/benchmark-tabular-memory.png)
+![Horizontal bars comparing mean peak memory for the tabular workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/assets/benchmark-tabular-memory.png)
 
 <!-- benchmark-tabular:end -->
 
@@ -156,9 +159,9 @@ DuckDB's geospatial tools to the same simple, chainable API.
 
 <!-- benchmark-spatial:start -->
 
-![Horizontal bars comparing mean duration for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.32/assets/benchmark-spatial-duration.png)
+![Horizontal bars comparing mean duration for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/assets/benchmark-spatial-duration.png)
 
-![Horizontal bars comparing mean peak memory for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/v6.0.32/assets/benchmark-spatial-memory.png)
+![Horizontal bars comparing mean peak memory for the spatial workload; lower is better](https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/assets/benchmark-spatial-memory.png)
 
 <!-- benchmark-spatial:end -->
 

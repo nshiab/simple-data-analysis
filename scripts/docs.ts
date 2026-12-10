@@ -18,7 +18,8 @@ const baseUrl = `${repository}/v${pkg.version}/docs/`;
 // Keep the standalone reference's images accessible without duplicating assets.
 const reference = readFileSync("llm.md", "utf8").replaceAll(
   /\]\(_media\/([^)]+)\)/g,
-  (_, file: string) => `](${repository}/v${pkg.version}/assets/${file})`,
+  (_, file: string) =>
+    `](${repository}/${file.startsWith("benchmark-") ? "main" : `v${pkg.version}`}/assets/${file})`,
 );
 writeFileSync("llm.md", reference);
 rmSync("_media", { recursive: true, force: true });
