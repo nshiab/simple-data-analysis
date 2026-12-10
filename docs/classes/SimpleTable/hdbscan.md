@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.32**](../../index.md)
+[**Simple Data Analysis v6.0.33**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **hdbscan**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1335](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L1335)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1335](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L1335)
 
 Groups rows with similar numeric features using HDBSCAN, without requiring
 a predefined number of clusters. Adds a VARCHAR column containing

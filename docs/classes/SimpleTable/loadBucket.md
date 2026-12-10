@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.32**](../../index.md)
+[**Simple Data Analysis v6.0.33**](../../index.md)
 
 ***
 
@@ -8,21 +8,22 @@
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1508](https://github.com/nshiab/simple-data-analysis/blob/v6.0.32/src/class/SimpleTable.ts#L1508)
+Defined in: [src/class/SimpleTable.ts:1514](https://github.com/nshiab/simple-data-analysis/blob/v6.0.33/src/class/SimpleTable.ts#L1514)
 
-Downloads a file from Google Cloud Storage and loads it into the table.
+Loads a file from Google Cloud Storage into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
 `.geojson`, `.geoparquet`, and `.shp.zip`.
 
-This method uses the `downloadFromBucket` function from the
-[journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs).
+For Parquet, passing `columns` or `conditions` lets DuckDB read the parts
+needed for the query directly from the bucket when possible. For CSV and
+JSON, the file is downloaded before applying those options.
 Set the `BUCKET_PROJECT` and `BUCKET_NAME` environment variables, or pass
 `project` and `bucket`.
 Pass `options.credentials` to select a service account for this call.
 When omitted, authentication uses Google Application Default Credentials,
 including a file configured through `GOOGLE_APPLICATION_CREDENTIALS`.
 
-The download and load are queued and run in chain order at the next awaited
+The load is queued and runs in chain order at the next awaited
 observer or `run()` call.
 
 ## Parameters
@@ -35,13 +36,25 @@ The path and filename of the object within the bucket.
 
 ### options?
 
-Download options.
+Bucket and load options.
 
 #### bucket?
 
 `string`
 
 The Google Cloud Storage bucket name. Defaults to `BUCKET_NAME`.
+
+#### columns?
+
+`string`[]
+
+Columns to keep from a CSV, JSON, or Parquet file. Omit the option or pass an empty array to keep all columns.
+
+#### conditions?
+
+`string`
+
+A SQL expression to filter rows from a CSV, JSON, or Parquet file. It can reference columns excluded from `columns`.
 
 #### credentials?
 
@@ -65,10 +78,13 @@ The table, so methods can be chained.
 
 ```ts
 // Set BUCKET_PROJECT and BUCKET_NAME and configure Google Application Default Credentials.
+// DuckDB can fetch less data by skipping unused columns and row groups that cannot match.
 await sdb
   .newTable("results")
-  .loadBucket("exports/results.parquet")
-  .filter("value > 0")
+  .loadBucket("exports/results.parquet", {
+    columns: ["name", "value"],
+    conditions: "value > 0",
+  })
   .log();
 ```
 

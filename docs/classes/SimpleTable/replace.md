@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.32**](../../index.md)
+[**Simple Data Analysis v6.0.33**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **replace**(`columns`, `replacements`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5268](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5268)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5268](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L5268)
 
 Replaces specified strings in the selected columns.
 Use `["all"]` to target a column literally named `all`.
