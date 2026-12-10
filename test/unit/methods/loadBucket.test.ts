@@ -5,14 +5,17 @@ import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { rm } from "node:fs/promises";
 import { writeFile, copyFile } from "node:fs/promises";
-import { GoogleAuth } from "google-auth-library";
-import { downloadFromBucket } from "@nshiab/journalism-google";
+import { downloadFromBucket, getBucketReadAccessToken } from "@nshiab/journalism-google";
 import { assertThrows } from "../../helpers/assertions.ts";
 import { SimpleDB } from "../../../src/index.ts";
 
 vi.mock("@nshiab/journalism-google", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@nshiab/journalism-google")>();
-  return { ...actual, downloadFromBucket: vi.fn(actual.downloadFromBucket) };
+  return {
+    ...actual,
+    downloadFromBucket: vi.fn(actual.downloadFromBucket),
+    getBucketReadAccessToken: vi.fn(actual.getBucketReadAccessToken),
+  };
 });
 
 const testBucket = { project: "fixture-project", bucket: "fixture-bucket" };
@@ -20,6 +23,7 @@ const testBucket = { project: "fixture-project", bucket: "fixture-bucket" };
 afterEach(() => {
   vi.restoreAllMocks();
   vi.mocked(downloadFromBucket).mockClear();
+  vi.mocked(getBucketReadAccessToken).mockReset();
 });
 
 const bucketProject = process.env["BUCKET_PROJECT"];
@@ -77,7 +81,8 @@ test("loadBucket scopes direct Parquet authentication to the scan and cleans up 
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const token = "mock-bucket-oauth-token";
   const url = "https://storage.googleapis.com/fixture-bucket/folder%2Frows.parquet";
-  vi.spyOn(GoogleAuth.prototype, "getAccessToken").mockResolvedValue(token);
+  const credentials = { email: "bucket@example.invalid", privateKey: "unused-key" };
+  vi.mocked(getBucketReadAccessToken).mockResolvedValue(token);
   const head = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(
@@ -100,7 +105,7 @@ test("loadBucket scopes direct Parquet authentication to the scan and cleans up 
       .spyOn(table, "loadData")
       .mockImplementation((_source, options) => load(fixture, options));
 
-    table.loadBucket("folder/rows.parquet", { ...testBucket, columns: ["score"] });
+    table.loadBucket("folder/rows.parquet", { ...testBucket, columns: ["score"], credentials });
     expect(head).not.toHaveBeenCalled();
     expect(await table.getData()).toEqual([{ score: 12 }, { score: 7 }]);
     expect(scan).toHaveBeenLastCalledWith(`${url}?generation=1234`, {
@@ -117,6 +122,14 @@ test("loadBucket scopes direct Parquet authentication to the scan and cleans up 
       conditions: "missing_column = 2",
     });
     expect(downloadFromBucket).not.toHaveBeenCalled();
+    expect(getBucketReadAccessToken).toHaveBeenNthCalledWith(1, {
+      project: testBucket.project,
+      credentials,
+    });
+    expect(getBucketReadAccessToken).toHaveBeenNthCalledWith(2, {
+      project: testBucket.project,
+      credentials: undefined,
+    });
     expect(head).toHaveBeenCalledTimes(2);
     expect(head).toHaveBeenCalledWith(url, {
       method: "HEAD",
@@ -144,9 +157,7 @@ test("loadBucket downloads Parquet with the requested filter when DuckDB's share
   const fixtureDir = mkdtempSync(join(tmpdir(), "sda-cached-parquet-"));
   const fixture = join(fixtureDir, "rows.parquet");
   const sdb = new SimpleDB();
-  const accessToken = vi
-    .spyOn(GoogleAuth.prototype, "getAccessToken")
-    .mockResolvedValue("unused-token");
+  vi.mocked(getBucketReadAccessToken).mockResolvedValue("unused-token");
   vi.mocked(downloadFromBucket).mockImplementationOnce(async (_source, destination) => {
     await copyFile(fixture, destination);
   });
@@ -162,7 +173,7 @@ test("loadBucket downloads Parquet with the requested filter when DuckDB's share
     });
     expect(await table.getData()).toEqual([{ score: 7 }]);
     expect(downloadFromBucket).toHaveBeenCalledOnce();
-    expect(accessToken).not.toHaveBeenCalled();
+    expect(getBucketReadAccessToken).not.toHaveBeenCalled();
   } finally {
     await sdb.close();
     await rm(fixtureDir, { recursive: true, force: true });

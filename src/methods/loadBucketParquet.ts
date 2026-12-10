@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type SimpleTable from "../class/SimpleTable.ts";
 
 type LoadBucketOptions = NonNullable<Parameters<SimpleTable["loadBucket"]>[1]>;
-
-const scope = "https://www.googleapis.com/auth/devstorage.read_only";
 
 export default async function loadBucketParquet(
   table: SimpleTable,
@@ -29,8 +26,8 @@ export default async function loadBucketParquet(
   const secret = `sda_bucket_${randomUUID().replaceAll("-", "")}`;
   let generation: string | null;
   try {
-    const token = await getAccessToken(projectId, credentials);
-    if (!token) return false;
+    const { getBucketReadAccessToken } = await import("@nshiab/journalism-google");
+    const token = await getBucketReadAccessToken({ project: projectId, credentials });
 
     const metadata = await fetch(url, {
       method: "HEAD",
@@ -69,35 +66,4 @@ export default async function loadBucketParquet(
     result.closeSync();
   }
   return true;
-}
-
-async function getAccessToken(
-  projectId: string,
-  credentials: LoadBucketOptions["credentials"],
-): Promise<string | null | undefined> {
-  const { GoogleAuth, JWT } = await import("google-auth-library");
-  if (credentials === undefined) {
-    return await new GoogleAuth({ projectId, scopes: [scope] }).getAccessToken();
-  }
-
-  if (typeof credentials === "string") {
-    const key: unknown = JSON.parse(await readFile(credentials, "utf8"));
-    if (
-      typeof key !== "object" ||
-      key === null ||
-      !("client_email" in key) ||
-      typeof key.client_email !== "string" ||
-      !("private_key" in key) ||
-      typeof key.private_key !== "string"
-    )
-      return undefined;
-    credentials = { email: key.client_email, privateKey: key.private_key };
-  }
-
-  const { token } = await new JWT({
-    email: credentials.email,
-    key: credentials.privateKey,
-    scopes: [scope],
-  }).getAccessToken();
-  return token;
 }
