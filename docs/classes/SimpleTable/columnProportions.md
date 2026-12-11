@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **columnProportions**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6509](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L6509)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6510](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L6510)
 
 Computes proportions vertically over a column's values, relative to the sum of all values in that column or group.
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **summarize**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6709](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L6709)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6710](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L6710)
 
 Creates a summary table from selected columns, optionally grouped by other columns.
 This method allows you to aggregate data, calculate statistics (e.g., count,

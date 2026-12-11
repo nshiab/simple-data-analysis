@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **removeTables**(`tables`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:666](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleDB.ts#L666)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:669](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleDB.ts#L669)
 
 Removes one or more tables from the database.
 

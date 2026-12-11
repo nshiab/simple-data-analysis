@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **reducePrecision**(`decimals`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8594](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L8594)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8595](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L8595)
 
 Reduces the precision of geometries in a specified column to a given number of decimal places.
 

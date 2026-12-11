@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadSample**(`sample`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1585](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L1585)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1586](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L1586)
 
 Fetches sample data from the simple-data-analysis-core GitHub repository.
 

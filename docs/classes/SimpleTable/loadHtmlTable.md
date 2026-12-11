@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadHtmlTable**(`url`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:728](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L728)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:729](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L729)
 
 Loads a simple HTML table from a web page. A first row made entirely of
 `<th>` cells supplies the column names. Data rows are loaded as strings.

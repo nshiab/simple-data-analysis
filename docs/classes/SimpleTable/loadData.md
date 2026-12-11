@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.33**](../../index.md)
+[**Simple Data Analysis v6.0.34**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadData**(`files`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:622](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L622)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:623](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L623)
 
 Loads data from one or more local or remote files into the table.
 Supported file formats include CSV, JSON, Parquet, and Excel.
@@ -49,7 +49,7 @@ An array of column names to load. A nonempty array keeps only the listed columns
 
 \{\[`key`: `string`\]: `string`; \}
 
-An object mapping column names to their expected data types. By default, types are inferred. Geometry types are not supported; use loadGeoData() instead.
+Maps column names to their expected data types. Excel ignores this option. Use `loadGeoData()` for geometry types.
 
 #### compression?
 
@@ -192,9 +192,10 @@ await table.loadData("./employees.csv", { columns: ["name", "salary"] }).log();
 ```
 
 ```ts
-// Load up to 100 matching employees, keeping only their names
+// Cast salary and load up to 100 matching employee names
 await table
   .loadData("./employees.parquet", {
+    columnTypes: { salary: "DOUBLE" },
     conditions: "salary > 100000",
     columns: ["name"],
     limit: 100,
