@@ -8,10 +8,11 @@
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:1968
+Defined in: src/class/SimpleTable.ts:1970
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
+Install Observable Plot with `npm install @observablehq/plot` to run the example.
 
 ## Parameters
 

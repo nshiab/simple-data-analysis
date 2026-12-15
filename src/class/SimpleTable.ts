@@ -1882,6 +1882,7 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
    * To create maps, use the `writeMap` method.
+   * Install Observable Plot with `npm install @observablehq/plot` to run the example.
    *
    * @example
    * ```ts
@@ -1927,6 +1928,7 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
    * To create charts from non-geospatial data, use the `writeChart` method.
+   * Install Observable Plot with `npm install @observablehq/plot` to run the example.
    *
    * @example
    * ```ts

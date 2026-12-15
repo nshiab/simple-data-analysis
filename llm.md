@@ -313,7 +313,7 @@ But you can also create [Observable Plot](https://github.com/observablehq/plot)
 charts as an image file (`.png` or `.svg`) with
 [`writeChart`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#writechart).
 
-Here's an example.
+To run this example, install Observable Plot with `npm install @observablehq/plot`.
 
 ```ts
 import { SimpleDB } from "@nshiab/simple-data-analysis";
@@ -364,7 +364,7 @@ If you want to create [Observable Plot](https://github.com/observablehq/plot)
 maps, you can use
 [`writeMap`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#writemap).
 
-Here's an example.
+To run this example, install Observable Plot with `npm install @observablehq/plot`.
 
 ```ts
 import { SimpleDB } from "@nshiab/simple-data-analysis";
@@ -5236,7 +5236,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:2167
+Defined in: src/class/SimpleTable.ts:2169
 
 Generates and logs a bar chart to the console.
 
@@ -5324,7 +5324,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:2121
+Defined in: src/class/SimpleTable.ts:2123
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5441,7 +5441,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:2216
+Defined in: src/class/SimpleTable.ts:2218
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.
@@ -5511,7 +5511,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:2045
+Defined in: src/class/SimpleTable.ts:2047
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5628,10 +5628,11 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:1918
+Defined in: src/class/SimpleTable.ts:1919
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
+Install Observable Plot with `npm install @observablehq/plot` to run the example.
 
 ###### Parameters
 
@@ -5698,10 +5699,11 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: src/class/SimpleTable.ts:1968
+Defined in: src/class/SimpleTable.ts:1970
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
+Install Observable Plot with `npm install @observablehq/plot` to run the example.
 
 ###### Parameters
 

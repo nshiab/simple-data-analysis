@@ -309,7 +309,7 @@ But you can also create [Observable Plot](https://github.com/observablehq/plot)
 charts as an image file (`.png` or `.svg`) with
 [`writeChart`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#writechart).
 
-Here's an example.
+To run this example, install Observable Plot with `npm install @observablehq/plot`.
 
 ```ts
 import { SimpleDB } from "@nshiab/simple-data-analysis";
@@ -360,7 +360,7 @@ If you want to create [Observable Plot](https://github.com/observablehq/plot)
 maps, you can use
 [`writeMap`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#writemap).
 
-Here's an example.
+To run this example, install Observable Plot with `npm install @observablehq/plot`.
 
 ```ts
 import { SimpleDB } from "@nshiab/simple-data-analysis";

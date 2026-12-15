@@ -8,7 +8,7 @@
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:2045
+Defined in: src/class/SimpleTable.ts:2047
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
