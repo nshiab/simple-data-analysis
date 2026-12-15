@@ -8,7 +8,7 @@
 
 > **replaceNulls**(`columns`, `value`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5565](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L5565)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5565](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L5565)
 
 Replaces `NULL` values in the specified columns with a given value.
 Use `["all"]` to target a column literally named `all`.

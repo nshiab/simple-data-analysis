@@ -8,7 +8,7 @@
 
 > **loadYahooFinanceData**(`symbol`, `startDate`, `endDate`, `interval`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:838](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L838)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:838](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L838)
 
 Downloads historical market data from Yahoo Finance and loads it into this
 table as `datetime`, `open`, `high`, `low`, `close`, `adjustedClose`, and

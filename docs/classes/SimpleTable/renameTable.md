@@ -8,7 +8,7 @@
 
 > **renameTable**(`name`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:361](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L361)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:361](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L361)
 
 Renames the current table.
 The new name must not belong to another registered table, ignoring ASCII letter case.

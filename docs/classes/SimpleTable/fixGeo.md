@@ -8,7 +8,7 @@
 
 > **fixGeo**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8454](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L8454)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8454](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L8454)
 
 Attempts to make invalid geometries valid without removing any vertices.
 

@@ -8,7 +8,7 @@
 
 > **loadStatCanData**(`pid`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:770](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L770)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:770](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L770)
 
 Downloads a complete Statistics Canada table and loads it into this table.
 

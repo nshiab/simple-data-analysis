@@ -8,7 +8,7 @@
 
 > **indexValues**(`column`, `newColumn`, `reference`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7262](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L7262)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7262](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L7262)
 
 Indexes a numeric column by dividing each value by a reference value and multiplying the result by a base value.
 

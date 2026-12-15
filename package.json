@@ -60,7 +60,7 @@
     "@nshiab/journalism-ai": "^3.0.11",
     "@nshiab/journalism-dataviz": "^1.0.33",
     "@nshiab/journalism-google": "^2.0.6",
-    "@nshiab/simple-data-analysis-core": "2.1.33",
+    "@nshiab/simple-data-analysis-core": "2.1.34",
     "ollama": "^0.6.4",
     "zod": "^4.6.5"
   },

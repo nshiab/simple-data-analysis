@@ -8,7 +8,7 @@
 
 > **getMin**(`column`, `options?`): `Promise`\<`unknown`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7706](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L7706)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7706](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L7706)
 
 Returns the minimum value from a specific column.
 Temporal values use the same JavaScript representations as `getData()`.

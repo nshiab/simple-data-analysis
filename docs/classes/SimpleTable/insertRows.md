@@ -8,7 +8,7 @@
 
 > **insertRows**(`rows`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1525](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L1525)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1525](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L1525)
 
 Inserts rows, provided as an array of JavaScript objects, into the table.
 

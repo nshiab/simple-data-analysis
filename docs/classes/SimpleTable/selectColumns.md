@@ -8,7 +8,7 @@
 
 > **selectColumns**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1875](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L1875)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1875](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L1875)
 
 Selects specific columns in the table, removing all others.
 

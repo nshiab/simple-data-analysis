@@ -8,7 +8,7 @@
 
 > **removeValues**(`columnsAndValues`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2349](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.33/src/class/SimpleTable.ts#L2349)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2349](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L2349)
 
 Removes rows from this table that have specific values in specified columns.
 By default, a row is removed if it matches at least one specified column.
