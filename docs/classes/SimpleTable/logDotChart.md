@@ -8,7 +8,7 @@
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:2121
+Defined in: src/class/SimpleTable.ts:2123
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 

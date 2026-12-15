@@ -8,7 +8,7 @@
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:2167
+Defined in: src/class/SimpleTable.ts:2169
 
 Generates and logs a bar chart to the console.
 

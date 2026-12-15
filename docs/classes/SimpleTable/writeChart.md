@@ -8,10 +8,11 @@
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:1918
+Defined in: src/class/SimpleTable.ts:1919
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
+Install Observable Plot with `npm install @observablehq/plot` to run the example.
 
 ## Parameters
 
