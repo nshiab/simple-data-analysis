@@ -1,8 +1,8 @@
-[**Simple Data Analysis v6.0.34**](index.md)
+[**Simple Data Analysis v6.0.35**](index.md)
 
 ***
 
-# Simple Data Analysis v6.0.34
+# Simple Data Analysis v6.0.35
 
 ## Main
 
