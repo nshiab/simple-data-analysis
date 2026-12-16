@@ -423,7 +423,7 @@ describe.skipIf(process.env.CI === "true" || !(process.env["AI_EMBEDDINGS_PROVID
   },
 );
 
-async function checkVectorSearch(createIndex: boolean) {
+async function checkVectorSearch(createIndex: boolean, efSearch?: number) {
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable("items");
@@ -456,6 +456,7 @@ async function checkVectorSearch(createIndex: boolean) {
         .aiVectorSimilarity("query", "embeddings", 1, {
           embeddings: { ...ollamaEmbeddings, model: "test-model", ollama: client },
           createIndex,
+          efSearch,
           outputTable,
         })
         .getValues("id");
@@ -466,6 +467,11 @@ async function checkVectorSearch(createIndex: boolean) {
     expect(sql.match(/\bINSTALL\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
     expect(sql.match(/\bLOAD\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
     expect(sql.match(/\bUSING\s+HNSW\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    if (createIndex) {
+      expect(table.indexes).toMatchObject([
+        { kind: "vss", options: { efSearch: efSearch ?? 256 } },
+      ]);
+    }
   } finally {
     await sdb.close();
   }
@@ -477,7 +483,7 @@ test("aiVectorSimilarity runs exact searches without external access or VSS", as
 
 test("aiVectorSimilarity sets up VSS once per connection for indexed searches", async () => {
   await checkVectorSearch(true);
-  await checkVectorSearch(true);
+  await checkVectorSearch(true, 64);
 });
 
 for (const similarityColumn of [undefined, 'match"score']) {

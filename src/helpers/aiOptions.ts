@@ -6,6 +6,10 @@ import type {
 } from "@nshiab/journalism-ai";
 import resolveAIProvider, { type AIProvider } from "./resolveAIProvider.ts";
 
+// Core 2.1.34 leaves ef_search to DuckDB. Keep AI-created indexes consistent
+// until the pinned Core release supplies this default.
+export const DEFAULT_EF_SEARCH = 256;
+
 /** Canonical embedding identity returned by the installed provider library. */
 export type EmbeddingIdentity = ReturnType<typeof getEmbeddingIdentity>;
 

@@ -200,6 +200,7 @@ for (const cache of [false, true]) {
         .loadArray([{ text: "alpha" }, { text: "beta" }])
         .aiEmbeddings("text", "vec", { ...options, createIndex: true })
         .run();
+      expect(table.indexes).toMatchObject([{ kind: "vss", options: { efSearch: 256 } }]);
       expect(inputs).toEqual(["alpha", "beta"]);
       await table.replace("text", { alpha: "changed" }).run();
       inputs.length = 0;

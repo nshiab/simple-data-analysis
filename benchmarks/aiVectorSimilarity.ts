@@ -16,7 +16,7 @@ if (efSearch !== undefined && (!Number.isSafeInteger(efSearch) || efSearch < 1))
 }
 const sdb = new SimpleDB();
 
-async function search(table: SimpleTable, vector: number[]) {
+async function search(table: SimpleTable, vector: number[], createIndex = false) {
   const start = performance.now();
   const result = table.aiVectorSimilarity("query", "v", k, {
     embeddings: {
@@ -30,6 +30,8 @@ async function search(table: SimpleTable, vector: number[]) {
     },
     outputTable: "hits",
     similarityColumn: true,
+    createIndex,
+    efSearch,
   });
   const hits = await result.getData({ columns: ["id", "similarity"] });
   const ms = performance.now() - start;
@@ -57,9 +59,9 @@ try {
     .newTable("vectors")
     .filter(`id >= ${rows}`)
     .getValues("v")) as number[][];
-  await indexed.createVssIndex("v", { efSearch }).run();
   await search(baseline, vectors[0]);
-  await search(indexed, vectors[0]);
+  // Build the index through the public AI method during the untimed warm-up.
+  await search(indexed, vectors[0], true);
 
   const exactMs: number[] = [];
   const indexedMs: number[] = [];
@@ -81,7 +83,7 @@ try {
     dimensions,
     queries,
     k,
-    efSearch: efSearch ?? "default",
+    efSearch: indexed.indexes.find((index) => index.kind === "vss")?.options.efSearch,
     exactMedianMs: median(exactMs),
     indexedMedianMs: median(indexedMs),
     recallAtK: matches / (queries * k),
