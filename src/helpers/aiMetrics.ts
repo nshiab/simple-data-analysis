@@ -1,0 +1,53 @@
+import type SimpleTable from "../class/SimpleTable.ts";
+
+export type AIMetrics = Required<
+  NonNullable<NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["metrics"]>
+>;
+
+/** Fill omitted counters once per operation, preserving the caller's running totals. */
+export function initializeAIMetrics(metrics: Partial<AIMetrics>): AIMetrics {
+  return Object.assign(metrics, {
+    totalRequests: metrics.totalRequests ?? 0,
+    totalCacheHits: metrics.totalCacheHits ?? 0,
+    totalErrors: metrics.totalErrors ?? 0,
+    totalInputTokens: metrics.totalInputTokens ?? 0,
+    totalOutputTokens: metrics.totalOutputTokens ?? 0,
+    totalCost: metrics.totalCost ?? 0,
+    totalUncachedCost: metrics.totalUncachedCost ?? 0,
+    totalDurationMs: metrics.totalDurationMs ?? 0,
+  });
+}
+
+/** Journalism AI runs this hook only for a cache miss, after preparing the request. */
+export function beforeAIRequest(
+  metrics?: AIMetrics,
+  beforeRequest?: () => void | Promise<void>,
+  pace?: () => Promise<void>,
+) {
+  if (!metrics && !pace) return beforeRequest;
+  return async () => {
+    if (beforeRequest) await beforeRequest();
+    if (pace) await pace();
+    if (metrics) metrics.totalRequests++;
+  };
+}
+
+/** Only successful results report usage, including the original usage of cache hits. */
+export function recordAIUsage(
+  metrics: AIMetrics,
+  result: {
+    fromCache: boolean;
+    promptTokenCount: number | null;
+    outputTokenCount?: number | null;
+    estimatedCost?: number | null;
+    durationMs: number | null;
+  },
+): void {
+  const cost = result.estimatedCost ?? 0;
+  if (result.fromCache) metrics.totalCacheHits++;
+  else metrics.totalUncachedCost += cost;
+  metrics.totalCost += cost;
+  metrics.totalInputTokens += result.promptTokenCount ?? 0;
+  metrics.totalOutputTokens += result.outputTokenCount ?? 0;
+  metrics.totalDurationMs += result.durationMs ?? 0;
+}

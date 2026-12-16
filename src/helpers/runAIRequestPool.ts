@@ -2,6 +2,7 @@
 export type ScheduleAIRequest = <T>(start: () => T) => Promise<Awaited<T>>;
 
 type PoolOptions = {
+  metrics?: { totalErrors: number };
   retry?: number;
   retryCheck?: (error: unknown) => Promise<boolean> | boolean;
   minRequestIntervalMs?: number;
@@ -87,6 +88,7 @@ export default async function runAIRequestPool<T>(
               retries < (options.retry ?? 0) &&
               (options.retryCheck ? await options.retryCheck(error) : true);
             if (!shouldRetry) {
+              if (options.metrics) options.metrics.totalErrors++;
               if (options.stopOnError) throw error;
               errors[index] = error;
               break;

@@ -92,14 +92,13 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
    *
-   * **Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
-   * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
-   * If you used `cache()`, also clear the table's cache entry in `.sda-cache` for a fresh run.
+   * Journalism AI caches the original response in `.journalism-cache` after processing succeeds. Editing a local file triggers a fresh request. Remote files are cached by URI, so set `generation.cache: false` to refresh a file replaced at the same URI. Explicit `generation.credentials` bypass this cache.
+   * A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
    * Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
    * If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
    *
-   * `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
+   * `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. A rejected response is discarded. Retries apply to the whole batch.
    *
    * By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
    *
@@ -258,6 +257,14 @@ export default class SimpleTable extends SimpleTableCore {
    * }).log();
    * ```
    *
+   * @example
+   * Track requests and estimated cost for fresh responses in USD.
+   * ```ts
+   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
+   * await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
+   * ```
+   *
    * @param columns - The name of an input column or an array of input column names.
    * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
    * @param prompt - The input string to guide the AI's response.
@@ -267,13 +274,12 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
-   * @param options.retry - The number of times to retry the request in case of failure. Defaults to `0`.
+   * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
    * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
-   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy. When `generation.credentials` is set, each batch requests a fresh response.
+   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
-   * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
    * @returns The table, so methods can be chained.
    * @category AI
    */
@@ -365,11 +371,35 @@ export default class SimpleTable extends SimpleTableCore {
         [key: string]: unknown;
       }) => { [key: string]: unknown } | Promise<{ [key: string]: unknown }>;
       extraInstructions?: string;
+      /**
+       * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
       metrics?: {
-        totalCost: number;
-        totalInputTokens: number;
-        totalOutputTokens: number;
-        totalRequests: number;
+        /** Uncached provider calls, including SDA retries. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses, counted once per batch. @example 10 */
+        totalCacheHits?: number;
+        /** Batches that failed after retries. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Reported output tokens, including cached results. @example 750 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
       };
     } = {},
   ): this {
@@ -392,10 +422,8 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
    *
-   * Pass a `metrics` object to track requests, cache hits, token usage, estimated costs and processing time.
-   *
-   * Individual embedding responses are cached in `.journalism-cache` by default. Local files are cached by content. Google Cloud Storage files are cached by URI, so replacing a file at the same URI may return an outdated embedding. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
-   * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
+   * Journalism AI caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
+   * A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
    * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
@@ -473,9 +501,9 @@ export default class SimpleTable extends SimpleTableCore {
    * @example
    * Track new requests and their estimated cost in USD.
    * ```ts
-   * const metrics = { totalRequests: 0, totalCost: 0, missingCost: 0 };
+   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
    * await table.aiEmbeddings("text", "embedding", { metrics }).log();
-   * console.log(metrics.totalRequests, metrics.totalCost, metrics.missingCost);
+   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
    * ```
    *
    * @param column - The name of the column to be used as input for generating embeddings.
@@ -527,7 +555,10 @@ export default class SimpleTable extends SimpleTableCore {
             };
           };
       /**
-       * Accumulate embedding usage in place. Omitted counters start at zero.
+       * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
        * @example
        * ```ts
        * const metrics = {};
@@ -536,26 +567,22 @@ export default class SimpleTable extends SimpleTableCore {
        * ```
        */
       metrics?: {
-        /** Rows started, including failed and cached rows. @example 100 */
-        totalRows?: number;
-        /** Uncached dispatch attempts, including retries. @example 92 */
+        /** Uncached provider calls, including SDA retries. @example 92 */
         totalRequests?: number;
-        /** Successful uncached responses. @example 90 */
-        totalResponses?: number;
-        /** Embeddings retrieved from the request cache. @example 10 */
+        /** Successfully reused responses, counted once per row. @example 10 */
         totalCacheHits?: number;
-        /** Known input tokens from fresh responses. @example 3500 */
+        /** Rows that failed after retries. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
-        /** Known estimated cost in USD from fresh responses. @example 0.0007 */
+        /** Embeddings contribute zero output tokens. @example 0 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
         totalCost?: number;
-        /** Sum of known fresh request durations in milliseconds. @example 1500 */
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
         totalDurationMs?: number;
-        /** Fresh responses without an input token count. @example 0 */
-        missingInputTokens?: number;
-        /** Fresh Gemini responses without a cost estimate. @example 0 */
-        missingCost?: number;
-        /** Fresh responses without a duration. @example 0 */
-        missingDurationMs?: number;
       };
       embeddings?:
         | {

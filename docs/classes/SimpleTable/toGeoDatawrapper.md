@@ -8,7 +8,7 @@
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:1948](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1948)
+Defined in: [src/class/SimpleTable.ts:1975](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1975)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 

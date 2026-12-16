@@ -12,19 +12,17 @@ afterEach(() => {
 });
 
 const emptyTotals = {
-  totalRows: 0,
   totalRequests: 0,
-  totalResponses: 0,
   totalCacheHits: 0,
+  totalErrors: 0,
   totalInputTokens: 0,
+  totalOutputTokens: 0,
   totalCost: 0,
+  totalUncachedCost: 0,
   totalDurationMs: 0,
-  missingInputTokens: 0,
-  missingCost: 0,
-  missingDurationMs: 0,
 };
 
-test("aiEmbeddings excludes cached usage and distinguishes missing measurements from zero", async () => {
+test("aiEmbeddings includes cached usage in totals, separates fresh costs and skips missing measurements", async () => {
   const model = "gemini-embedding-2";
   const responses = [
     { fromCache: true, promptTokenCount: 100, estimatedCost: 0.7, durationMs: 90 },
@@ -53,16 +51,13 @@ test("aiEmbeddings excludes cached usage and distinguishes missing measurements 
     expect(getGeminiEmbedding).not.toHaveBeenCalled();
     expect(await table.getValues("vector")).toEqual(responses.map((_, i) => [i, 1]));
     expect(metrics).toEqual({
-      totalRows: 5,
+      ...emptyTotals,
       totalRequests: 4,
-      totalResponses: 4,
       totalCacheHits: 1,
-      totalInputTokens: 10,
-      totalCost: 0.01,
-      totalDurationMs: 6,
-      missingInputTokens: 1,
-      missingCost: 2,
-      missingDurationMs: 1,
+      totalInputTokens: 110,
+      totalCost: 0.71,
+      totalUncachedCost: 0.01,
+      totalDurationMs: 96,
     });
   } finally {
     await sdb.close();
@@ -106,11 +101,9 @@ test("aiEmbeddings counts dispatch attempts across retries and never bills Ollam
     expect(attempts).toBe(4);
     expect(metrics).toEqual({
       ...emptyTotals,
-      totalRows: 3,
       totalRequests: 4,
-      totalResponses: 1,
+      totalErrors: 2,
       totalDurationMs: 1.5,
-      missingInputTokens: 1,
     });
   } finally {
     await sdb.close();
@@ -131,14 +124,14 @@ test("aiEmbeddings leaves unstarted rows out of metrics after a terminal error",
         })
         .run(),
     ).rejects.toThrow(/ollama.*pdf/i);
-    expect(metrics).toEqual({ ...emptyTotals, totalRows: 1 });
+    expect(metrics).toEqual({ ...emptyTotals, totalErrors: 1 });
   } finally {
     await sdb.close();
   }
 });
 
 test("aiEmbeddings accumulates across transfer batches and calls without changing the request cache", async () => {
-  const metrics = {};
+  const metrics = { totalRequests: 2, totalOutputTokens: 5 };
   const embed = vi.fn(async () => ({
     embeddings: [[1, 2]],
     total_duration: 2_000_000,
@@ -154,7 +147,15 @@ test("aiEmbeddings accumulates across transfer batches and calls without changin
     const table = sdb.newTable().loadArray([{ text: "warm" }]);
     await table.aiEmbeddings("text", "vector", { embeddings }).run();
     await table.aiEmbeddings("text", "vector", { embeddings, metrics }).run();
-    expect(metrics).toEqual({ ...emptyTotals, totalRows: 1, totalCacheHits: 1 });
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(metrics).toEqual({
+      ...emptyTotals,
+      totalRequests: 2,
+      totalCacheHits: 1,
+      totalInputTokens: 3,
+      totalOutputTokens: 5,
+      totalDurationMs: 2,
+    });
     const rows = Array.from({ length: 1003 }, (_, i) => ({ text: `row-${i}` }));
     await sdb
       .newTable()
@@ -168,12 +169,11 @@ test("aiEmbeddings accumulates across transfer batches and calls without changin
     expect(embed).toHaveBeenCalledTimes(1004);
     expect(metrics).toEqual({
       ...emptyTotals,
-      totalRows: 1004,
+      totalRequests: 1005,
       totalCacheHits: 1,
-      totalRequests: 1003,
-      totalResponses: 1003,
-      totalInputTokens: 3009,
-      totalDurationMs: 2006,
+      totalInputTokens: 3012,
+      totalOutputTokens: 5,
+      totalDurationMs: 2008,
     });
   } finally {
     await sdb.close();

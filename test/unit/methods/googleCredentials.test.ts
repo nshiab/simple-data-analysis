@@ -178,12 +178,14 @@ test("forwards distinct Google export credentials and leaves authentication defa
   }
 });
 
-test("keeps credentialed row responses out of SDA caches and preserves pacing and Gemini API keys", async () => {
+test("bypasses row caching for explicit Vertex credentials and preserves pacing and Gemini API keys", async () => {
   vi.stubEnv("AI_PROVIDER", "ollama");
   vi.stubEnv("AI_KEY", "fake-environment-api-key");
   vi.mocked(askGemini).mockImplementation(async (_prompt, options) => {
+    await options?.beforeRequest?.();
     await options?.scheduleRequest?.(() => Promise.resolve(new Response()));
-    return generationResult([{ label: accountLabel(options?.credentials) }]);
+    const rows = [{ label: accountLabel(options?.credentials) }];
+    return generationResult(options?.processResponse ? await options.processResponse(rows) : rows);
   });
 
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -215,6 +217,15 @@ test("keeps credentialed row responses out of SDA caches and preserves pacing an
     expect(existsSync(".journalism-cache")).toBe(false);
     expectNoCredentials([logs.mock.calls, details.mock.calls]);
 
+    // Exercise the real Journalism AI cache for API-key requests, with a fake HTTP response.
+    const ai =
+      await vi.importActual<typeof import("@nshiab/journalism-ai")>("@nshiab/journalism-ai");
+    vi.mocked(askGemini).mockImplementation(ai.askGemini);
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        candidates: [{ content: { parts: [{ text: '[{"label":"default"}]' }] } }],
+      }),
+    );
     for (let run = 0; run < 2; run++) {
       const labels = await sdb
         .newTable()
@@ -225,7 +236,8 @@ test("keeps credentialed row responses out of SDA caches and preserves pacing an
         .getValues("label");
       expect(labels).toEqual(["default"]);
     }
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(calls[2][1]?.apiKey).toBe("fake-explicit-api-key");
     expect(calls[2][1]?.credentials).toBeUndefined();
     expect(existsSync(".journalism-cache")).toBe(true);

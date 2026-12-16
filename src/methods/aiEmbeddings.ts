@@ -1,3 +1,4 @@
+import { initializeAIMetrics } from "../helpers/aiMetrics.ts";
 import type { SimpleTable } from "../index.ts";
 import {
   type EmbeddingOptions,
@@ -103,9 +104,6 @@ function validateEmbeddingOptions(newColumn: string, options: AIEmbeddingsOption
   if (typeof options.file === "object" && "column" in options.file) {
     throw new Error("aiEmbeddings() uses its first argument as the file column. Omit file.column.");
   }
-  if (options.retry !== undefined && (!Number.isSafeInteger(options.retry) || options.retry < 0)) {
-    throw new Error("retry must be a non-negative safe integer.");
-  }
   if (options.errorColumn?.toLowerCase() === newColumn.toLowerCase()) {
     throw new Error("errorColumn must differ from the embedding column.");
   }
@@ -166,12 +164,11 @@ export async function generateEmbeddingColumn(
   options: AIEmbeddingsOptions = {},
 ): Promise<void> {
   validateEmbeddingOptions(newColumn, options);
-  const [{ default: getEmbedding, initializeEmbeddingMetrics }, { default: runAIRequestPool }] =
-    await Promise.all([
-      import("../helpers/getEmbedding.ts"),
-      import("../helpers/runAIRequestPool.ts"),
-    ]);
-  const metrics = options.metrics && initializeEmbeddingMetrics(options.metrics);
+  const [{ default: getEmbedding }, { default: runAIRequestPool }] = await Promise.all([
+    import("../helpers/getEmbedding.ts"),
+    import("../helpers/runAIRequestPool.ts"),
+  ]);
+  const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const concurrency = options.concurrency ?? 1;
   const total = await simpleTable.getRowCount();
   const state = { nextRequestStart: 0, completed: 0, total };
@@ -182,37 +179,31 @@ export async function generateEmbeddingColumn(
     [column],
     options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn],
     async (rows) => {
-      const tasks = rows.map((row, i) => {
-        let started = false;
-        return async (scheduleRequest: ScheduleAIRequest) => {
-          if (metrics && !started) {
-            metrics.totalRows++;
-            started = true;
-          }
-          const text = row[column];
-          if (typeof text !== "string") {
-            throw new Error(
-              `The column "${column}" must be a string. Found ${String(text)} instead.`,
-            );
-          }
-          if (options.verbose) {
-            console.log(
-              `Processing row ${processed + i + 1} of ${total}... (${formatNumber(
-                ((processed + i + 1) / total) * 100,
-                { significantDigits: 3, suffix: "%" },
-              )})`,
-            );
-          }
-          const result = await getEmbedding(text, {
-            embeddings: options.embeddings,
-            metrics,
-            file: options.file ? resolveAIFile(text, options.file) : undefined,
-            beforeRequest: () => scheduleRequest(() => undefined),
-          });
-          return result.embedding;
-        };
+      const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
+        const text = row[column];
+        if (typeof text !== "string") {
+          throw new Error(
+            `The column "${column}" must be a string. Found ${String(text)} instead.`,
+          );
+        }
+        if (options.verbose) {
+          console.log(
+            `Processing row ${processed + i + 1} of ${total}... (${formatNumber(
+              ((processed + i + 1) / total) * 100,
+              { significantDigits: 3, suffix: "%" },
+            )})`,
+          );
+        }
+        const result = await getEmbedding(text, {
+          embeddings: options.embeddings,
+          metrics,
+          file: options.file ? resolveAIFile(text, options.file) : undefined,
+          beforeRequest: () => scheduleRequest(() => undefined),
+        });
+        return result.embedding;
       });
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
+        metrics,
         stopOnError: options.errorColumn === undefined,
         retry: options.retry,
         retryCheck: options.retryCheck,

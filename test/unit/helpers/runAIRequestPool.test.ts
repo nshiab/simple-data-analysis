@@ -226,6 +226,7 @@ test("retry policy failures drain active work before rejecting", async () => {
 test("stopOnError cancels pacing waits and does not dispatch queued work or retry", async () => {
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   let requests = 0;
+  const metrics = { totalErrors: 0 };
   const pending = runAIRequestPool(
     Array.from(
       { length: 5 },
@@ -236,10 +237,11 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
         }),
     ),
     2,
-    { stopOnError: true, minRequestIntervalMs: 60_000 },
+    { stopOnError: true, minRequestIntervalMs: 60_000, metrics },
   );
   await assertRejects(() => pending, Error, "provider failed");
   expect(requests).toEqual(1);
+  expect(metrics.totalErrors).toEqual(1);
   await vi.advanceTimersByTimeAsync(0);
   await vi.runAllTimersAsync();
   expect(Date.now()).toEqual(0);

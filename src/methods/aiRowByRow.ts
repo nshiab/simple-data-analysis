@@ -1,3 +1,4 @@
+import { initializeAIMetrics } from "../helpers/aiMetrics.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
@@ -92,6 +93,7 @@ async function runAIRowByRow(
     }
     rowFile = { ...file, column };
   }
+  const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const promptColumns = columns.filter((column) => column !== rowFile?.column);
   const state = {
     nextRequestStart: 0,
@@ -132,7 +134,7 @@ async function runAIRowByRow(
             generation: { ...generation, processResponse: undefined },
             systemPrompt: request.systemPrompt,
             schemaJson: request.schemaJson,
-            metrics: options.metrics,
+            metrics,
             verbose: options.verbose ? "row" : undefined,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
@@ -142,6 +144,7 @@ async function runAIRowByRow(
       });
 
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
+        metrics,
         retry: options.retry,
         retryCheck: options.retryCheck,
         minRequestIntervalMs:

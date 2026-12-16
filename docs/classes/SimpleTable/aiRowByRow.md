@@ -8,7 +8,7 @@
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:280](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L280)
+Defined in: [src/class/SimpleTable.ts:286](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L286)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -26,14 +26,13 @@ Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI f
 
 To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
 
-**Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
-To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
-If you used `cache()`, also clear the table's cache entry in `.sda-cache` for a fresh run.
+Journalism AI caches the original response in `.journalism-cache` after processing succeeds. Editing a local file triggers a fresh request. Remote files are cached by URI, so set `generation.cache: false` to refresh a file replaced at the same URI. Explicit `generation.credentials` bypass this cache.
+A whole-table [cache()](cache.md) hit skips processing and leaves metrics unchanged.
 
 Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
 If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
 
-`processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
+`processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. A rejected response is discarded. Retries apply to the whole batch.
 
 By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
 
@@ -118,31 +117,122 @@ If `true`, logs request-pool progress. Defaults to `false`.
 
 #### metrics?
 
-\{ `totalCost`: `number`; `totalInputTokens`: `number`; `totalOutputTokens`: `number`; `totalRequests`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
 
-An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
+Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
 
-#### metrics.totalCost
+**Example**
+
+```ts
+const metrics = {};
+await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+console.log(metrics);
+```
+
+#### metrics.totalCacheHits?
 
 `number`
 
-#### metrics.totalInputTokens
+Successfully reused responses, counted once per batch.
+
+**Example**
+
+```ts
+10
+```
+
+#### metrics.totalCost?
 
 `number`
 
-#### metrics.totalOutputTokens
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+#### metrics.totalDurationMs?
 
 `number`
 
-#### metrics.totalRequests
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+#### metrics.totalErrors?
 
 `number`
+
+Batches that failed after retries.
+
+**Example**
+
+```ts
+2
+```
+
+#### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+#### metrics.totalOutputTokens?
+
+`number`
+
+Reported output tokens, including cached results.
+
+**Example**
+
+```ts
+750
+```
+
+#### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls, including SDA retries.
+
+**Example**
+
+```ts
+92
+```
+
+#### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 #### processResponse?
 
 (`response`) => \{\[`key`: `string`\]: `unknown`; \} \| `Promise`\<\{\[`key`: `string`\]: `unknown`; \}\>
 
-Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy. When `generation.credentials` is set, each batch requests a fresh response.
+Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
 
 #### rateLimitPerMinute?
 
@@ -154,7 +244,7 @@ The maximum number of provider requests started per minute. Request starts are s
 
 `number`
 
-The number of times to retry the request in case of failure. Defaults to `0`.
+Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
 
 #### retryCheck?
 
@@ -317,4 +407,11 @@ await sdb
 await table.aiRowByRow("city", "country", "Return the country name.", {
   generation: { credentials: "./generation-service-account.json" },
 }).log();
+```
+
+Track requests and estimated cost for fresh responses in USD.
+```ts
+const metrics = { totalRequests: 0, totalUncachedCost: 0 };
+await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+console.log(metrics.totalRequests, metrics.totalUncachedCost);
 ```

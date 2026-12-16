@@ -34,17 +34,20 @@ test("aiEmbeddings detects mixed files in row order and applies clip settings on
   const paths = ["notes.txt", "photo.PNG", "unknown.bin", "clip.mp4", "sound.MP3", "report.pdf"];
   for (const path of paths)
     writeFileSync(path, path === "notes.txt" ? "Montréal" : `bytes of ${path}`);
+  const remote = "gs://reports/front-page.JPG?version=2#photo";
   const media = (path: string, mimeType: string) => ({
     inlineData: { data: Buffer.from(`bytes of ${path}`).toString("base64"), mimeType },
   });
   const sdb = new SimpleDB();
   try {
-    const table = sdb.newTable().loadArray(paths.map((path) => ({ path })));
+    const table = sdb.newTable().loadArray([...paths, remote].map((path) => ({ path })));
+    const metrics = {};
     await table
       .aiEmbeddings("path", "vector", {
         file: { videoMetadata },
         embeddings: vertex,
         errorColumn: "error",
+        metrics,
       })
       .run();
     expect(parts).toEqual([
@@ -53,12 +56,23 @@ test("aiEmbeddings detects mixed files in row order and applies clip settings on
       { ...media("clip.mp4", "video/mp4"), videoMetadata },
       media("sound.MP3", "audio/mp3"),
       media("report.pdf", "application/pdf"),
+      { fileData: { fileUri: remote, mimeType: "image/jpeg" } },
     ]);
-    expect(await table.getValues("vector")).toEqual([[1, 1], [2, 1], null, [3, 1], [4, 1], [5, 1]]);
+    expect(metrics).toMatchObject({ totalRequests: 6, totalCacheHits: 0, totalErrors: 1 });
+    expect(await table.getValues("vector")).toEqual([
+      [1, 1],
+      [2, 1],
+      null,
+      [3, 1],
+      [4, 1],
+      [5, 1],
+      [6, 1],
+    ]);
     expect(await table.getValues("error")).toEqual([
       null,
       null,
       expect.stringMatching(/file\.type/i),
+      null,
       null,
       null,
       null,

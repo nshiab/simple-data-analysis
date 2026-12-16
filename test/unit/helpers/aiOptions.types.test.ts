@@ -1,4 +1,4 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, expectTypeOf } from "vite-plus/test";
 import { readFile } from "node:fs/promises";
 
 import SimpleTable from "../../../src/class/SimpleTable.ts";
@@ -158,6 +158,25 @@ void checkPolymorphicBuilderTypes;
 
 test("public AI methods preserve provider-specific embedding options", () => {
   expect([environmentOptions, geminiOptions, vertexOptions, ollamaOptions].length).toEqual(4);
+});
+
+test("row generation and embeddings accept the same optional metrics", () => {
+  type RowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
+  type EmbeddingOptions = NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>;
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<EmbeddingOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<
+    | {
+        totalRequests?: number;
+        totalCacheHits?: number;
+        totalErrors?: number;
+        totalInputTokens?: number;
+        totalOutputTokens?: number;
+        totalCost?: number;
+        totalUncachedCost?: number;
+        totalDurationMs?: number;
+      }
+    | undefined
+  >();
 });
 
 test("the public index does not export type aliases", async () => {

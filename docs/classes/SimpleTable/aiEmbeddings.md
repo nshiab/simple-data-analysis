@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:500](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L500)
+Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L528)
 
 Generates one embedding per row from text or files and stores the vectors in a new column.
 
@@ -24,10 +24,8 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
 
-Pass a `metrics` object to track requests, cache hits, token usage, estimated costs and processing time.
-
-Individual embedding responses are cached in `.journalism-cache` by default. Local files are cached by content. Google Cloud Storage files are cached by URI, so replacing a file at the same URI may return an outdated embedding. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
-To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
+Journalism AI caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
+A whole-table [cache()](cache.md) hit skips processing and leaves metrics unchanged.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
@@ -118,9 +116,12 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 #### metrics?
 
-\{ `missingCost?`: `number`; `missingDurationMs?`: `number`; `missingInputTokens?`: `number`; `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalInputTokens?`: `number`; `totalRequests?`: `number`; `totalResponses?`: `number`; `totalRows?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
 
-Accumulate embedding usage in place. Omitted counters start at zero.
+Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
 
 **Example**
 
@@ -130,47 +131,11 @@ await table.aiEmbeddings("text", "vector", { metrics }).log();
 console.log(metrics);
 ```
 
-#### metrics.missingCost?
-
-`number`
-
-Fresh Gemini responses without a cost estimate.
-
-**Example**
-
-```ts
-0
-```
-
-#### metrics.missingDurationMs?
-
-`number`
-
-Fresh responses without a duration.
-
-**Example**
-
-```ts
-0
-```
-
-#### metrics.missingInputTokens?
-
-`number`
-
-Fresh responses without an input token count.
-
-**Example**
-
-```ts
-0
-```
-
 #### metrics.totalCacheHits?
 
 `number`
 
-Embeddings retrieved from the request cache.
+Successfully reused responses, counted once per row.
 
 **Example**
 
@@ -182,19 +147,19 @@ Embeddings retrieved from the request cache.
 
 `number`
 
-Known estimated cost in USD from fresh responses.
+Estimated Gemini cost in USD, including cached results.
 
 **Example**
 
 ```ts
-0.0007
+0.02
 ```
 
 #### metrics.totalDurationMs?
 
 `number`
 
-Sum of known fresh request durations in milliseconds.
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
 
 **Example**
 
@@ -202,11 +167,23 @@ Sum of known fresh request durations in milliseconds.
 1500
 ```
 
+#### metrics.totalErrors?
+
+`number`
+
+Rows that failed after retries.
+
+**Example**
+
+```ts
+2
+```
+
 #### metrics.totalInputTokens?
 
 `number`
 
-Known input tokens from fresh responses.
+Reported input tokens, including cached results.
 
 **Example**
 
@@ -214,11 +191,23 @@ Known input tokens from fresh responses.
 3500
 ```
 
+#### metrics.totalOutputTokens?
+
+`number`
+
+Embeddings contribute zero output tokens.
+
+**Example**
+
+```ts
+0
+```
+
 #### metrics.totalRequests?
 
 `number`
 
-Uncached dispatch attempts, including retries.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
@@ -226,28 +215,16 @@ Uncached dispatch attempts, including retries.
 92
 ```
 
-#### metrics.totalResponses?
+#### metrics.totalUncachedCost?
 
 `number`
 
-Successful uncached responses.
+Estimated Gemini cost in USD for successful fresh results.
 
 **Example**
 
 ```ts
-90
-```
-
-#### metrics.totalRows?
-
-`number`
-
-Rows started, including failed and cached rows.
-
-**Example**
-
-```ts
-100
+0.01
 ```
 
 #### overwriteIndex?
@@ -352,7 +329,7 @@ await table
 
 Track new requests and their estimated cost in USD.
 ```ts
-const metrics = { totalRequests: 0, totalCost: 0, missingCost: 0 };
+const metrics = { totalRequests: 0, totalUncachedCost: 0 };
 await table.aiEmbeddings("text", "embedding", { metrics }).log();
-console.log(metrics.totalRequests, metrics.totalCost, metrics.missingCost);
+console.log(metrics.totalRequests, metrics.totalUncachedCost);
 ```

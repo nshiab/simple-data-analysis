@@ -146,7 +146,10 @@ type GeminiRequestPart = {
   inlineData?: { data: string; mimeType: string };
 };
 
-function mockGeminiResponse(respond: (parts: GeminiRequestPart[], schema: unknown) => unknown) {
+function mockGeminiResponse(
+  respond: (parts: GeminiRequestPart[], schema: unknown) => unknown,
+  usageMetadata?: { promptTokenCount: number; candidatesTokenCount: number },
+) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = (await new Request(input, init).json()) as {
       contents: { parts: GeminiRequestPart[] }[];
@@ -158,6 +161,7 @@ function mockGeminiResponse(respond: (parts: GeminiRequestPart[], schema: unknow
     );
     return Response.json({
       candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }],
+      usageMetadata,
     });
   });
 }
@@ -244,6 +248,7 @@ function registerRowProcessingContract(
     try {
       const fixture = createFixture();
       await fixture.run(async () => {
+        const metrics = {};
         for (const tableName of ["first", "second"]) {
           const sdb = new SimpleDB();
           const table = sdb.newTable(`row_cache_${provider}_${tableName}`);
@@ -253,6 +258,7 @@ function registerRowProcessingContract(
             .aiRowByRow("city", "country", "Give me the country of the city.", {
               generation: { ...fixture.generation },
               batchSize: 1,
+              metrics: tableName === "second" ? metrics : undefined,
               rateLimitPerMinute: tableName === "second" ? 120 : undefined,
             })
             .run();
@@ -267,6 +273,7 @@ function registerRowProcessingContract(
           await sdb.close();
         }
         expect(fixture.requestCount()).toEqual(2);
+        expect(metrics).toMatchObject({ totalRequests: 0, totalCacheHits: 2 });
       });
     } finally {
       if (existsSync("./.journalism-cache")) {
@@ -282,6 +289,7 @@ function registerRowProcessingContract(
       let callbacks = 0;
       let rejectCached = true;
       const rawCountries: string[] = [];
+      const metrics = {};
       try {
         for (const suffix of ["first", "second", "recovered"]) {
           const table = sdb.newTable(`processed_${suffix}`);
@@ -290,6 +298,7 @@ function registerRowProcessingContract(
             .aiRowByRow("city", "country", "Return the country for response processing.", {
               generation: fixture.generation,
               batchSize: 2,
+              metrics,
               retry: 1,
               retryCheck: (error) => error instanceof Error && error.message === "Retry processing",
               processResponse: async (response) => {
@@ -314,6 +323,13 @@ function registerRowProcessingContract(
         }
         expect(callbacks).toBe(8);
         expect(rawCountries).toEqual(Array(4).fill(["Morocco", "Japan"]).flat());
+        expect(metrics).toMatchObject({
+          totalRequests: 2,
+          totalCacheHits: 1,
+          totalErrors: 0,
+          totalInputTokens: 3,
+          totalOutputTokens: 3,
+        });
       } finally {
         await sdb.close();
       }
@@ -325,12 +341,15 @@ function registerRowProcessingContract(
     await fixture.run(async () => {
       const sdb = new SimpleDB();
       let callbacks = 0;
+      const metrics = {};
       try {
         const table = sdb.newTable("processing_errors");
         await table
-          .loadArray([{ city: "Kyoto" }])
+          .loadArray([{ city: "Kyoto" }, { city: "Paris" }])
           .aiRowByRow("city", "country", "Return the country for rejected processing.", {
             generation: fixture.generation,
+            batchSize: 2,
+            metrics,
             retry: 1,
             errorColumn: "error",
             processResponse: async () => {
@@ -342,8 +361,19 @@ function registerRowProcessingContract(
           .run();
         expect(callbacks).toBe(2);
         expect(fixture.requestCount()).toBe(2);
+        expect(metrics).toEqual({
+          totalRequests: 2,
+          totalCacheHits: 0,
+          totalErrors: 1,
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          totalDurationMs: 0,
+          totalCost: 0,
+          totalUncachedCost: 0,
+        });
         expect(await table.getData()).toEqual([
           { city: "Kyoto", country: null, error: "Rejected response" },
+          { city: "Paris", country: null, error: "Rejected response" },
         ]);
       } finally {
         await sdb.close();
@@ -414,6 +444,115 @@ function registerRowProcessingContract(
 registerRowProcessingContract("gemini", createGeminiFixture);
 registerRowProcessingContract("ollama", createOllamaFixture);
 
+test("aiRowByRow includes cached batch usage and separates fresh Gemini costs", async () => {
+  const metrics = { totalUncachedCost: 0 };
+  const fetch = mockGeminiResponse(
+    () => {
+      vi.setSystemTime(Date.now() + 10);
+      return [{ country: "Japan" }, { country: "France" }];
+    },
+    { promptTokenCount: 7, candidatesTokenCount: 3 },
+  );
+  const sdb = new SimpleDB();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const table = sdb.newTable().loadArray([{ city: "Kyoto" }, { city: "Paris" }]);
+    const generate = (cache: boolean) =>
+      table
+        .aiRowByRow("city", "country", "Which country?", {
+          generation: { ...fileGeneration, model: "gemini-3-flash", cache },
+          batchSize: 2,
+          metrics,
+        })
+        .run();
+    await generate(true);
+    const cost = metrics.totalUncachedCost;
+    expect(cost).toBeGreaterThan(0);
+    await generate(true);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(metrics).toEqual({
+      totalRequests: 1,
+      totalCacheHits: 1,
+      totalErrors: 0,
+      totalInputTokens: 14,
+      totalOutputTokens: 6,
+      totalDurationMs: 20,
+      totalCost: 2 * cost,
+      totalUncachedCost: cost,
+    });
+    await generate(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(metrics).toMatchObject({
+      totalRequests: 2,
+      totalCost: 3 * cost,
+      totalUncachedCost: 2 * cost,
+    });
+  } finally {
+    vi.useRealTimers();
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow skips both dispatch and metrics on a table cache hit", async () => {
+  const fixture = createOllamaFixture();
+  for (const cached of [false, true]) {
+    const sdb = new SimpleDB();
+    const metrics = {};
+    try {
+      const table = sdb.newTable("cached_rows");
+      await table.cache(async () => {
+        await table
+          .loadArray([{ city: "Kyoto" }])
+          .aiRowByRow("city", "country", "Which country?", {
+            generation: { ...fixture.generation, cache: false },
+            metrics,
+          })
+          .run();
+      });
+      expect(await table.getValues("country")).toEqual(["Japan"]);
+      expect(fixture.requestCount()).toBe(1);
+      if (cached) expect(metrics).toEqual({});
+      else expect(metrics).toMatchObject({ totalRequests: 1 });
+    } finally {
+      await sdb.close();
+    }
+  }
+});
+
+test("aiRowByRow retries malformed batches and lets callbacks repair Ollama columns", async () => {
+  const metrics = {};
+  let attempts = 0;
+  const client = createOllamaClient(() => {
+    if (++attempts === 1) return ollamaResponse([{ country: "Japan" }]);
+    const response = ollamaResponse([{ country: "Japan" }, { raw: "France" }]);
+    response.message.content = `\`\`\`json\n${response.message.content}\n\`\`\``;
+    return response;
+  });
+  const repair = vi.fn((row: Record<string, unknown>) => ({ country: row.country ?? row.raw }));
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ city: "Kyoto" }, { city: "Paris" }]);
+    const generate = () =>
+      table
+        .aiRowByRow("city", "country", "Which country?", {
+          generation: { provider: "ollama", model: "batch-repair", ollama: client },
+          batchSize: 2,
+          retry: 1,
+          processResponse: repair,
+          metrics,
+        })
+        .getValues("country");
+    expect(await generate()).toEqual(["Japan", "France"]);
+    expect(await generate()).toEqual(["Japan", "France"]);
+    expect(attempts).toBe(2);
+    expect(repair).toHaveBeenCalledTimes(4);
+    expect(metrics).toMatchObject({ totalRequests: 2, totalCacheHits: 1, totalErrors: 0 });
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("aiRowByRow infers each file independently and limits clip settings to videos", async () => {
   const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
   const rows = [
@@ -465,6 +604,7 @@ test("aiRowByRow infers each file independently and limits clip settings to vide
 
 test("aiRowByRow uses boolean file selection and reports unsupported Ollama rows", async () => {
   writeFileSync("notes.TXT", "Council notes.");
+  const metrics = {};
   const client = createOllamaClient((prompt) => {
     expect(prompt).toContain("Council notes.");
     return ollamaResponse([{ label: "council" }]);
@@ -475,11 +615,25 @@ test("aiRowByRow uses boolean file selection and reports unsupported Ollama rows
     const rows = await sdb
       .newTable()
       .loadArray([{ path: "notes.TXT" }, { path: "meeting.mp3" }, { path: "clip.mp4" }])
-      .aiRowByRow("path", "label", "Classify.", { file: true, generation, errorColumn: "error" })
+      .aiRowByRow("path", "label", "Classify.", {
+        file: true,
+        generation,
+        errorColumn: "error",
+        metrics,
+      })
       .getData();
     expect(rows.map((row) => row.label)).toEqual(["council", null, null]);
     expect(rows[1].error).toMatch(/Ollama/);
     expect(rows[2].error).toMatch(/Ollama/);
+    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 2 });
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ path: "report.pdf" }])
+        .aiRowByRow("path", "label", "Classify.", { file: true, generation, metrics })
+        .run(),
+    ).rejects.toThrow(/Ollama/);
+    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 3 });
     await expect(
       sdb
         .newTable()
@@ -699,6 +853,7 @@ test("aiRowByRow rejects invalid attachment options before requesting Gemini", a
 test("aiRowByRow reports missing and unreadable attachment paths by row", async () => {
   const missingFile = "row-attachment-does-not-exist.pdf";
   const validUrl = "https://example.com/valid-report.pdf";
+  const metrics = {};
   const fetch = mockGeminiResponse((parts) => {
     expect(parts[1].fileData?.fileUri).toBe(validUrl);
     return [{ label: "valid" }];
@@ -711,6 +866,7 @@ test("aiRowByRow reports missing and unreadable attachment paths by row", async 
       .aiRowByRow("path", "label", "Classify the attachment.", {
         file: { type: "pdf" },
         errorColumn: "error",
+        metrics,
         generation: { ...fileGeneration, cache: false },
       });
     const rows = await table.getData();
@@ -719,6 +875,14 @@ test("aiRowByRow reports missing and unreadable attachment paths by row", async 
     expect(rows[1].error).toContain(missingFile);
     expect(rows[2].error).toBeNull();
     expect(fetch).toHaveBeenCalledOnce();
+    expect(metrics).toMatchObject({
+      totalRequests: 1,
+      totalErrors: 2,
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      totalCost: 0,
+      totalUncachedCost: 0,
+    });
   } finally {
     fetch.mockRestore();
     await sdb.close();
@@ -754,7 +918,7 @@ test("aiRowByRow attaches local text files with Ollama and reports remote paths 
   }
 });
 
-test("aiRowByRow reuses a local attachment's cached response until the cache is cleared", async () => {
+test("aiRowByRow refreshes a cached attachment when the file changes in place", async () => {
   const path = "row-attachment-updated-in-place";
   const fetch = mockGeminiResponse((parts) => {
     const { data, mimeType } = parts[1].inlineData!;
@@ -774,11 +938,10 @@ test("aiRowByRow reuses a local attachment's cached response until the cache is 
 
     writeFileSync(path, "before");
     expect(await generate()).toEqual(["before"]);
-    writeFileSync(path, "after");
     expect(await generate()).toEqual(["before"]);
     expect(fetch).toHaveBeenCalledOnce();
 
-    rmSync(".journalism-cache", { recursive: true });
+    writeFileSync(path, "after");
     expect(await generate()).toEqual(["after"]);
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
@@ -868,7 +1031,29 @@ test("aiRowByRow throws a failed batch without errorColumn", async () => {
   await sdb.close();
 });
 
+test("aiRowByRow rejects invalid retry settings even with an error column", async () => {
+  const fixture = createOllamaFixture();
+  const sdb = new SimpleDB();
+  try {
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ city: "Paris" }])
+        .aiRowByRow("city", "country", "Which country?", {
+          generation: fixture.generation,
+          errorColumn: "error",
+          retry: -1,
+        })
+        .run(),
+    ).rejects.toThrow(/retry/);
+    expect(fixture.requestCount()).toBe(0);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("aiRowByRow retries when retryCheck accepts the error", async () => {
+  const metrics = {};
   let attempts = 0;
   let checkedError: unknown;
   const client = createOllamaClient(() => {
@@ -891,6 +1076,7 @@ test("aiRowByRow retries when retryCheck accepts the error", async () => {
         cache: false,
       },
       retry: 1,
+      metrics,
       retryCheck: (error) => {
         checkedError = error;
         return true;
@@ -899,6 +1085,7 @@ test("aiRowByRow retries when retryCheck accepts the error", async () => {
     .run();
 
   expect(attempts).toEqual(2);
+  expect(metrics).toMatchObject({ totalRequests: 2, totalErrors: 0, totalInputTokens: 1 });
   assert(checkedError instanceof Error);
   expect(await table.getValues("country")).toEqual(["Morocco"]);
   await sdb.close();
@@ -989,6 +1176,8 @@ test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first 
     );
   });
   const sdb = new SimpleDB();
+  vi.stubEnv("AI_PROJECT", "offline-test");
+  vi.stubEnv("AI_LOCATION", "global");
   try {
     const table = sdb
       .newTable("vertex_request_spacing")
@@ -997,8 +1186,6 @@ test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first 
         generation: {
           provider: "gemini",
           vertex: true,
-          project: "offline-test",
-          location: "global",
           model: "fake-gemini-generation",
           cache: false,
         },
@@ -1008,9 +1195,13 @@ test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first 
 
     expect(await table.getValues("label")).toEqual(["ready", "ready"]);
     expect(authenticate).toHaveBeenCalledTimes(2);
+    expect(new Request(fetch.mock.calls[0][0]).url).toContain(
+      "/projects/offline-test/locations/global/",
+    );
     expect(starts).toHaveLength(2);
     expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(45);
   } finally {
+    vi.unstubAllEnvs();
     authenticate.mockRestore();
     fetch.mockRestore();
     await sdb.close();
@@ -1114,6 +1305,7 @@ test("aiRowByRow preserves geometry columns", async () => {
 
 test("aiRowByRow preserves SQL values and queued order across transfer batches", async () => {
   const { sdb, table, assertPreserved } = await createAIEnrichmentFixture();
+  const metrics = { totalRequests: 1 };
   const sizes: number[] = [];
   const logs: string[] = [];
   const originalLog = console.log;
@@ -1136,14 +1328,25 @@ test("aiRowByRow preserves SQL values and queued order across transfer batches",
         processResponse: (row) => ({ ...row, extra: "must not be stored" }),
         batchSize: 300,
         concurrency: 2,
+        metrics,
         errorColumn: "error",
         rateLimitPerMinute: 1200,
         logProgress: true,
       })
       .replace("text", { changed: "row-0" });
     expect(sizes).toEqual([]);
+    expect(metrics).toEqual({ totalRequests: 1 });
     await queued.run();
     expect(sizes).toEqual([300, 300, 300, 103]);
+    expect(metrics).toMatchObject({
+      totalRequests: 5,
+      totalInputTokens: 4,
+      totalOutputTokens: 4,
+      totalCacheHits: 0,
+      totalErrors: 0,
+      totalCost: 0,
+      totalUncachedCost: 0,
+    });
     expect(logs).toEqual([1, 2, 3, 4].map((n) => `Processed ${n} of 4 requests.`));
     await assertPreserved(["label", "error"]);
     expect(
