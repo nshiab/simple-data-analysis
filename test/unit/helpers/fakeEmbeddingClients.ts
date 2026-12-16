@@ -1,6 +1,6 @@
-import type { getEmbedding } from "@nshiab/journalism-ai";
+import type { getOllamaEmbedding } from "@nshiab/journalism-ai";
 type OllamaEmbeddingClient = NonNullable<
-  Extract<NonNullable<Parameters<typeof getEmbedding>[1]>, { provider: "ollama" }>["ollama"]
+  NonNullable<Parameters<typeof getOllamaEmbedding>[1]>["ollama"]
 >;
 
 export class FakeOllamaEmbeddingClient implements OllamaEmbeddingClient {

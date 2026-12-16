@@ -7,24 +7,13 @@ import type {
   GenerationOptions,
 } from "../helpers/aiOptions.ts";
 import { resolveGenerationProvider, snapshotAIOptions } from "../helpers/aiOptions.ts";
+import resolveAIFile, { isRemoteAIFile, validateAIFile } from "../helpers/resolveAIFile.ts";
 import processAIRowsResponse from "../helpers/processAIRowsResponse.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 
 type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
-type RowFileOptions = NonNullable<AIRowByRowOptions["file"]>;
-
-const fileTypes = Object.keys({
-  text: true,
-  image: true,
-  video: true,
-  audio: true,
-  pdf: true,
-} satisfies Record<RowFileOptions["type"], true>);
-
-function isRemotePath(path: string): boolean {
-  return path.startsWith("gs://") || /^https?:\/\//i.test(path);
-}
+type RowFileOptions = Exclude<AIRowByRowOptions["file"], boolean | undefined>;
 
 function addRowFile(
   generation: AIRowByRowOptions["generation"],
@@ -37,9 +26,10 @@ function addRowFile(
   }
 
   const provider = resolveGenerationProvider(generation);
-  const { type, videoMetadata } = file;
+  const attachment = resolveAIFile(path, file);
   if (provider === "ollama") {
-    if ((type !== "image" && type !== "text") || isRemotePath(path)) {
+    const { type } = attachment;
+    if ((type !== "image" && type !== "text") || isRemoteAIFile(path)) {
       throw new Error(`Ollama row attachments require a local image or text file: ${path}`);
     }
     const options = generation as AskOllamaOptions | undefined;
@@ -50,7 +40,7 @@ function addRowFile(
   return {
     ...options,
     provider,
-    files: [...(options?.files ?? []), { path, type, videoMetadata }],
+    files: [...(options?.files ?? []), { path, ...attachment }],
   };
 }
 
@@ -89,21 +79,16 @@ async function runAIRowByRow(
     throw new Error("batchSize must be a positive integer.");
   }
   validateAIRequestOptions(options);
-  const file = options.file;
+  validateAIFile(options.file);
+  const file = options.file === true ? {} : options.file;
   let rowFile: (RowFileOptions & { column: string }) | undefined;
-  if (file !== undefined) {
+  if (file) {
     if (batchSize !== 1) {
       throw new Error("batchSize must be 1 when using file attachments.");
     }
     const column = file.column ?? (columns.length === 1 ? columns[0] : undefined);
     if (column === undefined || !columns.includes(column)) {
       throw new Error("file.column must identify one of the selected input columns.");
-    }
-    if (!fileTypes.includes(file.type)) {
-      throw new Error(`file.type must be one of ${fileTypes.join(", ")}.`);
-    }
-    if (file.videoMetadata !== undefined && file.type !== "video") {
-      throw new Error('file.videoMetadata requires file.type to be "video".');
     }
     rowFile = { ...file, column };
   }

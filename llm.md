@@ -1595,11 +1595,13 @@ A boolean indicating whether to include data types when logging a table.
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:456](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L456)
+Defined in: [src/class/SimpleTable.ts:492](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L492)
 
-Generates embeddings for a specified text column and stores the results in a new column.
+Generates one embedding per row from text or files and stores the vectors in a new column.
 
-This method supports Gemini, Vertex AI, and Ollama embeddings.
+Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
+
+Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
 
@@ -1612,11 +1614,11 @@ Set `logProgress` to log completed request tasks, including failures and cache h
 Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
 
-Every call generates embeddings from the current text and replaces the output column if it already exists. Unchanged text can reuse cached embedding responses. Call this method again after changing the source text to refresh its embeddings.
+Each call replaces the output column using the current text or files. Run the method again after editing a local file. The request cache tracks local file contents. Remote files are cached by URI, so replacing an object at the same URI can return an older result. Set `embeddings.cache: false` to bypass the request cache. A separate table cache created with `cache()` skips this method entirely on a hit.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
-Input text, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
 
 The work is queued and runs in chain order at the next awaited observer or `run()` call.
 
@@ -1664,7 +1666,7 @@ The number of candidates considered during HNSW search. Higher values can improv
 
 ###### embeddings?
 
-\{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
+\{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \} \| \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; `prompt_eval_count?`: `number`; `total_duration?`: `number`; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
 Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
@@ -1673,6 +1675,21 @@ Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` 
 `string`
 
 Column receiving terminal request errors instead of throwing. Failed embeddings are `NULL`; successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
+
+###### file?
+
+`boolean` \| \{ `type?`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"` \| `"auto"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+
+Pass `true` or an object to read files. Omit or set to `false` for literal text.
+The default type is `"auto"`. Set `type` to override extension detection.
+Set `videoMetadata` in automatic or video mode to apply clip offsets
+such as `"5s"` or a sampling rate in frames per second only to videos.
+
+**Example**
+
+```ts
+await table.aiEmbeddings("path", "vector", { file: true }).log();
+```
 
 ###### logProgress?
 
@@ -1775,11 +1792,22 @@ await table.aiEmbeddings("text", "text_embeddings", {
 }).log();
 ```
 
+Embed mixed files and sample only the first minute of each video.
+```ts
+await table
+  .aiEmbeddings("path", "embedding", {
+    file: { videoMetadata: { fps: 0.5, endOffset: "60s" } },
+    embeddings: { provider: "gemini", vertex: true, model: "gemini-embedding-2" },
+    errorColumn: "embedding_error",
+  })
+  .log();
+```
+
 ##### aiQuery()
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1304](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1304)
+Defined in: [src/class/SimpleTable.ts:1382](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1382)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1894,7 +1922,7 @@ await table.aiQuery("Give me the top 10 employees by salary", {
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1020](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1020)
+Defined in: [src/class/SimpleTable.ts:1098](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1098)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [journalism-ai](https://nshiab.github.io/journalism-ai/) generates an answer using the retrieved identifiers and text.
 
@@ -2165,7 +2193,7 @@ console.log(answer);
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:275](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L275)
+Defined in: [src/class/SimpleTable.ts:280](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L280)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -2177,9 +2205,9 @@ Environment variables are named configuration values supplied to the running pro
 
 Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the default, set either option to a value your model supports.
 
-Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
+Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
 
-Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. Ollama supports local image and text files.
 
 To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
 
@@ -2226,7 +2254,7 @@ Configuration options for the AI request.
 
 `number`
 
-The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
+The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
 
 ###### concurrency?
 
@@ -2248,45 +2276,18 @@ Additional instructions to append to the prompt, providing more context or guida
 
 ###### file?
 
-\{ `column?`: `string`; `type`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+`boolean` \| \{ `column?`: `string`; `type?`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"` \| `"auto"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
 
-Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
+Pass `true` to attach one file per row. Set `column` when selecting multiple
+inputs. Set `type` for paths or URLs without a recognized extension.
+The default type is `"auto"`. Set `videoMetadata` to apply clip offsets
+such as `"5s"` or a sampling rate in frames per second only to videos.
 
-###### file.column?
+**Example**
 
-`string`
-
-The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
-
-###### file.type
-
-`"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`
-
-The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
-
-###### file.videoMetadata?
-
-\{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}
-
-Optional video processing settings for all rows. Requires `type: "video"`.
-
-###### file.videoMetadata.endOffset?
-
-`string`
-
-The end of the clip as a duration, for example `"5s"`.
-
-###### file.videoMetadata.fps?
-
-`number`
-
-The frames to sample per second. For example, `0.5` samples one frame every two seconds.
-
-###### file.videoMetadata.startOffset?
-
-`string`
-
-The start of the clip as a duration, for example `"0s"`.
+```ts
+await table.aiRowByRow("path", "summary", "Describe this file.", { file: true }).log();
+```
 
 ###### generation?
 
@@ -2462,6 +2463,17 @@ await sdb
   .log();
 ```
 
+Infer the attachment type for each row.
+
+```ts
+await table
+  .aiRowByRow("path", "summary", "Summarize this file.", {
+    file: true,
+    errorColumn: "error",
+  })
+  .log();
+```
+
 Attach a clip from each YouTube video and include its title in the prompt.
 
 ```ts
@@ -2496,7 +2508,7 @@ await table.aiRowByRow("city", "country", "Return the country name.", {
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:621](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L621)
+Defined in: [src/class/SimpleTable.ts:699](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L699)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -2655,7 +2667,7 @@ await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:788](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L788)
+Defined in: [src/class/SimpleTable.ts:866](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L866)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
@@ -5236,7 +5248,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2169](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2169)
+Defined in: [src/class/SimpleTable.ts:2247](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2247)
 
 Generates and logs a bar chart to the console.
 
@@ -5324,7 +5336,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2123](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2123)
+Defined in: [src/class/SimpleTable.ts:2201](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2201)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5441,7 +5453,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2218](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2218)
+Defined in: [src/class/SimpleTable.ts:2296](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2296)
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.
@@ -5511,7 +5523,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2047](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2047)
+Defined in: [src/class/SimpleTable.ts:2125](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2125)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5628,7 +5640,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1919](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1919)
+Defined in: [src/class/SimpleTable.ts:1997](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1997)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5699,7 +5711,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1970](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1970)
+Defined in: [src/class/SimpleTable.ts:2048](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2048)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -5787,7 +5799,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1448](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1448)
+Defined in: [src/class/SimpleTable.ts:1526](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1526)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -5883,7 +5895,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1743](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1743)
+Defined in: [src/class/SimpleTable.ts:1821](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1821)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -5967,7 +5979,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1831](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1831)
+Defined in: [src/class/SimpleTable.ts:1909](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1909)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -6057,7 +6069,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1616](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1616)
+Defined in: [src/class/SimpleTable.ts:1694](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1694)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
@@ -12959,7 +12971,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1514](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1514)
+Defined in: [src/class/SimpleTable.ts:1592](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1592)
 
 Loads a file from Google Cloud Storage into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -13054,7 +13066,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1779](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1779)
+Defined in: [src/class/SimpleTable.ts:1857](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1857)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -13100,7 +13112,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1870](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1870)
+Defined in: [src/class/SimpleTable.ts:1948](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1948)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13148,7 +13160,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1687](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1687)
+Defined in: [src/class/SimpleTable.ts:1765](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1765)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.4/docs/functions/getSheetData.md). Refer to its documentation for more details.

@@ -1,9 +1,6 @@
-import type {
-  askGemini,
-  askOllama,
-  getEmbedding,
-  getEmbeddingIdentity,
-} from "@nshiab/journalism-ai";
+import type { askGemini, askOllama, getEmbeddingIdentity } from "@nshiab/journalism-ai";
+import type SimpleTable from "../class/SimpleTable.ts";
+import resolveProvider from "./resolveProvider.ts";
 import resolveAIProvider, { type AIProvider } from "./resolveAIProvider.ts";
 
 /** Canonical embedding identity returned by the installed provider library. */
@@ -110,7 +107,23 @@ export type UnstructuredGenerationOptions = WithoutSchemaJson<GenerationOptions>
  * };
  * ```
  */
-export type EmbeddingOptions = NonNullable<Parameters<typeof getEmbedding>[1]>;
+export type EmbeddingOptions = NonNullable<
+  NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["embeddings"]
+> & { beforeRequest?: () => void | Promise<void> };
+
+/** Choose the same provider and Google backend for stored vectors and queries. */
+export function resolveEmbeddingOptions(embeddings: EmbeddingOptions = {}) {
+  if (embeddings.provider === "ollama") return embeddings;
+  if (embeddings.provider === "gemini") {
+    // Explicit Gemini requests in SDA select the Developer API unless Vertex is enabled.
+    return { ...embeddings, vertex: embeddings.vertex ?? false };
+  }
+  const provider =
+    !process.env.AI_EMBEDDINGS_PROVIDER && process.env.OLLAMA
+      ? "ollama"
+      : resolveProvider("AI_EMBEDDINGS_PROVIDER", process.env);
+  return { ...embeddings, provider };
+}
 
 /**
  * Mutable aggregate metrics populated by SDA generation methods.

@@ -99,8 +99,8 @@ export async function runAIVectorSimilarity(
     }
   }
 
-  const { getEmbeddingForProvider } = await import("../helpers/getEmbeddingForProvider.ts");
-  const textEmbedding = await getEmbeddingForProvider(text, options.embeddings);
+  const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
+  const { embedding: textEmbedding } = await getEmbedding(text, { embeddings: options.embeddings });
 
   if (types[column] !== `FLOAT[${textEmbedding.length}]`) {
     await simpleTable.sdb.customQuery(

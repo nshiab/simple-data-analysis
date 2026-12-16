@@ -414,6 +414,84 @@ function registerRowProcessingContract(
 registerRowProcessingContract("gemini", createGeminiFixture);
 registerRowProcessingContract("ollama", createOllamaFixture);
 
+test("aiRowByRow infers each file independently and limits clip settings to videos", async () => {
+  const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
+  const rows = [
+    { path: "gs://example/report.PDF", title: "Report" },
+    { path: "gs://example/unknown", title: "Unknown" },
+    { path: "https://example.org/clip.MP4?ref=x.jpg", title: "Clip" },
+    { path: "https://example.org/photo.JPG#detail", title: "Photo" },
+    { path: "gs://example/interview.mp3", title: "Interview" },
+  ];
+  const fetch = mockGeminiResponse((parts) => {
+    const attachment = parts[1];
+    const row = rows.find(({ path }) => attachment.fileData?.fileUri === path);
+    if (!row) throw new Error("Missing row attachment");
+    expect(parts[0].text).toContain(row.title);
+    expect(parts[0].text).not.toContain(row.path);
+    if (row.title === "Clip") {
+      expect(attachment).toHaveProperty("videoMetadata", videoMetadata);
+    } else {
+      expect(attachment).not.toHaveProperty("videoMetadata");
+    }
+    return [{ label: attachment.fileData?.mimeType }];
+  });
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray(rows)
+      .aiRowByRow(["path", "title"], "label", "Identify each type.", {
+        file: { column: "path", videoMetadata },
+        generation: { ...fileGeneration, vertex: true, cache: false },
+        concurrency: 2,
+        errorColumn: "error",
+      });
+    const results = await table.getData();
+    expect(results.map((row) => row.label)).toEqual([
+      "application/pdf",
+      null,
+      "video/mp4",
+      "image/jpeg",
+      "audio/mp3",
+    ]);
+    expect(results[1].error).toMatch(/set file\.type explicitly/i);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  } finally {
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow uses boolean file selection and reports unsupported Ollama rows", async () => {
+  writeFileSync("notes.TXT", "Council notes.");
+  const client = createOllamaClient((prompt) => {
+    expect(prompt).toContain("Council notes.");
+    return ollamaResponse([{ label: "council" }]);
+  });
+  const sdb = new SimpleDB();
+  try {
+    const generation = { provider: "ollama", model: "fake", ollama: client, cache: false } as const;
+    const rows = await sdb
+      .newTable()
+      .loadArray([{ path: "notes.TXT" }, { path: "meeting.mp3" }, { path: "clip.mp4" }])
+      .aiRowByRow("path", "label", "Classify.", { file: true, generation, errorColumn: "error" })
+      .getData();
+    expect(rows.map((row) => row.label)).toEqual(["council", null, null]);
+    expect(rows[1].error).toMatch(/Ollama/);
+    expect(rows[2].error).toMatch(/Ollama/);
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ path: "unknown.zip" }])
+        .aiRowByRow("path", "label", "Classify.", { file: {}, generation })
+        .run(),
+    ).rejects.toThrow(/set file\.type explicitly/i);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("aiRowByRow sends each video to Vertex AI with its row context and shared attachments", async () => {
   const rows = [
     { path: "https://www.youtube.com/watch?v=0cBh_LwbkfE", title: "First video", secret: "hidden" },
@@ -491,6 +569,7 @@ test("aiRowByRow includes names and values from multiple text input columns", as
         { title: "County vote", description: "Board meets" },
       ])
       .aiRowByRow(["title", "description"], "topic", "Classify.", {
+        file: false,
         generation: { ...fileGeneration, cache: false },
         batchSize: 2,
       });

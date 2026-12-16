@@ -8,7 +8,7 @@
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:275](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L275)
+Defined in: [src/class/SimpleTable.ts:280](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L280)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -20,9 +20,9 @@ Environment variables are named configuration values supplied to the running pro
 
 Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the default, set either option to a value your model supports.
 
-Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
+Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
 
-Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. Ollama supports local image and text files.
 
 To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
 
@@ -69,7 +69,7 @@ Configuration options for the AI request.
 
 `number`
 
-The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
+The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
 
 #### concurrency?
 
@@ -91,45 +91,18 @@ Additional instructions to append to the prompt, providing more context or guida
 
 #### file?
 
-\{ `column?`: `string`; `type`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
+`boolean` \| \{ `column?`: `string`; `type?`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"` \| `"auto"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
 
-Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
+Pass `true` to attach one file per row. Set `column` when selecting multiple
+inputs. Set `type` for paths or URLs without a recognized extension.
+The default type is `"auto"`. Set `videoMetadata` to apply clip offsets
+such as `"5s"` or a sampling rate in frames per second only to videos.
 
-#### file.column?
+**Example**
 
-`string`
-
-The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
-
-#### file.type
-
-`"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"`
-
-The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
-
-#### file.videoMetadata?
-
-\{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}
-
-Optional video processing settings for all rows. Requires `type: "video"`.
-
-#### file.videoMetadata.endOffset?
-
-`string`
-
-The end of the clip as a duration, for example `"5s"`.
-
-#### file.videoMetadata.fps?
-
-`number`
-
-The frames to sample per second. For example, `0.5` samples one frame every two seconds.
-
-#### file.videoMetadata.startOffset?
-
-`string`
-
-The start of the clip as a duration, for example `"0s"`.
+```ts
+await table.aiRowByRow("path", "summary", "Describe this file.", { file: true }).log();
+```
 
 #### generation?
 
@@ -301,6 +274,17 @@ await sdb
       return { country: row.country.trim() };
     },
     retry: 2,
+  })
+  .log();
+```
+
+Infer the attachment type for each row.
+
+```ts
+await table
+  .aiRowByRow("path", "summary", "Summarize this file.", {
+    file: true,
+    errorColumn: "error",
   })
   .log();
 ```

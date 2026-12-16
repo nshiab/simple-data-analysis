@@ -7,7 +7,11 @@ import {
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
-import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
+import {
+  type EmbeddingOptions,
+  resolveEmbeddingOptions,
+  snapshotAIOptions,
+} from "../helpers/aiOptions.ts";
 import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
 import { generateEmbeddingColumn } from "./aiEmbeddings.ts";
 import { runAIVectorSimilarity } from "./aiVectorSimilarity.ts";
@@ -204,7 +208,7 @@ async function runHybridSearch(
       const computeEmbeddings = async () => {
         await generateEmbeddingColumn(table, textColumn, embeddingColumn, embeddingOptions);
       };
-      const identity = getEmbeddingIdentity(options.embeddings);
+      const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
       const hasCredentials = options.embeddings?.credentials !== undefined;
       const embeddingStatus = await ensureEmbeddingColumn(
         table,

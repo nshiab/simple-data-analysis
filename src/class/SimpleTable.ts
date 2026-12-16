@@ -86,9 +86,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the default, set either option to a value your model supports.
    *
-   * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
+   * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
    *
-   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. Ollama supports local image and text files.
    *
    * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
    *
@@ -215,6 +215,18 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @example
+   * Infer the attachment type for each row.
+   *
+   * ```ts
+   * await table
+   *   .aiRowByRow("path", "summary", "Summarize this file.", {
+   *     file: true,
+   *     errorColumn: "error",
+   *   })
+   *   .log();
+   * ```
+   *
+   * @example
    * Attach a clip from each YouTube video and include its title in the prompt.
    *
    * ```ts
@@ -250,14 +262,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
    * @param prompt - The input string to guide the AI's response.
    * @param options - Configuration options for the AI request.
-   * @param options.file - Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
-   * @param options.file.column - The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
-   * @param options.file.type - The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
-   * @param options.file.videoMetadata - Optional video processing settings for all rows. Requires `type: "video"`.
-   * @param options.file.videoMetadata.startOffset - The start of the clip as a duration, for example `"0s"`.
-   * @param options.file.videoMetadata.endOffset - The end of the clip as a duration, for example `"5s"`.
-   * @param options.file.videoMetadata.fps - The frames to sample per second. For example, `0.5` samples one frame every two seconds.
-   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
+   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
@@ -277,15 +282,32 @@ export default class SimpleTable extends SimpleTableCore {
     newColumn: string | string[],
     prompt: string,
     options: {
-      file?: {
-        column?: string;
-        type: "text" | "image" | "video" | "audio" | "pdf";
-        videoMetadata?: {
-          startOffset?: string;
-          endOffset?: string;
-          fps?: number;
-        };
-      };
+      /**
+       * Pass `true` to attach one file per row. Set `column` when selecting multiple
+       * inputs. Set `type` for paths or URLs without a recognized extension.
+       * The default type is `"auto"`. Set `videoMetadata` to apply clip offsets
+       * such as `"5s"` or a sampling rate in frames per second only to videos.
+       * @example
+       * ```ts
+       * await table.aiRowByRow("path", "summary", "Describe this file.", { file: true }).log();
+       * ```
+       */
+      file?:
+        | boolean
+        | {
+            column?: string;
+            /** Infer the file type per row by default. @example "pdf" */
+            type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+            /** Clip or sample video rows. @example { fps: 0.5 } */
+            videoMetadata?: {
+              /** Start of the clip. @example "0s" */
+              startOffset?: string;
+              /** End of the clip. @example "5s" */
+              endOffset?: string;
+              /** Frames per second. @example 0.5 */
+              fps?: number;
+            };
+          };
       generation?: {
         systemPrompt?: string;
         model?: string;
@@ -356,9 +378,11 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Generates embeddings for a specified text column and stores the results in a new column.
+   * Generates one embedding per row from text or files and stores the vectors in a new column.
    *
-   * This method supports Gemini, Vertex AI, and Ollama embeddings.
+   * Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
+   *
+   * Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
    *
@@ -371,11 +395,11 @@ export default class SimpleTable extends SimpleTableCore {
    * Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * Every call generates embeddings from the current text and replaces the output column if it already exists. Unchanged text can reuse cached embedding responses. Call this method again after changing the source text to refresh its embeddings.
+   * Each call replaces the output column using the current text or files. Run the method again after editing a local file. The request cache tracks local file contents. Remote files are cached by URI, so replacing an object at the same URI can return an older result. Set `embeddings.cache: false` to bypass the request cache. A separate table cache created with `cache()` skips this method entirely on a hit.
    *
    * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
-   * Input text, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -434,6 +458,18 @@ export default class SimpleTable extends SimpleTableCore {
    * }).log();
    * ```
    *
+   * @example
+   * Embed mixed files and sample only the first minute of each video.
+   * ```ts
+   * await table
+   *   .aiEmbeddings("path", "embedding", {
+   *     file: { videoMetadata: { fps: 0.5, endOffset: "60s" } },
+   *     embeddings: { provider: "gemini", vertex: true, model: "gemini-embedding-2" },
+   *     errorColumn: "embedding_error",
+   *   })
+   *   .log();
+   * ```
+   *
    * @param column - The name of the column to be used as input for generating embeddings.
    * @param newColumn - The name of the new column where the generated embeddings will be stored.
    * @param options - Configuration options for the AI request.
@@ -457,6 +493,31 @@ export default class SimpleTable extends SimpleTableCore {
     column: string,
     newColumn: string,
     options: {
+      /**
+       * Pass `true` or an object to read files. Omit or set to `false` for literal text.
+       * The default type is `"auto"`. Set `type` to override extension detection.
+       * Set `videoMetadata` in automatic or video mode to apply clip offsets
+       * such as `"5s"` or a sampling rate in frames per second only to videos.
+       * @example
+       * ```ts
+       * await table.aiEmbeddings("path", "vector", { file: true }).log();
+       * ```
+       */
+      file?:
+        | boolean
+        | {
+            /** Infer the file type per row by default. @example "pdf" */
+            type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+            /** Clip or sample video rows. @example { fps: 0.5 } */
+            videoMetadata?: {
+              /** Start of the clip. @example "0s" */
+              startOffset?: string;
+              /** End of the clip. @example "5s" */
+              endOffset?: string;
+              /** Frames per second. @example 0.5 */
+              fps?: number;
+            };
+          };
       embeddings?:
         | {
             provider?: never;
@@ -502,14 +563,31 @@ export default class SimpleTable extends SimpleTableCore {
             model?: string;
             cache?: boolean;
             verbose?: boolean;
-            ollama?: {
-              embeddingEndpoint?: string;
-              embed(request: {
-                model: string;
-                input: string;
-                options?: { num_ctx?: number };
-              }): Promise<{ embeddings: number[][] }>;
-            };
+            ollama?:
+              | {
+                  embeddingEndpoint?: string;
+                  embed(request: {
+                    model: string;
+                    input: string | string[] | { image: string } | { audio: string };
+                    options?: { num_ctx?: number };
+                  }): Promise<{
+                    embeddings: number[][];
+                    prompt_eval_count?: number;
+                    total_duration?: number;
+                  }>;
+                }
+              | {
+                  embeddingEndpoint?: string;
+                  embed(request: {
+                    model: string;
+                    input: string;
+                    options?: { num_ctx?: number };
+                  }): Promise<{
+                    embeddings: number[][];
+                    prompt_eval_count?: number;
+                    total_duration?: number;
+                  }>;
+                };
             contextWindow?: number;
             apiKey?: never;
             vertex?: never;

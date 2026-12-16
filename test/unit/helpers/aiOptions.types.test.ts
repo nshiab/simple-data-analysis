@@ -58,7 +58,12 @@ function checkPublicMethodOptions(table: SimpleTable): void {
     generation: { provider: undefined, vertex: true },
   });
   table.aiRowByRow("path", "summary", "Describe the file", {
-    // @ts-expect-error Attachment types must be specified explicitly.
+    file: { column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", { file: true });
+  table.aiEmbeddings("path", "embedding", { file: { type: "auto", videoMetadata: { fps: 1 } } });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error The positional input column identifies the file.
     file: { column: "path" },
   });
   table.aiRowByRow("text", "label", "Classify", {
