@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.36**](../../index.md)
+[**Simple Data Analysis v6.0.37**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**\<`FileOption`\>(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L528)
+Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.37/src/class/SimpleTable.ts#L528)
 
 Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
