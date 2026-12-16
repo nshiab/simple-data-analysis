@@ -129,7 +129,7 @@ test("hybridSearch keeps the HNSW scan when returning filtered vector scores", a
       { id: 2, score: 0.6 },
     ]);
     await expectHnswScan(sdb, run.mock.calls);
-    expect(table.indexes).toMatchObject([{ kind: "vss", options: { efSearch: 256 } }]);
+    expect(table.indexes).toMatchObject([{ kind: "vss", options: { efSearch: 512 } }]);
   } finally {
     await sdb.close();
   }

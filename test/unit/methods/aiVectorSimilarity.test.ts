@@ -469,7 +469,7 @@ async function checkVectorSearch(createIndex: boolean, efSearch?: number) {
     expect(sql.match(/\bUSING\s+HNSW\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
     if (createIndex) {
       expect(table.indexes).toMatchObject([
-        { kind: "vss", options: { efSearch: efSearch ?? 256 } },
+        { kind: "vss", options: { efSearch: efSearch ?? 512 } },
       ]);
     }
   } finally {
