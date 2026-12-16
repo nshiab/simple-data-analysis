@@ -10,11 +10,11 @@
 
 Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L528)
 
-Generates one embedding per row from text or files and stores the vectors in a new column.
+Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
 Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
 
-Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
+Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
 
@@ -24,7 +24,7 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
 
-Journalism AI caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
+`journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
 A whole-table [cache()](cache.md) hit skips processing and leaves metrics unchanged.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.

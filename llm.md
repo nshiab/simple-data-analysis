@@ -52,7 +52,7 @@ SDA is split into two packages:
   features: AI methods (row-by-row processing, embeddings, vector similarity,
   hybrid search, RAG, natural language queries), Google Cloud Storage and Google
   Sheets integrations, and charting/dataviz methods. These features are built
-  respectively on the [`journalism-ai`](https://www.npmjs.com/package/@nshiab/journalism-ai),
+  respectively on the [`journalism-ai`](https://github.com/nshiab/journalism-ai),
   [`journalism-google`](https://www.npmjs.com/package/@nshiab/journalism-google), and
   [`journalism-dataviz`](https://www.npmjs.com/package/@nshiab/journalism-dataviz) libraries.
 
@@ -522,7 +522,7 @@ AI_EMBEDDINGS_MODEL=nomic-embed-text
 ```
 
 SDA's AI capabilities come from
-[`journalism-ai`](https://www.npmjs.com/package/@nshiab/journalism-ai). By default, LLM
+[`journalism-ai`](https://github.com/nshiab/journalism-ai). By default, LLM
 responses and embeddings are cached in the hidden `.journalism-cache` folder,
 avoiding repeated model calls for the same request. Processing callbacks still
 run on cache hits; their output is not cached. Keep them lightweight for large
@@ -565,10 +565,11 @@ The resulting table would be:
 | Kyoto     | Japan       | Asia      | null  |
 | Auckland  | New Zealand | Oceania   | null  |
 
-Use `processResponse` to transform or validate one generated row object at a
-time, even when batching. Return an object with the requested columns, or a
-promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the
-whole batch. The callback reruns on cache hits, and its output is never cached.
+Pass `processResponse` directly to `aiRowByRow()` to transform or validate each
+generated row, including on cache hits. Return an object with the requested
+columns, or a promise of it. If processing or validation fails, `journalism-ai`
+skips caching a fresh response or removes the cached entry. Each retry requests
+a new response for the whole batch.
 
 #### Create embeddings
 
@@ -1597,11 +1598,11 @@ A boolean indicating whether to include data types when logging a table.
 
 Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L528)
 
-Generates one embedding per row from text or files and stores the vectors in a new column.
+Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
 Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
 
-Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
+Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
 
@@ -1611,7 +1612,7 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
 
-Journalism AI caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
+`journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
 A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
@@ -1930,13 +1931,13 @@ Defined in: [src/class/SimpleTable.ts:1448](https://github.com/nshiab/simple-dat
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
 
-This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
+This method uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to call Gemini, Vertex AI, or Ollama.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
 
 The sampling temperature defaults to 0 for Gemini and Ollama. Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the thinking default, set either option to a value your model supports.
 
-**Caching**: model calls can be slow and costly, so Journalism AI caches generated SQL responses in `.journalism-cache` by default. The SQL query still executes against the current table on every call; query results are not cached. Set `generation.cache: false` to disable caching.
+**Caching**: model calls can be slow and costly, so `journalism-ai` caches generated SQL responses in `.journalism-cache` by default. The SQL query still executes against the current table on every call; query results are not cached. Set `generation.cache: false` to disable caching.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
 The work is queued and runs in chain order at the next awaited observer or `run()` call.
 
@@ -2042,7 +2043,7 @@ await table.aiQuery("Give me the top 10 employees by salary", {
 
 Defined in: [src/class/SimpleTable.ts:1164](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1164)
 
-Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [journalism-ai](https://nshiab.github.io/journalism-ai/) generates an answer using the retrieved identifiers and text.
+Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
 Call `hybridSearch` directly to get the table of search results.
 
@@ -2317,7 +2318,7 @@ Applies a prompt to each row using the selected input columns and stores the AI'
 
 This method adds instructions for the response format. Set `verbose` to `true` to see the user and system prompts.
 
-This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
+This method uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to call Gemini, Vertex AI, or Ollama.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
 
@@ -2325,17 +2326,17 @@ Gemini requests default to `"low"` thinking when both `generation.thinkingLevel`
 
 Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
 
-Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. Ollama supports local image and text files.
+Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. For generation, Ollama accepts local images and text. For audio embeddings, use [aiEmbeddings()](#aiembeddings) with a compatible model.
 
 To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
 
-Journalism AI caches the original response in `.journalism-cache` after processing succeeds. Editing a local file triggers a fresh request. Remote files are cached by URI, so set `generation.cache: false` to refresh a file replaced at the same URI. Explicit `generation.credentials` bypass this cache.
-A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
+Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels. With Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
 
-Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
-If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
+Pass `processResponse` directly to `aiRowByRow()` to transform or validate each generated row, including on cache hits. Return an object with the requested columns, or a promise of it.
 
-`processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. A rejected response is discarded. Retries apply to the whole batch.
+`journalism-ai` caches the original model response in `.journalism-cache` only after the entire batch passes validation. If `processResponse` throws or rejects, or a row fails validation, `journalism-ai` skips caching a fresh response or removes the cached entry. Each retry requests a new response for the whole batch.
+
+Editing a local file triggers a fresh request. Remote files are cached by URI, so set `generation.cache: false` to refresh a file replaced at the same URI. Explicit `generation.credentials` bypass this cache. A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
 
 By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
 
