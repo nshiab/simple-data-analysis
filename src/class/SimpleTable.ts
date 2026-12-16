@@ -546,7 +546,7 @@ export default class SimpleTable extends SimpleTableCore {
    * The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * If `createIndex` is `true`, an HNSW index will be created on the embeddings column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) to speed up processing. If the index already exists, it will not be recreated unless `overwriteIndex` is `true`.
+   * Without an index, DuckDB searches exactly using built-in cosine distance. Set `createIndex` to `true` to build an HNSW index with [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can use an existing index even when `createIndex` is omitted or `similarityColumn` is requested. HNSW searches are approximate and can miss some of the closest matches. Scores are computed for the selected rows.
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
    * @example
@@ -716,7 +716,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * The selected embedding provider is used for both stored row embeddings and the query embedding.
    *
-   * When BM25 search is enabled, its required full-text search index is created or reused automatically. When vector search is enabled, set `createIndex` to `true` to also create an HNSW index using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss).
+   * When BM25 search is enabled, its required full-text search index is created or reused automatically. Set `createIndex` to `true` to build an HNSW index for vector search using [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can reuse an existing HNSW index even when returning vector scores. HNSW searches are approximate and can miss some of the closest matches.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -933,7 +933,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * The sampling temperature defaults to 0 for Gemini and Ollama. Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the thinking default, set either option to a value your model supports.
    *
-   * When BM25 search is enabled, its required full-text search index is created or reused automatically. When vector search is enabled, set `createIndex` to `true` to also create an HNSW index using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss).
+   * When BM25 search is enabled, its required full-text search index is created or reused automatically. Set `createIndex` to `true` to build an HNSW index for vector search using [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can reuse an existing HNSW index even when returning vector scores. HNSW searches are approximate and can miss some of the closest matches.
    *
    * @example
    * ```ts

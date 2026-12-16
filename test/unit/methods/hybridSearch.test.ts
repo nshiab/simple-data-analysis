@@ -1,10 +1,10 @@
-import { describe } from "vite-plus/test";
-import { test, expect } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
+import expectHnswScan from "../helpers/expectHnswScan.ts";
 import { assertRejects } from "../../helpers/assertions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import { existsSync, rmSync } from "node:fs";
@@ -93,6 +93,42 @@ test("hybridSearch runs vector-only searches without loading VSS or FTS", async 
         { returnData: true },
       ),
     ).toEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("hybridSearch keeps the HNSW scan when returning filtered vector scores", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items");
+    await table
+      .loadArray([
+        { id: 1, text: "other" },
+        { id: 2, text: "related" },
+        { id: 3, text: "match" },
+      ])
+      .run();
+    const client = new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]);
+    vi.spyOn(client, "embed")
+      .mockResolvedValueOnce({ embeddings: [[0, 1]] })
+      .mockResolvedValueOnce({ embeddings: [[0.6, 0.8]] });
+    const run = vi.spyOn(sdb.connection, "run");
+    const rows = await table
+      .hybridSearch("match", "id", "text", 3, {
+        bm25: false,
+        createIndex: true,
+        embeddings: { ...ollamaEmbeddings, model: "test-model", ollama: client },
+        vectorMinSimilarity: 0.5,
+        vectorSimilarityColumn: "score",
+        outputTable: "hits",
+      })
+      .getData({ columns: ["id", "score"] });
+    expect(rows).toEqual([
+      { id: 3, score: 1 },
+      { id: 2, score: 0.6 },
+    ]);
+    await expectHnswScan(sdb, run.mock.calls);
   } finally {
     await sdb.close();
   }

@@ -130,19 +130,20 @@ export async function runAIVectorSimilarity(
       ? `WHERE ${distanceFunction} <= ${1 - options.minSimilarity}`
       : "";
 
-  // Conditionally build the SELECT statement to include the similarity math
-  const selectClause =
-    similarityColumn !== undefined
-      ? `*, (1 - ${distanceFunction}) AS ${quoteIdentifier(similarityColumn)}`
-      : `*`;
+  // Projecting the score before LIMIT prevents DuckDB from using an HNSW index.
+  const nearest = `SELECT * FROM ${quoteIdentifier(simpleTable.name)}
+    ${thresholdClause}
+    ORDER BY ${distanceFunction} ASC
+    LIMIT ${nbResults}`;
+  const search =
+    similarityColumn === undefined
+      ? nearest
+      : `SELECT *, (1 - ${distanceFunction}) AS ${quoteIdentifier(similarityColumn)}
+         FROM (${nearest}) AS ranked`;
 
   await queryDB(
     simpleTable,
-    `CREATE OR REPLACE TABLE "${options.outputTable ?? simpleTable.name}" AS
-    SELECT ${selectClause} FROM "${simpleTable.name}" 
-    ${thresholdClause}
-    ORDER BY ${distanceFunction} ASC
-    LIMIT ${nbResults};`,
+    `CREATE OR REPLACE TABLE ${quoteIdentifier(options.outputTable ?? simpleTable.name)} AS ${search};`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       method: "aiVectorSimilarity()",
