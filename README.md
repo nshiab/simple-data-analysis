@@ -48,7 +48,7 @@ SDA is split into two packages:
   features: AI methods (row-by-row processing, embeddings, vector similarity,
   hybrid search, RAG, natural language queries), Google Cloud Storage and Google
   Sheets integrations, and charting/dataviz methods. These features are built
-  respectively on the [`journalism-ai`](https://www.npmjs.com/package/@nshiab/journalism-ai),
+  respectively on the [`journalism-ai`](https://github.com/nshiab/journalism-ai),
   [`journalism-google`](https://www.npmjs.com/package/@nshiab/journalism-google), and
   [`journalism-dataviz`](https://www.npmjs.com/package/@nshiab/journalism-dataviz) libraries.
 
@@ -493,7 +493,7 @@ For the Gemini API:
 AI_PROVIDER=gemini
 AI_MODEL=gemini-3-flash-preview
 AI_EMBEDDINGS_PROVIDER=gemini
-AI_EMBEDDINGS_MODEL=gemini-embedding-001
+AI_EMBEDDINGS_MODEL=gemini-embedding-2
 AI_KEY=your-gemini-api-key
 ```
 
@@ -503,9 +503,9 @@ For Vertex AI, replace `AI_KEY` with your Google Cloud project and location:
 AI_PROVIDER=gemini
 AI_MODEL=gemini-3-flash-preview
 AI_EMBEDDINGS_PROVIDER=gemini
-AI_EMBEDDINGS_MODEL=gemini-embedding-001
+AI_EMBEDDINGS_MODEL=gemini-embedding-2
 AI_PROJECT=my-google-cloud-project
-AI_LOCATION=us-central1
+AI_LOCATION=global
 ```
 
 For local Ollama models:
@@ -518,7 +518,7 @@ AI_EMBEDDINGS_MODEL=nomic-embed-text
 ```
 
 SDA's AI capabilities come from
-[`journalism-ai`](https://www.npmjs.com/package/@nshiab/journalism-ai). By default, LLM
+[`journalism-ai`](https://github.com/nshiab/journalism-ai). By default, LLM
 responses and embeddings are cached in the hidden `.journalism-cache` folder,
 avoiding repeated model calls for the same request. Processing callbacks still
 run on cache hits; their output is not cached. Keep them lightweight for large
@@ -561,10 +561,11 @@ The resulting table would be:
 | Kyoto     | Japan       | Asia      | null  |
 | Auckland  | New Zealand | Oceania   | null  |
 
-Use `processResponse` to transform or validate one generated row object at a
-time, even when batching. Return an object with the requested columns, or a
-promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the
-whole batch. The callback reruns on cache hits, and its output is never cached.
+Pass `processResponse` directly to `aiRowByRow()` to transform or validate each
+generated row, including on cache hits. Return an object with the requested
+columns, or a promise of it. If processing or validation fails, `journalism-ai`
+skips caching a fresh response or removes the cached entry. Each retry requests
+a new response for the whole batch.
 
 #### Create embeddings
 

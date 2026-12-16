@@ -1,9 +1,5 @@
-import type {
-  askGemini,
-  askOllama,
-  getEmbedding,
-  getEmbeddingIdentity,
-} from "@nshiab/journalism-ai";
+import type { askGemini, askOllama, getEmbeddingIdentity } from "@nshiab/journalism-ai";
+import type SimpleTable from "../class/SimpleTable.ts";
 import resolveAIProvider, { type AIProvider } from "./resolveAIProvider.ts";
 
 /** Canonical embedding identity returned by the installed provider library. */
@@ -110,7 +106,9 @@ export type UnstructuredGenerationOptions = WithoutSchemaJson<GenerationOptions>
  * };
  * ```
  */
-export type EmbeddingOptions = NonNullable<Parameters<typeof getEmbedding>[1]>;
+export type EmbeddingOptions = NonNullable<
+  NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["embeddings"]
+> & { beforeRequest?: () => void | Promise<void> };
 
 /**
  * Mutable aggregate metrics populated by SDA generation methods.

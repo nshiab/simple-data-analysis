@@ -8,11 +8,11 @@
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1020](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1020)
+Defined in: [src/class/SimpleTable.ts:1158](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L1158)
 
-Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [journalism-ai](https://nshiab.github.io/journalism-ai/) generates an answer using the retrieved identifiers and text.
+Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
-Call `hybridSearch` directly to get the table of search results.
+Call `hybridSearch` directly to get the table of search results. If you change embedding settings for a file column, rerun `aiEmbeddings()` with the file options before retrieval.
 
 When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
 
@@ -22,7 +22,7 @@ Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Rem
 
 Generation and embeddings are independently configurable.
 
-Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through either option override its environment defaults.
+Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through either option override its environment defaults.
 
 For example, `generation.provider` can be `"gemini"` while `embeddings.provider` is `"ollama"`; the same mix can be selected through `AI_PROVIDER=gemini` and `AI_EMBEDDINGS_PROVIDER=ollama`.
 

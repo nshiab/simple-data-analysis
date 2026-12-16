@@ -1,8 +1,11 @@
+import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
+import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
 import type { SimpleTable } from "../index.ts";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
+import resolveAIFile, { validateAIFile } from "../helpers/resolveAIFile.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
-import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
+import ensureEmbeddingColumn, { embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
 import {
   formatNumber,
   queueAsyncBarrier,
@@ -21,6 +24,10 @@ import {
  * ```
  */
 export type AIEmbeddingsOptions = {
+  /** Accumulate provider usage across all transfer batches. */
+  metrics?: NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["metrics"];
+  /** Resolve file types for the source column only. */
+  file?: NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["file"];
   /** Provider-specific embedding options, or options for the environment-selected provider. */
   embeddings?: EmbeddingOptions;
   /** Creates a vector-similarity index on the generated column. */
@@ -90,8 +97,9 @@ export default function aiEmbeddings(
 
 function validateEmbeddingOptions(newColumn: string, options: AIEmbeddingsOptions): void {
   validateAIRequestOptions(options);
-  if (options.retry !== undefined && (!Number.isSafeInteger(options.retry) || options.retry < 0)) {
-    throw new Error("retry must be a non-negative safe integer.");
+  validateAIFile(options.file);
+  if (typeof options.file === "object" && "column" in options.file) {
+    throw new Error("aiEmbeddings() uses its first argument as the file column. Omit file.column.");
   }
   if (options.errorColumn?.toLowerCase() === newColumn.toLowerCase()) {
     throw new Error("errorColumn must differ from the embedding column.");
@@ -106,14 +114,19 @@ async function runAIEmbeddings(
 ): Promise<void> {
   validateEmbeddingOptions(newColumn, options);
   const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
-  const identity = getEmbeddingIdentity(options.embeddings);
+  const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
+  newColumn = await embeddingColumnName(simpleTable, newColumn);
   await ensureEmbeddingColumn(
     simpleTable,
     column,
     newColumn,
     identity,
     () => generateEmbeddingColumn(simpleTable, column, newColumn, options),
-    { reuseExisting: false, recordProvenance: options.embeddings?.credentials === undefined },
+    {
+      reuseExisting: false,
+      file: Boolean(options.file),
+      recordProvenance: options.embeddings?.credentials === undefined,
+    },
   );
 
   if (options.createIndex) {
@@ -153,6 +166,11 @@ export async function generateEmbeddingColumn(
   options: AIEmbeddingsOptions = {},
 ): Promise<void> {
   validateEmbeddingOptions(newColumn, options);
+  const [{ default: getEmbedding }, { default: runAIRequestPool }] = await Promise.all([
+    import("../helpers/getEmbedding.ts"),
+    import("../helpers/runAIRequestPool.ts"),
+  ]);
+  const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const concurrency = options.concurrency ?? 1;
   const total = await simpleTable.getRowCount();
   const state = { nextRequestStart: 0, completed: 0, total };
@@ -163,10 +181,6 @@ export async function generateEmbeddingColumn(
     [column],
     options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn],
     async (rows) => {
-      const [{ getEmbeddingForProvider }, { default: runAIRequestPool }] = await Promise.all([
-        import("../helpers/getEmbeddingForProvider.ts"),
-        import("../helpers/runAIRequestPool.ts"),
-      ]);
       const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
         if (typeof text !== "string") {
@@ -182,11 +196,16 @@ export async function generateEmbeddingColumn(
             )})`,
           );
         }
-        return await getEmbeddingForProvider(text, options.embeddings, () =>
-          scheduleRequest(() => undefined),
-        );
+        const result = await getEmbedding(text, {
+          embeddings: options.embeddings,
+          metrics,
+          file: options.file ? resolveAIFile(text, options.file) : undefined,
+          scheduleRequest,
+        });
+        return result.embedding;
       });
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
+        metrics,
         stopOnError: options.errorColumn === undefined,
         retry: options.retry,
         retryCheck: options.retryCheck,

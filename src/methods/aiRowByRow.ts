@@ -1,33 +1,23 @@
+import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
-import type {
-  AskGeminiOptions,
-  AskOllamaOptions,
-  GenerationOptions,
+import {
+  type GenerationOptions,
+  resolveGenerationProvider,
+  snapshotAIOptions,
 } from "../helpers/aiOptions.ts";
-import { resolveGenerationProvider, snapshotAIOptions } from "../helpers/aiOptions.ts";
+import resolveAIFile, { isRemoteAIFile, validateAIFile } from "../helpers/resolveAIFile.ts";
 import processAIRowsResponse from "../helpers/processAIRowsResponse.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 
 type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
-type RowFileOptions = NonNullable<AIRowByRowOptions["file"]>;
-
-const fileTypes = Object.keys({
-  text: true,
-  image: true,
-  video: true,
-  audio: true,
-  pdf: true,
-} satisfies Record<RowFileOptions["type"], true>);
-
-function isRemotePath(path: string): boolean {
-  return path.startsWith("gs://") || /^https?:\/\//i.test(path);
-}
+type RowFileOptions = Exclude<AIRowByRowOptions["file"], boolean | undefined>;
+type RowGeneration = GenerationOptions & { provider: ReturnType<typeof resolveGenerationProvider> };
 
 function addRowFile(
-  generation: AIRowByRowOptions["generation"],
+  generation: RowGeneration,
   file: RowFileOptions & { column: string },
   row: AIRow,
 ): GenerationOptions {
@@ -36,21 +26,18 @@ function addRowFile(
     throw new Error(`File column ${JSON.stringify(file.column)} must contain a non-empty path.`);
   }
 
-  const provider = resolveGenerationProvider(generation);
-  const { type, videoMetadata } = file;
-  if (provider === "ollama") {
-    if ((type !== "image" && type !== "text") || isRemotePath(path)) {
+  const attachment = resolveAIFile(path, file);
+  if (generation.provider === "ollama") {
+    const { type } = attachment;
+    if ((type !== "image" && type !== "text") || isRemoteAIFile(path)) {
       throw new Error(`Ollama row attachments require a local image or text file: ${path}`);
     }
-    const options = generation as AskOllamaOptions | undefined;
-    return { ...options, provider, files: [...(options?.files ?? []), { path, type }] };
+    return { ...generation, files: [...(generation.files ?? []), { path, type }] };
   }
 
-  const options = generation as AskGeminiOptions | undefined;
   return {
-    ...options,
-    provider,
-    files: [...(options?.files ?? []), { path, type, videoMetadata }],
+    ...generation,
+    files: [...(generation.files ?? []), { path, ...attachment }],
   };
 }
 
@@ -89,9 +76,10 @@ async function runAIRowByRow(
     throw new Error("batchSize must be a positive integer.");
   }
   validateAIRequestOptions(options);
-  const file = options.file;
+  validateAIFile(options.file);
+  const file = options.file === true ? {} : options.file;
   let rowFile: (RowFileOptions & { column: string }) | undefined;
-  if (file !== undefined) {
+  if (file) {
     if (batchSize !== 1) {
       throw new Error("batchSize must be 1 when using file attachments.");
     }
@@ -99,14 +87,14 @@ async function runAIRowByRow(
     if (column === undefined || !columns.includes(column)) {
       throw new Error("file.column must identify one of the selected input columns.");
     }
-    if (!fileTypes.includes(file.type)) {
-      throw new Error(`file.type must be one of ${fileTypes.join(", ")}.`);
-    }
-    if (file.videoMetadata !== undefined && file.type !== "video") {
-      throw new Error('file.videoMetadata requires file.type to be "video".');
-    }
     rowFile = { ...file, column };
   }
+  const generation = {
+    ...options.generation,
+    provider: resolveGenerationProvider(options.generation),
+    processResponse: undefined,
+  } as RowGeneration;
+  const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const promptColumns = columns.filter((column) => column !== rowFile?.column);
   const state = {
     nextRequestStart: 0,
@@ -134,20 +122,17 @@ async function runAIRowByRow(
 
       const tasks = batches.map((batch) => {
         const request = buildAIRowsRequest(batch, promptColumns, newColumns, prompt, {
-          generation: options.generation,
+          generation,
           extraInstructions: options.extraInstructions,
           hasAttachment: rowFile !== undefined,
         });
 
         return (scheduleRequest: ScheduleAIRequest) => {
-          const generation = rowFile
-            ? addRowFile(options.generation, rowFile, batch[0])
-            : options.generation;
           return askAI<AIRow[]>(request.prompt, {
-            generation: { ...generation, processResponse: undefined },
+            generation: rowFile ? addRowFile(generation, rowFile, batch[0]) : generation,
             systemPrompt: request.systemPrompt,
             schemaJson: request.schemaJson,
-            metrics: options.metrics,
+            metrics,
             verbose: options.verbose ? "row" : undefined,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
@@ -157,6 +142,7 @@ async function runAIRowByRow(
       });
 
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
+        metrics,
         retry: options.retry,
         retryCheck: options.retryCheck,
         minRequestIntervalMs:

@@ -8,7 +8,7 @@
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2218](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2218)
+Defined in: [src/class/SimpleTable.ts:2356](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2356)
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.

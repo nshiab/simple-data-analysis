@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { askGemini, askOllama, getEmbedding } from "@nshiab/journalism-ai";
+import { askGemini, askOllama, getGeminiEmbedding } from "@nshiab/journalism-ai";
 import { downloadFromBucket, getSheetData, pushToSheet, toBucket } from "@nshiab/journalism-google";
 import { SimpleDB } from "../../../src/index.ts";
 
@@ -10,7 +10,7 @@ vi.mock("@nshiab/journalism-ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nshiab/journalism-ai")>()),
   askGemini: vi.fn(),
   askOllama: vi.fn(),
-  getEmbedding: vi.fn(),
+  getGeminiEmbedding: vi.fn(),
 }));
 
 vi.mock("@nshiab/journalism-google", () => ({
@@ -63,12 +63,19 @@ function accountLabel(credentials: Credentials): "file" | "inline" | "default" {
 }
 
 function mockEmbeddings(): void {
-  vi.mocked(getEmbedding).mockImplementation(async (text, options) => {
+  vi.mocked(getGeminiEmbedding).mockImplementation(async (text, options) => {
     await options?.beforeRequest?.();
     const label = accountLabel(options?.credentials);
-    if (text === "query") return [1, 0];
     const closer = label === "file" ? "first" : label === "inline" ? "second" : "third";
-    return text === closer ? [1, 0] : [0, 1];
+    return {
+      embedding: text === "query" || text === closer ? [1, 0] : [0, 1],
+      model: "mock-model",
+      fromCache: false,
+      durationMs: 1,
+      promptTokenCount: 1,
+      totalTokens: 1,
+      estimatedCost: null,
+    };
   });
 }
 
@@ -171,12 +178,14 @@ test("forwards distinct Google export credentials and leaves authentication defa
   }
 });
 
-test("keeps credentialed row responses out of SDA caches and preserves pacing and Gemini API keys", async () => {
+test("bypasses row caching for explicit Vertex credentials and preserves pacing and Gemini API keys", async () => {
   vi.stubEnv("AI_PROVIDER", "ollama");
   vi.stubEnv("AI_KEY", "fake-environment-api-key");
   vi.mocked(askGemini).mockImplementation(async (_prompt, options) => {
+    await options?.beforeRequest?.();
     await options?.scheduleRequest?.(() => Promise.resolve(new Response()));
-    return generationResult([{ label: accountLabel(options?.credentials) }]);
+    const rows = [{ label: accountLabel(options?.credentials) }];
+    return generationResult(options?.processResponse ? await options.processResponse(rows) : rows);
   });
 
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -208,6 +217,15 @@ test("keeps credentialed row responses out of SDA caches and preserves pacing an
     expect(existsSync(".journalism-cache")).toBe(false);
     expectNoCredentials([logs.mock.calls, details.mock.calls]);
 
+    // Exercise the real Journalism AI cache for API-key requests, with a fake HTTP response.
+    const ai =
+      await vi.importActual<typeof import("@nshiab/journalism-ai")>("@nshiab/journalism-ai");
+    vi.mocked(askGemini).mockImplementation(ai.askGemini);
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        candidates: [{ content: { parts: [{ text: '[{"label":"default"}]' }] } }],
+      }),
+    );
     for (let run = 0; run < 2; run++) {
       const labels = await sdb
         .newTable()
@@ -218,7 +236,8 @@ test("keeps credentialed row responses out of SDA caches and preserves pacing an
         .getValues("label");
       expect(labels).toEqual(["default"]);
     }
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(calls[2][1]?.apiKey).toBe("fake-explicit-api-key");
     expect(calls[2][1]?.credentials).toBeUndefined();
     expect(existsSync(".journalism-cache")).toBe(true);
@@ -257,20 +276,47 @@ test("passes credentials from queued aiQuery, aiEmbeddings, and aiVectorSimilari
       outputTable: "results",
     });
     expect(askGemini).not.toHaveBeenCalled();
-    expect(getEmbedding).not.toHaveBeenCalled();
+    expect(getGeminiEmbedding).not.toHaveBeenCalled();
     expectNoCredentials([...source.pendingOps, ...queried.pendingOps, ...results.pendingOps]);
     credentials.email = "mutated@example.invalid";
 
     expect(await queried.getValues("id")).toEqual([1]);
     expect(await results.getValues("id")).toEqual([2]);
     expect(vi.mocked(askGemini).mock.calls[0][1]?.credentials).toBe(accountFile);
-    const calls = vi.mocked(getEmbedding).mock.calls;
+    const calls = vi.mocked(getGeminiEmbedding).mock.calls;
     expect(calls.map(([text, options]) => [text, options?.credentials])).toEqual([
       ["first", account],
       ["second", account],
       ["query", accountFile],
     ]);
     expect(typeof calls[0][1]?.beforeRequest).toBe("function");
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("credentialed file embeddings allow direct search without exposing or re-embedding paths", async () => {
+  mockEmbeddings();
+  const sdb = new SimpleDB();
+  try {
+    const embeddings = { ...vertex, credentials: account };
+    const table = sdb.newTable().loadArray([{ id: 1, path: "notes.txt" }]);
+    await table.aiEmbeddings("path", "path_embeddings", { file: true, embeddings }).run();
+    const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
+      returnData: true,
+    });
+    expectNoCredentials(metadata);
+    expect(metadata).toMatchObject([{ identity_json: JSON.stringify({ file: true }) }]);
+    await expect(
+      table.hybridSearch("query", "id", "path", 1, { bm25: false, embeddings }).run(),
+    ).rejects.toThrow(/aiVectorSimilarity/);
+    expect(
+      await table.aiVectorSimilarity("query", "path_embeddings", 1, { embeddings }).getValues("id"),
+    ).toEqual([1]);
+    expect(vi.mocked(getGeminiEmbedding).mock.calls.map(([input]) => input)).toEqual([
+      "notes.txt",
+      "query",
+    ]);
   } finally {
     await sdb.close();
   }
@@ -311,7 +357,9 @@ test("refreshes hybrid document vectors when switching explicit service accounts
       }
     }
 
-    expect(vi.mocked(getEmbedding).mock.calls.map(([, options]) => options?.credentials)).toEqual([
+    expect(
+      vi.mocked(getGeminiEmbedding).mock.calls.map(([, options]) => options?.credentials),
+    ).toEqual([
       accountFile,
       accountFile,
       accountFile,
@@ -373,7 +421,7 @@ test("runs concurrent RAG requests on one table with separate retrieval and gene
 });
 
 test("cleans up a RAG result handle when the embedding provider fails before creating it", async () => {
-  vi.mocked(getEmbedding).mockRejectedValueOnce(new Error("mock embedding failure"));
+  vi.mocked(getGeminiEmbedding).mockRejectedValueOnce(new Error("mock embedding failure"));
   const sdb = new SimpleDB();
   try {
     const source = sdb.newTable("rag_source").loadArray([{ id: 1, text: "first" }]);
@@ -389,7 +437,7 @@ test("cleans up a RAG result handle when the embedding provider fails before cre
       expect.stringMatching(/^_sda_rag_search_results_/),
     );
     expect(askGemini).not.toHaveBeenCalled();
-    expect(getEmbedding).toHaveBeenCalledTimes(1);
+    expect(getGeminiEmbedding).toHaveBeenCalledTimes(1);
   } finally {
     await sdb.close();
   }

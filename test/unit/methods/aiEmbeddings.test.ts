@@ -25,6 +25,7 @@ import {
 async function cacheIndexedEmbeddings(
   table: SimpleTable,
   client: FakeOllamaEmbeddingClient,
+  metrics: { totalRequests?: number },
 ): Promise<void> {
   await table.cache(async () => {
     table.loadArray([
@@ -39,6 +40,7 @@ async function cacheIndexedEmbeddings(
           ollama: client,
           cache: false,
         },
+        metrics,
         createIndex: true,
       })
       .createFtsIndex("id", "text")
@@ -504,16 +506,20 @@ test("DuckDB cache restores FTS and rebuilds HNSW from structured definitions", 
     const firstDb = new SimpleDB();
     const firstTable = firstDb.newTable("indexed_cache");
     const firstClient = new FakeOllamaEmbeddingClient("http://indexed-cache.local:11434", [1, 0]);
-    await cacheIndexedEmbeddings(firstTable, firstClient);
+    const metrics = { totalRequests: 0 };
+    await cacheIndexedEmbeddings(firstTable, firstClient, metrics);
     expect(firstClient.requests).toEqual(2);
+    expect(metrics.totalRequests).toBe(2);
+    const initialMetrics = { ...metrics };
     await firstDb.close();
 
     const cachedDb = new SimpleDB();
     const cachedTable = cachedDb.newTable("indexed_cache");
     const cachedClient = new FakeOllamaEmbeddingClient("http://indexed-cache.local:11434", [0, 1]);
-    await cacheIndexedEmbeddings(cachedTable, cachedClient);
+    await cacheIndexedEmbeddings(cachedTable, cachedClient, metrics);
 
     expect(cachedClient.requests).toEqual(0);
+    expect(metrics).toEqual(initialMetrics);
     expect(cachedTable.indexes.map(({ kind }) => kind).sort()).toEqual(["fts", "vss"]);
     const physicalVssIndexes = (await cachedDb.customQuery(
       `SELECT index_name FROM duckdb_indexes()
@@ -969,10 +975,12 @@ test("aiEmbeddings bypasses cached requests and paces misses across transfer bat
       .spyOn(console, "log")
       .mockImplementation((message: unknown) => logs.push(String(message)));
     let done = false;
+    const metrics = {};
     const pending = table
       .aiEmbeddings("text", "vector", {
         embeddings,
         concurrency: 3,
+        metrics,
         rateLimitPerMinute: 1200,
         logProgress: true,
       })
@@ -987,6 +995,7 @@ test("aiEmbeddings bypasses cached requests and paces misses across transfer bat
     await observed;
     expect(inputs).toEqual(["changed-0", "changed-999", "changed-1000", "changed-1002"]);
     expect(starts).toEqual([0, 50, 100, 150]);
+    expect(metrics).toMatchObject({ totalRequests: 4, totalCacheHits: 999, totalErrors: 0 });
     expect(Date.now()).toEqual(150);
     expect(capture.mock.calls.length).toEqual(1003);
     expect(logs).toEqual(

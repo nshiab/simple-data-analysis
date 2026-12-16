@@ -6,13 +6,12 @@ import { readFile } from "node:fs/promises";
 import { assertInstanceOf, assertRejects } from "../../helpers/assertions.ts";
 import { SimpleDB, SimpleTable } from "../../../src/index.ts";
 
-function checkExpressionSyntaxTypes(): void {
+function _checkExpressionSyntaxTypes(): void {
   new SimpleDB({ expressionSyntax: "js" });
   new SimpleDB({ expressionSyntax: "sql" });
   // @ts-expect-error Only JavaScript and SQL expression syntax are supported.
   new SimpleDB({ expressionSyntax: "invalid" });
 }
-void checkExpressionSyntaxTypes;
 
 test("the constructor forwards SQL expression syntax to core", async () => {
   const sdb = new SimpleDB({ expressionSyntax: "sql" });

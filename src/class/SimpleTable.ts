@@ -80,26 +80,25 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * This method adds instructions for the response format. Set `verbose` to `true` to see the user and system prompts.
    *
-   * This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
+   * This method uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to call Gemini, Vertex AI, or Ollama.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
    *
    * Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the default, set either option to a value your model supports.
    *
-   * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. The chosen column must contain the path or URL, and the attachment type is required. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
+   * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
    *
-   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. The same settings apply to every row. Ollama supports local image and text files.
+   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. For generation, Ollama accepts local images and text. For audio embeddings, use {@link SimpleTable.aiEmbeddings | aiEmbeddings()} with a compatible model.
    *
    * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
    *
-   * **Caching.** Original model responses are cached in `.journalism-cache` by default. The cache assumes the contents at a given file path or URL stay the same. Delete `.journalism-cache` before rerunning if an attachment changed at the same path or URL. `processResponse` reruns on every call, including cache hits, and its output is never cached. Keep processing lightweight and optimize heavier work, especially for large tables. Set `generation.cache: false` to disable model caching.
-   * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
-   * If you used `cache()`, also clear the table's cache entry in `.sda-cache` for a fresh run.
+   * Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels. With Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
    *
-   * Pass a plain JSON Schema object through `generation.schemaJson`. The schema must describe an array with one object per input row, even with `batchSize: 1`. Each object's properties must match the requested output columns. Use `enum` to restrict an output column to a fixed set of values, such as category labels.
-   * If you prefer to define the schema with Zod, use `z.toJSONSchema(z.array(rowSchema))` to generate the JSON Schema object.
+   * Pass `processResponse` directly to `aiRowByRow()` to transform or validate each generated row, including on cache hits. Return an object with the requested columns, or a promise of it.
    *
-   * `processResponse` receives one generated row object at a time, even when batching. Return an object with the requested columns, or a promise of it. Throwing or rejecting follows `retry` and `retryCheck` for the whole batch; its model cache entry is discarded.
+   * `journalism-ai` caches the original model response in `.journalism-cache` only after the entire batch passes validation. If `processResponse` throws or rejects, or a row fails validation, `journalism-ai` skips caching a fresh response or removes the cached entry. Each retry requests a new response for the whole batch.
+   *
+   * Editing a local file triggers a fresh request. Remote files are cached by URI, so set `generation.cache: false` to refresh a file replaced at the same URI. Explicit `generation.credentials` bypass this cache. A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
    * By default, a failed batch throws. Set `errorColumn` to store the error on every row in the failed batch, set its output columns to `NULL`, and continue processing other batches. Successful rows contain `NULL` in the error column.
    *
@@ -215,6 +214,18 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @example
+   * Infer the attachment type for each row.
+   *
+   * ```ts
+   * await table
+   *   .aiRowByRow("path", "summary", "Summarize this file.", {
+   *     file: true,
+   *     errorColumn: "error",
+   *   })
+   *   .log();
+   * ```
+   *
+   * @example
    * Attach a clip from each YouTube video and include its title in the prompt.
    *
    * ```ts
@@ -246,29 +257,29 @@ export default class SimpleTable extends SimpleTableCore {
    * }).log();
    * ```
    *
+   * @example
+   * Track requests and estimated cost for fresh responses in USD.
+   * ```ts
+   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
+   * await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
+   * ```
+   *
    * @param columns - The name of an input column or an array of input column names.
    * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
    * @param prompt - The input string to guide the AI's response.
    * @param options - Configuration options for the AI request.
-   * @param options.file - Attach a file from one selected input column for each row, for example `{ type: "pdf" }` when the only input is a column of PDF paths.
-   * @param options.file.column - The selected column that contains the path or URL. Required when selecting multiple input columns. Defaults to the sole input column.
-   * @param options.file.type - The attachment type. Gemini supports `"image"`, `"video"`, `"audio"`, `"pdf"`, and `"text"`. Ollama supports `"image"` and `"text"`.
-   * @param options.file.videoMetadata - Optional video processing settings for all rows. Requires `type: "video"`.
-   * @param options.file.videoMetadata.startOffset - The start of the clip as a duration, for example `"0s"`.
-   * @param options.file.videoMetadata.endOffset - The end of the clip as a duration, for example `"5s"`.
-   * @param options.file.videoMetadata.fps - The frames to sample per second. For example, `0.5` samples one frame every two seconds.
-   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when `file` is set.
+   * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
-   * @param options.retry - The number of times to retry the request in case of failure. Defaults to `0`.
+   * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
    * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
-   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy. When `generation.credentials` is set, each batch requests a fresh response.
+   * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
-   * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the usage from each fresh model response before row processing. Only Gemini generation can contribute estimated cost.
    * @returns The table, so methods can be chained.
    * @category AI
    */
@@ -277,15 +288,32 @@ export default class SimpleTable extends SimpleTableCore {
     newColumn: string | string[],
     prompt: string,
     options: {
-      file?: {
-        column?: string;
-        type: "text" | "image" | "video" | "audio" | "pdf";
-        videoMetadata?: {
-          startOffset?: string;
-          endOffset?: string;
-          fps?: number;
-        };
-      };
+      /**
+       * Pass `true` to attach one file per row. Set `column` when selecting multiple
+       * inputs. Set `type` for paths or URLs without a recognized extension.
+       * The default type is `"auto"`. Set `videoMetadata` to apply clip offsets
+       * such as `"5s"` or a sampling rate in frames per second only to videos.
+       * @example
+       * ```ts
+       * await table.aiRowByRow("path", "summary", "Describe this file.", { file: true }).log();
+       * ```
+       */
+      file?:
+        | boolean
+        | {
+            column?: string;
+            /** Infer the file type per row by default. @example "pdf" */
+            type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+            /** Clip or sample video rows. @example { fps: 0.5 } */
+            videoMetadata?: {
+              /** Start of the clip. @example "0s" */
+              startOffset?: string;
+              /** End of the clip. @example "5s" */
+              endOffset?: string;
+              /** Frames per second. @example 0.5 */
+              fps?: number;
+            };
+          };
       generation?: {
         systemPrompt?: string;
         model?: string;
@@ -343,11 +371,35 @@ export default class SimpleTable extends SimpleTableCore {
         [key: string]: unknown;
       }) => { [key: string]: unknown } | Promise<{ [key: string]: unknown }>;
       extraInstructions?: string;
+      /**
+       * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
       metrics?: {
-        totalCost: number;
-        totalInputTokens: number;
-        totalOutputTokens: number;
-        totalRequests: number;
+        /** Uncached provider calls, including SDA retries. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses, counted once per batch. @example 10 */
+        totalCacheHits?: number;
+        /** Batches that failed after retries. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Reported output tokens, including cached results. @example 750 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
       };
     } = {},
   ): this {
@@ -356,11 +408,13 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Generates embeddings for a specified text column and stores the results in a new column.
+   * Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
    *
-   * This method supports Gemini, Vertex AI, and Ollama embeddings.
+   * Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
+   * Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
+   *
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
    *
    * Use `rateLimitPerMinute` to space provider request starts across the worker pool, including across transfer batches. Cached responses bypass pacing. The `concurrency` option bounds active tasks, and free slots refill as requests finish. Retries are disabled by default; set `retry` and optionally `retryCheck` to retry failed requests. Each dispatched retry respects the rate limit.
    *
@@ -368,14 +422,12 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
    *
-   * Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
-   * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
-   *
-   * Every call generates embeddings from the current text and replaces the output column if it already exists. Unchanged text can reuse cached embedding responses. Call this method again after changing the source text to refresh its embeddings.
+   * `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
+   * A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
    * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
-   * Input text, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -383,7 +435,7 @@ export default class SimpleTable extends SimpleTableCore {
    * ```ts
    * // Set these environment variables before running:
    * // AI_EMBEDDINGS_PROVIDER=gemini
-   * // AI_EMBEDDINGS_MODEL=gemini-embedding-001
+   * // AI_EMBEDDINGS_MODEL=gemini-embedding-2
    * // AI_KEY=your-gemini-api-key
    * const food = await sdb
    *   .newTable("food")
@@ -434,6 +486,26 @@ export default class SimpleTable extends SimpleTableCore {
    * }).log();
    * ```
    *
+   * @example
+   * Embed mixed files and sample only the first minute of each video.
+   * ```ts
+   * await table
+   *   .aiEmbeddings("path", "embedding", {
+   *     file: { videoMetadata: { fps: 0.5, endOffset: "60s" } },
+   *     embeddings: { provider: "gemini", vertex: true, model: "gemini-embedding-2" },
+   *     errorColumn: "embedding_error",
+   *   })
+   *   .log();
+   * ```
+   *
+   * @example
+   * Track new requests and their estimated cost in USD.
+   * ```ts
+   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
+   * await table.aiEmbeddings("text", "embedding", { metrics }).log();
+   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
+   * ```
+   *
    * @param column - The name of the column to be used as input for generating embeddings.
    * @param newColumn - The name of the new column where the generated embeddings will be stored.
    * @param options - Configuration options for the AI request.
@@ -453,10 +525,68 @@ export default class SimpleTable extends SimpleTableCore {
    * @returns The table, so methods can be chained.
    * @category AI
    */
-  aiEmbeddings(
+  aiEmbeddings<
+    FileOption extends
+      | boolean
+      | {
+          column?: never;
+          /** Infer the file type per row by default. @example "pdf" */
+          type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+          /** Clip or sample video rows. @example { fps: 0.5 } */
+          videoMetadata?: {
+            /** Start of the clip. @example "0s" */
+            startOffset?: string;
+            /** End of the clip. @example "5s" */
+            endOffset?: string;
+            /** Frames per second. @example 0.5 */
+            fps?: number;
+          };
+        } = false,
+  >(
     column: string,
     newColumn: string,
     options: {
+      /**
+       * Pass `true` or an object to read files. Omit or set to `false` for literal text.
+       * The default type is `"auto"`. Set `type` to override extension detection.
+       * Set `videoMetadata` in automatic or video mode to apply clip offsets
+       * such as `"5s"` or a sampling rate in frames per second only to videos.
+       * @example
+       * ```ts
+       * await table.aiEmbeddings("path", "vector", { file: true }).log();
+       * ```
+       */
+      file?: FileOption;
+      /**
+       * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiEmbeddings("text", "vector", { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Uncached provider calls, including SDA retries. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses, counted once per row. @example 10 */
+        totalCacheHits?: number;
+        /** Rows that failed after retries. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Embeddings contribute zero output tokens. @example 0 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
+      };
       embeddings?:
         | {
             provider?: never;
@@ -506,9 +636,17 @@ export default class SimpleTable extends SimpleTableCore {
               embeddingEndpoint?: string;
               embed(request: {
                 model: string;
-                input: string;
+                input: [FileOption] extends [false | { type: "text" }]
+                  ? string
+                  : string | string[] | { image: string } | { audio: string };
                 options?: { num_ctx?: number };
-              }): Promise<{ embeddings: number[][] }>;
+              }): Promise<{
+                embeddings: number[][];
+                /** Input tokens reported by Ollama. @example 24 */
+                prompt_eval_count?: number;
+                /** Request duration reported by Ollama in nanoseconds. @example 150000000 */
+                total_duration?: number;
+              }>;
             };
             contextWindow?: number;
             apiKey?: never;
@@ -539,9 +677,9 @@ export default class SimpleTable extends SimpleTableCore {
    * Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
    * This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
    *
-   * Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space.
+   * Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space. SDA rejects a mismatch when it has stored the embedding settings for that column.
    *
    * The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
@@ -553,7 +691,7 @@ export default class SimpleTable extends SimpleTableCore {
    * ```ts
    * // Set these environment variables before running:
    * // AI_EMBEDDINGS_PROVIDER=gemini
-   * // AI_EMBEDDINGS_MODEL=gemini-embedding-001
+   * // AI_EMBEDDINGS_MODEL=gemini-embedding-2
    * // AI_KEY=your-gemini-api-key
    * const similarFood = await sdb
    *   .newTable("food")
@@ -704,7 +842,7 @@ export default class SimpleTable extends SimpleTableCore {
    * With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked embeddings are generated automatically. Managed vector indexes are dropped before replacing existing embeddings.
+   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked text embeddings are generated automatically. For incompatible file embeddings, rerun `aiEmbeddings()` with your file options and the new embedding settings before searching. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
    *
    * Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
    *
@@ -712,7 +850,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * This method supports Gemini, Vertex AI, and Ollama embeddings.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
    *
    * The selected embedding provider is used for both stored row embeddings and the query embedding.
    *
@@ -724,7 +862,7 @@ export default class SimpleTable extends SimpleTableCore {
    * ```ts
    * // Set these environment variables before running:
    * // AI_EMBEDDINGS_PROVIDER=gemini
-   * // AI_EMBEDDINGS_MODEL=gemini-embedding-001
+   * // AI_EMBEDDINGS_MODEL=gemini-embedding-2
    * // AI_KEY=your-gemini-api-key
    * // Load a dataset of recipes
    * const sdb = new SimpleDB();
@@ -915,9 +1053,9 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [journalism-ai](https://nshiab.github.io/journalism-ai/) generates an answer using the retrieved identifiers and text.
+   * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
    *
-   * Call `hybridSearch` directly to get the table of search results.
+   * Call `hybridSearch` directly to get the table of search results. If you change embedding settings for a file column, rerun `aiEmbeddings()` with the file options before retrieval.
    *
    * When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
    *
@@ -927,7 +1065,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Generation and embeddings are independently configurable.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through either option override its environment defaults.
+   * Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through either option override its environment defaults.
    *
    * For example, `generation.provider` can be `"gemini"` while `embeddings.provider` is `"ollama"`; the same mix can be selected through `AI_PROVIDER=gemini` and `AI_EMBEDDINGS_PROVIDER=ollama`.
    *
@@ -1134,7 +1272,7 @@ export default class SimpleTable extends SimpleTableCore {
       generation?: {
         systemPrompt?: string;
         model?: string;
-        /** Cache the model response before user processing. Defaults to true. */
+        /** Cache the original model response after successful processing. Defaults to true. */
         cache?: boolean;
         /** Runs on fresh and cached model responses; its output is never cached. Changing it reuses the model response. */
         processResponse?: (response: unknown) => unknown;
@@ -1231,13 +1369,13 @@ export default class SimpleTable extends SimpleTableCore {
    * Generates and executes a SQL query based on a prompt.
    * Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
    *
-   * This method uses [journalism-ai](https://nshiab.github.io/journalism-ai/) to call Gemini, Vertex AI, or Ollama.
+   * This method uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to call Gemini, Vertex AI, or Ollama.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `generation` override the corresponding environment values. When using Ollama, ensure it is running.
    *
    * The sampling temperature defaults to 0 for Gemini and Ollama. Gemini requests default to `"low"` thinking when both `generation.thinkingLevel` and `generation.thinkingBudget` are omitted. To override the thinking default, set either option to a value your model supports.
    *
-   * **Caching**: model calls can be slow and costly, so Journalism AI caches generated SQL responses in `.journalism-cache` by default. The SQL query still executes against the current table on every call; query results are not cached. Set `generation.cache: false` to disable caching.
+   * **Caching**: model calls can be slow and costly, so `journalism-ai` caches generated SQL responses in `.journalism-cache` by default. The SQL query still executes against the current table on every call; query results are not cached. Set `generation.cache: false` to disable caching.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -1308,7 +1446,7 @@ export default class SimpleTable extends SimpleTableCore {
       generation?: {
         systemPrompt?: string;
         model?: string;
-        /** Cache the model response before user processing. Defaults to true. */
+        /** Cache the generated SQL response. Defaults to true. */
         cache?: boolean;
         temperature?: number;
       } & (

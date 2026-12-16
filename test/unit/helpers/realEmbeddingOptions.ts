@@ -4,15 +4,10 @@ const usesVertex = Boolean(project && location);
 
 export const hasGoogleEmbeddingCredentials = Boolean(process.env["AI_KEY"] || usesVertex);
 
-export const geminiEmbeddingOptions = usesVertex
-  ? ({
-      provider: "gemini",
-      vertex: true,
-      model: "gemini-embedding-001",
-      cache: false,
-    } as const)
-  : ({
-      provider: "gemini",
-      model: "gemini-embedding-001",
-      cache: false,
-    } as const);
+// Use AI_LOCATION=global on Vertex so generation and embeddings share one location.
+export const geminiEmbeddingOptions = {
+  provider: "gemini",
+  model: "gemini-embedding-2",
+  cache: false,
+  ...(usesVertex && { vertex: true }),
+} as const;

@@ -51,6 +51,7 @@ export default async function aiRAG(
 
   const searchResultsTable = hybridSearch(table, query, idColumn, textColumn, nbResults, {
     ...searchOptions,
+    temporaryOutput: true,
     outputTable: `_sda_rag_search_results_${randomUUID().replaceAll("-", "")}`,
     times,
   });
@@ -103,7 +104,7 @@ Rules of Engagement:
 - Groundedness: If the provided data does not contain the answer, your only response must be: "I do not have data to answer this question." Do not use outside knowledge.`,
       verbose: searchOptions.verbose,
       includeThoughts,
-      metrics,
+      ragMetrics: metrics,
     },
   )) as string;
 

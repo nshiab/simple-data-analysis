@@ -15,7 +15,11 @@ export function askOllama() {
   throw new Error("Unexpected Ollama request");
 }
 
-export function getEmbedding() {
+export function getGeminiEmbedding() {
+  throw new Error("Unexpected Gemini embedding request");
+}
+
+export function getOllamaEmbedding() {
   throw new Error("Unexpected embedding request");
 }
 

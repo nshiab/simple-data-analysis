@@ -227,6 +227,7 @@ test("aiRAG forwards generation options and processes cached model answers on ev
     const table = sdb.newTable("recipes").loadArray(documents);
     const options = {
       vectorSearch: false,
+      metrics: { totalRequests: 0, totalCost: 0, totalInputTokens: 0, totalOutputTokens: 0 },
       generation: {
         provider: "ollama",
         model: "rag-options",
@@ -246,6 +247,12 @@ test("aiRAG forwards generation options and processes cached model answers on ev
       content: "Use only the supplied recipes.",
     });
     expect(processResponse).toHaveBeenCalledTimes(2);
+    expect(options.metrics).toEqual({
+      totalRequests: 2,
+      totalCost: 0,
+      totalInputTokens: 2,
+      totalOutputTokens: 2,
+    });
   } finally {
     await sdb.close();
   }

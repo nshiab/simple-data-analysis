@@ -17,8 +17,10 @@ import {
   hasGoogleEmbeddingCredentials,
 } from "../helpers/realEmbeddingOptions.ts";
 
-const geminiEmbeddings = {
-  ...geminiEmbeddingOptions,
+// Bound concurrent authentication and embedding requests for the 335-recipe fixture.
+const geminiSearchOptions = {
+  embeddings: geminiEmbeddingOptions,
+  embeddingsConcurrency: 8,
 } as const;
 const ollamaEmbeddings = {
   provider: "ollama",
@@ -417,8 +419,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       await table
         .hybridSearch("buttery pastry for breakfast", "Dish", "Recipe", 10, {
-          embeddings: geminiEmbeddings,
-          embeddingsConcurrency: 100,
+          ...geminiSearchOptions,
           verbose: true,
         })
         .run();
@@ -449,8 +450,8 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       const nbRows = await table
         .hybridSearch("spicy vegan lunch", "Dish", "Recipe", 5, {
-          embeddings: { ...geminiEmbeddings, cache: true },
-          embeddingsConcurrency: 100,
+          ...geminiSearchOptions,
+          embeddings: { ...geminiEmbeddingOptions, cache: true },
         })
         .getRowCount();
       expect(nbRows <= 5).toEqual(true);
@@ -467,8 +468,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       await table
         .hybridSearch("italian cuisine", "Dish", "Recipe", 5, {
-          embeddings: geminiEmbeddings,
-          embeddingsConcurrency: 100,
+          ...geminiSearchOptions,
           outputTable: "italian_search_results",
         })
         .run();
@@ -493,8 +493,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       const nbRows = await table
         .hybridSearch("french cuisine", "Dish", "Recipe", 5, {
-          embeddings: geminiEmbeddings,
-          embeddingsConcurrency: 100,
+          ...geminiSearchOptions,
           stemmer: "french",
           k: 1.5,
           b: 0.8,
@@ -514,7 +513,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       const nbRows = await table
         .hybridSearch("dessert", "Dish", "Recipe", 3, {
-          embeddings: geminiEmbeddings,
+          ...geminiSearchOptions,
           createIndex: true,
           verbose: true,
         })
@@ -535,7 +534,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
       // This will only affect the BM25 part of the search
       await table
         .hybridSearch("fennel garlic", "Dish", "Recipe", 10, {
-          embeddings: geminiEmbeddings,
+          ...geminiSearchOptions,
           outputTable: "results_conjunctive_false",
         })
         .log();
@@ -544,7 +543,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
       // This will only affect the BM25 part of the search
       const nbRows = await table
         .hybridSearch("fennel garlic", "Dish", "Recipe", 10, {
-          embeddings: geminiEmbeddings,
+          ...geminiSearchOptions,
           conjunctive: true,
           outputTable: "results_conjunctive_true",
         })
@@ -563,7 +562,7 @@ describe.skipIf(process.env.CI === "true" || !hasGoogleEmbeddingCredentials)(
 
       const nbRows = await table
         .hybridSearch("pasta", "Dish", "Recipe", 5, {
-          embeddings: geminiEmbeddings,
+          ...geminiSearchOptions,
           stopwords: "english",
           stemmer: "english",
           lower: true,

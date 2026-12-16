@@ -7,7 +7,6 @@ type OllamaAdapterOptions = {
   generation: AskOllamaOptions;
   systemPrompt?: string;
   schemaJson?: unknown;
-  disableCache?: boolean;
   deferValidation?: boolean;
 };
 
@@ -91,7 +90,7 @@ function createStructuredOllamaClient(client: Ollama): Ollama {
   });
 }
 
-/** Calls `askOllama` with SDA-owned structured-output and cache overrides. */
+/** Calls `askOllama` with SDA’s structured output settings. */
 export default function askOllamaAdapter(
   prompt: string,
   options: OllamaAdapterOptions,
@@ -116,9 +115,8 @@ export default function askOllamaAdapter(
           ? z.record(z.string(), z.unknown()).parse(options.schemaJson)
           : undefined;
 
-  // SDA response processors must run before validation. Keep the original schema on
-  // the request while letting SDA parse and process the response in that path.
-  // Other requests use journalism-ai's schema validation and cache handling.
+  // Keep the schema on the request but let row callbacks repair missing columns
+  // before validation. Journalism AI caches the original answer in either path.
   const requestPrompt = deferValidation
     ? `${prompt}\n\nReturn JSON matching this schema exactly:\n${JSON.stringify(options.schemaJson)}`
     : prompt;
@@ -136,6 +134,5 @@ export default function askOllamaAdapter(
     systemPrompt: options.systemPrompt,
     ollama: hasSchema ? createStructuredOllamaClient(customOllama ?? new Ollama()) : customOllama,
     schemaJson: deferValidation ? undefined : options.schemaJson,
-    cache: options.disableCache || deferValidation ? false : options.generation.cache,
   });
 }

@@ -1,11 +1,5 @@
-import process from "node:process";
 import { fromJSONSchema } from "zod";
-import {
-  getAIResponseCacheFile,
-  readAIResponseCache,
-  removeAIResponseCache,
-  writeAIResponseCache,
-} from "./aiResponseCache.ts";
+import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
   type AIRequestMetrics,
   type AskGeminiOptions,
@@ -28,7 +22,8 @@ type AskAIOptions<TResponse = unknown> = {
   schemaJson?: unknown;
   verbose?: boolean | "row";
   includeThoughts?: boolean;
-  metrics?: AIRequestMetrics;
+  metrics?: AIMetrics;
+  ragMetrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
   scheduleRequest?: ScheduleAIRequest;
 };
@@ -50,85 +45,48 @@ export default async function askAI<TResponse = unknown>(
     console.log(`\nPrompt:\n${promptWithSchema}\n\nSystem prompt:\n${systemPrompt ?? ""}`);
   }
 
-  // The SDA cache writes only after processing succeeds and has no account scope.
-  const credentialedProcessing =
-    options.generation?.credentials !== undefined && options.processResponse !== undefined;
-  const modelCacheFile =
-    !credentialedProcessing && generationOptions.cache !== false && options.processResponse
-      ? getAIResponseCacheFile({
-          provider,
-          prompt: promptWithSchema,
-          systemPrompt,
-          model: generationOptions.model ?? process.env.AI_MODEL,
-          generationOptions: {
-            ...generationOptions,
-            ollama:
-              provider === "ollama" &&
-              "ollama" in generationOptions &&
-              typeof generationOptions.ollama === "object"
-                ? "custom"
-                : undefined,
-          },
-          project:
-            provider === "gemini" && "project" in generationOptions
-              ? (generationOptions.project ?? process.env.AI_PROJECT)
-              : undefined,
-          location:
-            provider === "gemini" && "location" in generationOptions
-              ? (generationOptions.location ?? process.env.AI_LOCATION)
-              : undefined,
-          schemaJson,
-        })
-      : undefined;
-  // Run both response processors in SDA when a method supplies its own processor.
-  const providerGeneration = options.processResponse
-    ? { ...generationOptions, processResponse: undefined }
-    : generationOptions;
-  const processModelResponse = async (response: unknown): Promise<TResponse> => {
-    const generated =
-      options.processResponse && generationOptions.processResponse
-        ? await generationOptions.processResponse(response)
-        : response;
-    return options.processResponse
-      ? await options.processResponse(generated)
-      : (generated as TResponse);
+  const { metrics, processResponse, scheduleRequest } = options;
+  const processGeneration = generationOptions.processResponse;
+  // Validate the whole batch before Journalism AI saves the original answer.
+  const generation = {
+    ...generationOptions,
+    cache:
+      processResponse && options.generation?.credentials !== undefined
+        ? false
+        : generationOptions.cache,
+    processResponse:
+      processResponse && processGeneration
+        ? async (response: unknown) => processResponse(await processGeneration(response))
+        : (processResponse ?? processGeneration),
+    // Gemini paces the actual HTTP sends after authentication, including SDK retries.
+    beforeRequest: beforeAIRequest(
+      metrics,
+      generationOptions.beforeRequest,
+      provider === "ollama" ? scheduleRequest : undefined,
+    ),
   };
-  if (modelCacheFile) {
-    const cachedResponse = readAIResponseCache(modelCacheFile);
-    if (cachedResponse !== undefined) {
-      try {
-        return await processModelResponse(cachedResponse);
-      } catch (error) {
-        removeAIResponseCache(modelCacheFile);
-        throw error;
-      }
-    }
-  }
-
-  const startOllama = () =>
-    askOllamaAdapter(prompt, {
-      generation: providerGeneration as AskOllamaOptions,
-      systemPrompt,
-      schemaJson,
-      disableCache: Boolean(modelCacheFile),
-      deferValidation: options.processResponse !== undefined,
-    });
   const result =
     provider === "ollama"
-      ? await (options.scheduleRequest ? options.scheduleRequest(startOllama) : startOllama())
-      : await askGeminiAdapter(prompt, {
-          generation: providerGeneration as AskGeminiOptions,
+      ? await askOllamaAdapter(prompt, {
+          generation: generation as AskOllamaOptions,
           systemPrompt,
           schemaJson,
-          disableCache: Boolean(modelCacheFile) || credentialedProcessing,
-          scheduleRequest: options.scheduleRequest,
+          deferValidation: processResponse !== undefined,
+        })
+      : await askGeminiAdapter(prompt, {
+          generation: generation as AskGeminiOptions,
+          systemPrompt,
+          schemaJson,
+          scheduleRequest,
         });
 
-  if (options.metrics) {
-    options.metrics.totalCost += "estimatedCost" in result ? (result.estimatedCost ?? 0) : 0;
-    options.metrics.totalInputTokens += result.promptTokenCount;
-    options.metrics.totalOutputTokens += result.outputTokenCount;
-    options.metrics.totalRequests++;
+  if (metrics) recordAIUsage(metrics, result);
+  const { ragMetrics } = options;
+  if (ragMetrics) {
+    ragMetrics.totalCost += "estimatedCost" in result ? (result.estimatedCost ?? 0) : 0;
+    ragMetrics.totalInputTokens += result.promptTokenCount;
+    ragMetrics.totalOutputTokens += result.outputTokenCount;
+    ragMetrics.totalRequests++;
   }
 
   if (logRowRequest) {
@@ -148,20 +106,10 @@ export default async function askAI<TResponse = unknown>(
     }
   }
 
+  if (processResponse || schemaJson === undefined) return result.response as TResponse;
   const parsedResponse =
-    provider === "ollama" && schemaJson
-      ? parseOllamaStructuredResponse(result.response)
-      : result.response;
-  const validatedResponse =
-    schemaJson === undefined || options.processResponse
-      ? parsedResponse
-      : fromJSONSchema(schemaJson as Parameters<typeof fromJSONSchema>[0]).parse(parsedResponse);
-
-  // Preserve the provider response even when the callback modifies its input.
-  const responseForCache = modelCacheFile ? structuredClone(validatedResponse) : undefined;
-  const processedResponse = await processModelResponse(validatedResponse);
-  if (modelCacheFile) {
-    writeAIResponseCache(modelCacheFile, responseForCache);
-  }
-  return processedResponse;
+    provider === "ollama" ? parseOllamaStructuredResponse(result.response) : result.response;
+  return fromJSONSchema(schemaJson as Parameters<typeof fromJSONSchema>[0]).parse(
+    parsedResponse,
+  ) as TResponse;
 }

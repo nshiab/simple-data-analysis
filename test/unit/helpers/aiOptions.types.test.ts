@@ -1,4 +1,4 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, expectTypeOf } from "vite-plus/test";
 import { readFile } from "node:fs/promises";
 
 import SimpleTable from "../../../src/class/SimpleTable.ts";
@@ -31,8 +31,8 @@ const ollamaOptions = {
   contextWindow: 8_192,
 } as const;
 
-function checkPublicMethodOptions(table: SimpleTable): void {
-  const embeddingsTable: SimpleTable = table
+function _checkPublicMethodOptions(table: SimpleTable): void {
+  const _embeddingsTable: SimpleTable = table
     .aiEmbeddings("text", "text_embeddings", {
       embeddings: vertexOptions,
       errorColumn: "embedding_error",
@@ -42,10 +42,10 @@ function checkPublicMethodOptions(table: SimpleTable): void {
       verbose: true,
     })
     .selectColumns("*");
-  const vectorTable: SimpleTable = table
+  const _vectorTable: SimpleTable = table
     .aiVectorSimilarity("query", "text_embeddings", 5)
     .selectColumns("*");
-  const hybridTable: SimpleTable = table
+  const _hybridTable: SimpleTable = table
     .hybridSearch("query", "id", "text", 5, {
       embeddings: ollamaOptions,
     })
@@ -58,8 +58,52 @@ function checkPublicMethodOptions(table: SimpleTable): void {
     generation: { provider: undefined, vertex: true },
   });
   table.aiRowByRow("path", "summary", "Describe the file", {
-    // @ts-expect-error Attachment types must be specified explicitly.
     file: { column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", { file: true });
+  table.aiEmbeddings("text", "embedding", {
+    embeddings: {
+      provider: "ollama",
+      ollama: {
+        embeddingEndpoint: "http://local.test",
+        async embed({ input }) {
+          expectTypeOf(input).toEqualTypeOf<string>();
+          return { embeddings: [[input.length]] };
+        },
+      },
+    },
+  });
+  table.aiEmbeddings("path", "embedding", { file: { type: "auto", videoMetadata: { fps: 1 } } });
+  table.aiEmbeddings("path", "embedding", {
+    file: true,
+    embeddings: {
+      provider: "ollama",
+      ollama: {
+        embeddingEndpoint: "http://local.test",
+        async embed({ input }) {
+          expectTypeOf(input).toEqualTypeOf<
+            string | string[] | { image: string } | { audio: string }
+          >();
+          return { embeddings: [[1]], prompt_eval_count: 2, total_duration: 500_000 };
+        },
+      },
+    },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error The positional input column identifies the file.
+    file: { column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error Explicit file types still use the positional column.
+    file: { type: "image", column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error File types are media categories, not extensions.
+    file: { type: "png" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error Frame sampling rates must be numbers.
+    file: { type: "video", videoMetadata: { fps: "2" } },
   });
   table.aiRowByRow("text", "label", "Classify", {
     // @ts-expect-error An explicit Gemini provider cannot use Ollama's context window.
@@ -83,11 +127,10 @@ function checkPublicMethodOptions(table: SimpleTable): void {
       processResponse: (response: unknown) => response,
     },
   });
-  const queryTable: SimpleTable = table.aiQuery("select rows").selectColumns("*");
-  const sheetTable: SimpleTable = table.loadSheet("https://example.com/sheet").selectColumns("*");
-  const dwTable: SimpleTable = table.loadDatawrapper("chart-id").selectColumns("*");
-  const geoDwTable: SimpleTable = table.loadGeoDatawrapper("map-id").selectColumns("*");
-  void [embeddingsTable, vectorTable, hybridTable, queryTable, sheetTable, dwTable, geoDwTable];
+  const _queryTable: SimpleTable = table.aiQuery("select rows").selectColumns("*");
+  const _sheetTable: SimpleTable = table.loadSheet("https://example.com/sheet").selectColumns("*");
+  const _dwTable: SimpleTable = table.loadDatawrapper("chart-id").selectColumns("*");
+  const _geoDwTable: SimpleTable = table.loadGeoDatawrapper("map-id").selectColumns("*");
 
   void table
     .aiEmbeddings("text", "text_embeddings", {
@@ -126,9 +169,8 @@ function checkPublicMethodOptions(table: SimpleTable): void {
     })
     .run();
 }
-void checkPublicMethodOptions;
 
-function checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
+function _checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
   table.aiEmbeddings("text", "text_embeddings").specializedMethod();
   table.aiVectorSimilarity("query", "text_embeddings", 5).specializedMethod();
   table.hybridSearch("query", "id", "text", 5).specializedMethod();
@@ -149,10 +191,28 @@ function checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
     })
     .specializedMethod();
 }
-void checkPolymorphicBuilderTypes;
 
 test("public AI methods preserve provider-specific embedding options", () => {
   expect([environmentOptions, geminiOptions, vertexOptions, ollamaOptions].length).toEqual(4);
+});
+
+test("row generation and embeddings accept the same optional metrics", () => {
+  type RowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
+  type EmbeddingOptions = NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>;
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<EmbeddingOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<
+    | {
+        totalRequests?: number;
+        totalCacheHits?: number;
+        totalErrors?: number;
+        totalInputTokens?: number;
+        totalOutputTokens?: number;
+        totalCost?: number;
+        totalUncachedCost?: number;
+        totalDurationMs?: number;
+      }
+    | undefined
+  >();
 });
 
 test("the public index does not export type aliases", async () => {

@@ -2,10 +2,14 @@
 export default function validateAIRequestOptions(options: {
   concurrency?: number;
   rateLimitPerMinute?: number;
+  retry?: number;
 }): void {
   const concurrency = options.concurrency ?? 1;
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
     throw new Error("concurrency must be a positive safe integer.");
+  }
+  if (options.retry !== undefined && (!Number.isSafeInteger(options.retry) || options.retry < 0)) {
+    throw new Error("retry must be a non-negative safe integer.");
   }
   if (
     options.rateLimitPerMinute !== undefined &&
