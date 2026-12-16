@@ -8,7 +8,7 @@
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2244](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2244)
+Defined in: [src/class/SimpleTable.ts:2240](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L2240)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 

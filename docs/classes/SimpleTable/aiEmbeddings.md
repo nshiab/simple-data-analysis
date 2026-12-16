@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:504](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L504)
+Defined in: [src/class/SimpleTable.ts:500](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L500)
 
 Generates one embedding per row from text or files and stores the vectors in a new column.
 
@@ -24,14 +24,10 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
 
-Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
+Pass a `metrics` object to track requests, cache hits, token usage, estimated costs and processing time.
+
+Individual embedding responses are cached in `.journalism-cache` by default. Local files are cached by content. Google Cloud Storage files are cached by URI, so replacing a file at the same URI may return an outdated embedding. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
-
-Pass a mutable `metrics` object to accumulate usage across batches and calls. Each started row counts once. Each uncached dispatch counts as a request, including SDA retries. Retries inside the provider SDK are invisible to SDA. Cache hits add no cost, tokens or time. A table cache hit skips this method and leaves the accumulator unchanged.
-
-After completion, subtract `totalResponses` and `totalCacheHits` from `totalRows` to count failed rows. Failures before dispatch add no requests. Only successful fresh responses contribute usage. Missing measurements have separate counters so a partial total can be distinguished from a measured zero. Ollama contributes zero API cost.
-
-Each call replaces the output column using the current text or files. Run the method again after editing a local file. The request cache tracks local file contents. Remote files are cached by URI, so replacing an object at the same URI can return an older result. Set `embeddings.cache: false` to bypass the request cache. A separate table cache created with `cache()` skips this method entirely on a hit.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
