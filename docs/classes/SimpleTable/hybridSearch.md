@@ -24,7 +24,7 @@ Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Rem
 
 This method supports Gemini, Vertex AI, and Ollama embeddings.
 
-Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-001"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"us-central1"`). Values passed through `embeddings` override the corresponding environment values.
+Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values.
 
 The selected embedding provider is used for both stored row embeddings and the query embedding.
 
@@ -239,7 +239,7 @@ The table that will contain the search results, so methods can be chained.
 ```ts
 // Set these environment variables before running:
 // AI_EMBEDDINGS_PROVIDER=gemini
-// AI_EMBEDDINGS_MODEL=gemini-embedding-001
+// AI_EMBEDDINGS_MODEL=gemini-embedding-2
 // AI_KEY=your-gemini-api-key
 // Load a dataset of recipes
 const sdb = new SimpleDB();

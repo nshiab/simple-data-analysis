@@ -497,7 +497,7 @@ For the Gemini API:
 AI_PROVIDER=gemini
 AI_MODEL=gemini-3-flash-preview
 AI_EMBEDDINGS_PROVIDER=gemini
-AI_EMBEDDINGS_MODEL=gemini-embedding-001
+AI_EMBEDDINGS_MODEL=gemini-embedding-2
 AI_KEY=your-gemini-api-key
 ```
 
@@ -507,9 +507,9 @@ For Vertex AI, replace `AI_KEY` with your Google Cloud project and location:
 AI_PROVIDER=gemini
 AI_MODEL=gemini-3-flash-preview
 AI_EMBEDDINGS_PROVIDER=gemini
-AI_EMBEDDINGS_MODEL=gemini-embedding-001
+AI_EMBEDDINGS_MODEL=gemini-embedding-2
 AI_PROJECT=my-google-cloud-project
-AI_LOCATION=us-central1
+AI_LOCATION=global
 ```
 
 For local Ollama models:
