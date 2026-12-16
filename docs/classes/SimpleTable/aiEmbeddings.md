@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:492](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L492)
+Defined in: [src/class/SimpleTable.ts:504](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L504)
 
 Generates one embedding per row from text or files and stores the vectors in a new column.
 
@@ -26,6 +26,10 @@ Set `logProgress` to log completed request tasks, including failures and cache h
 
 Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
+
+Pass a mutable `metrics` object to accumulate usage across batches and calls. Each started row counts once. Each uncached dispatch counts as a request, including SDA retries. Retries inside the provider SDK are invisible to SDA. Cache hits add no cost, tokens or time. A table cache hit skips this method and leaves the accumulator unchanged.
+
+After completion, subtract `totalResponses` and `totalCacheHits` from `totalRows` to count failed rows. Failures before dispatch add no requests. Only successful fresh responses contribute usage. Missing measurements have separate counters so a partial total can be distinguished from a measured zero. Ollama contributes zero API cost.
 
 Each call replaces the output column using the current text or files. Run the method again after editing a local file. The request cache tracks local file contents. Remote files are cached by URI, so replacing an object at the same URI can return an older result. Set `embeddings.cache: false` to bypass the request cache. A separate table cache created with `cache()` skips this method entirely on a hit.
 
@@ -115,6 +119,140 @@ If `true`, logs request-task completion counts across transfer batches. Defaults
 `number`
 
 The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
+
+#### metrics?
+
+\{ `missingCost?`: `number`; `missingDurationMs?`: `number`; `missingInputTokens?`: `number`; `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalInputTokens?`: `number`; `totalRequests?`: `number`; `totalResponses?`: `number`; `totalRows?`: `number`; \}
+
+Accumulate embedding usage in place. Omitted counters start at zero.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.aiEmbeddings("text", "vector", { metrics }).log();
+console.log(metrics);
+```
+
+#### metrics.missingCost?
+
+`number`
+
+Fresh Gemini responses without a cost estimate.
+
+**Example**
+
+```ts
+0
+```
+
+#### metrics.missingDurationMs?
+
+`number`
+
+Fresh responses without a duration.
+
+**Example**
+
+```ts
+0
+```
+
+#### metrics.missingInputTokens?
+
+`number`
+
+Fresh responses without an input token count.
+
+**Example**
+
+```ts
+0
+```
+
+#### metrics.totalCacheHits?
+
+`number`
+
+Embeddings retrieved from the request cache.
+
+**Example**
+
+```ts
+10
+```
+
+#### metrics.totalCost?
+
+`number`
+
+Known estimated cost in USD from fresh responses.
+
+**Example**
+
+```ts
+0.0007
+```
+
+#### metrics.totalDurationMs?
+
+`number`
+
+Sum of known fresh request durations in milliseconds.
+
+**Example**
+
+```ts
+1500
+```
+
+#### metrics.totalInputTokens?
+
+`number`
+
+Known input tokens from fresh responses.
+
+**Example**
+
+```ts
+3500
+```
+
+#### metrics.totalRequests?
+
+`number`
+
+Uncached dispatch attempts, including retries.
+
+**Example**
+
+```ts
+92
+```
+
+#### metrics.totalResponses?
+
+`number`
+
+Successful uncached responses.
+
+**Example**
+
+```ts
+90
+```
+
+#### metrics.totalRows?
+
+`number`
+
+Rows started, including failed and cached rows.
+
+**Example**
+
+```ts
+100
+```
 
 #### overwriteIndex?
 
@@ -214,4 +352,11 @@ await table
     errorColumn: "embedding_error",
   })
   .log();
+```
+
+Track new requests and their estimated cost in USD.
+```ts
+const metrics = { totalRequests: 0, totalCost: 0, missingCost: 0 };
+await table.aiEmbeddings("text", "embedding", { metrics }).log();
+console.log(metrics.totalRequests, metrics.totalCost, metrics.missingCost);
 ```

@@ -395,6 +395,10 @@ export default class SimpleTable extends SimpleTableCore {
    * Individual embedding responses are cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
+   * Pass a mutable `metrics` object to accumulate usage across batches and calls. Each started row counts once. Each uncached dispatch counts as a request, including SDA retries. Retries inside the provider SDK are invisible to SDA. Cache hits add no cost, tokens or time. A table cache hit skips this method and leaves the accumulator unchanged.
+   *
+   * After completion, subtract `totalResponses` and `totalCacheHits` from `totalRows` to count failed rows. Failures before dispatch add no requests. Only successful fresh responses contribute usage. Missing measurements have separate counters so a partial total can be distinguished from a measured zero. Ollama contributes zero API cost.
+   *
    * Each call replaces the output column using the current text or files. Run the method again after editing a local file. The request cache tracks local file contents. Remote files are cached by URI, so replacing an object at the same URI can return an older result. Set `embeddings.cache: false` to bypass the request cache. A separate table cache created with `cache()` skips this method entirely on a hit.
    *
    * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
@@ -470,6 +474,14 @@ export default class SimpleTable extends SimpleTableCore {
    *   .log();
    * ```
    *
+   * @example
+   * Track new requests and their estimated cost in USD.
+   * ```ts
+   * const metrics = { totalRequests: 0, totalCost: 0, missingCost: 0 };
+   * await table.aiEmbeddings("text", "embedding", { metrics }).log();
+   * console.log(metrics.totalRequests, metrics.totalCost, metrics.missingCost);
+   * ```
+   *
    * @param column - The name of the column to be used as input for generating embeddings.
    * @param newColumn - The name of the new column where the generated embeddings will be stored.
    * @param options - Configuration options for the AI request.
@@ -518,6 +530,37 @@ export default class SimpleTable extends SimpleTableCore {
               fps?: number;
             };
           };
+      /**
+       * Accumulate embedding usage in place. Omitted counters start at zero.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiEmbeddings("text", "vector", { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Rows started, including failed and cached rows. @example 100 */
+        totalRows?: number;
+        /** Uncached dispatch attempts, including retries. @example 92 */
+        totalRequests?: number;
+        /** Successful uncached responses. @example 90 */
+        totalResponses?: number;
+        /** Embeddings retrieved from the request cache. @example 10 */
+        totalCacheHits?: number;
+        /** Known input tokens from fresh responses. @example 3500 */
+        totalInputTokens?: number;
+        /** Known estimated cost in USD from fresh responses. @example 0.0007 */
+        totalCost?: number;
+        /** Sum of known fresh request durations in milliseconds. @example 1500 */
+        totalDurationMs?: number;
+        /** Fresh responses without an input token count. @example 0 */
+        missingInputTokens?: number;
+        /** Fresh Gemini responses without a cost estimate. @example 0 */
+        missingCost?: number;
+        /** Fresh responses without a duration. @example 0 */
+        missingDurationMs?: number;
+      };
       embeddings?:
         | {
             provider?: never;
