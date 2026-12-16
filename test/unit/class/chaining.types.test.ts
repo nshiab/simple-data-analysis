@@ -7,7 +7,8 @@ class _SpecializedTable extends SimpleTable {
   }
 }
 
-async function checkPolymorphicExportTypes(table: _SpecializedTable): Promise<void> {
+// Type-check the calls without performing remote exports.
+async function _checkPolymorphicExportTypes(table: _SpecializedTable): Promise<void> {
   const chart = () => ({}) as HTMLElement;
   const pending: Promise<_SpecializedTable> = table.writeMap(chart, "map.svg");
   (await pending).specializedMethod();
@@ -21,9 +22,6 @@ async function checkPolymorphicExportTypes(table: _SpecializedTable): Promise<vo
   (await table.logBarChart("x", "y")).specializedMethod();
   (await table.logHistogram("value")).specializedMethod();
 }
-
-// Type-check the calls without performing remote exports.
-void checkPolymorphicExportTypes;
 
 test("export observers preserve fluent subclasses in their promises", () => {
   expectTypeOf<ReturnType<_SpecializedTable["writeMap"]>>().toEqualTypeOf<

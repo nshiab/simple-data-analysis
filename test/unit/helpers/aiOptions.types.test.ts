@@ -31,8 +31,8 @@ const ollamaOptions = {
   contextWindow: 8_192,
 } as const;
 
-function checkPublicMethodOptions(table: SimpleTable): void {
-  const embeddingsTable: SimpleTable = table
+function _checkPublicMethodOptions(table: SimpleTable): void {
+  const _embeddingsTable: SimpleTable = table
     .aiEmbeddings("text", "text_embeddings", {
       embeddings: vertexOptions,
       errorColumn: "embedding_error",
@@ -42,10 +42,10 @@ function checkPublicMethodOptions(table: SimpleTable): void {
       verbose: true,
     })
     .selectColumns("*");
-  const vectorTable: SimpleTable = table
+  const _vectorTable: SimpleTable = table
     .aiVectorSimilarity("query", "text_embeddings", 5)
     .selectColumns("*");
-  const hybridTable: SimpleTable = table
+  const _hybridTable: SimpleTable = table
     .hybridSearch("query", "id", "text", 5, {
       embeddings: ollamaOptions,
     })
@@ -88,11 +88,10 @@ function checkPublicMethodOptions(table: SimpleTable): void {
       processResponse: (response: unknown) => response,
     },
   });
-  const queryTable: SimpleTable = table.aiQuery("select rows").selectColumns("*");
-  const sheetTable: SimpleTable = table.loadSheet("https://example.com/sheet").selectColumns("*");
-  const dwTable: SimpleTable = table.loadDatawrapper("chart-id").selectColumns("*");
-  const geoDwTable: SimpleTable = table.loadGeoDatawrapper("map-id").selectColumns("*");
-  void [embeddingsTable, vectorTable, hybridTable, queryTable, sheetTable, dwTable, geoDwTable];
+  const _queryTable: SimpleTable = table.aiQuery("select rows").selectColumns("*");
+  const _sheetTable: SimpleTable = table.loadSheet("https://example.com/sheet").selectColumns("*");
+  const _dwTable: SimpleTable = table.loadDatawrapper("chart-id").selectColumns("*");
+  const _geoDwTable: SimpleTable = table.loadGeoDatawrapper("map-id").selectColumns("*");
 
   void table
     .aiEmbeddings("text", "text_embeddings", {
@@ -131,9 +130,8 @@ function checkPublicMethodOptions(table: SimpleTable): void {
     })
     .run();
 }
-void checkPublicMethodOptions;
 
-function checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
+function _checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
   table.aiEmbeddings("text", "text_embeddings").specializedMethod();
   table.aiVectorSimilarity("query", "text_embeddings", 5).specializedMethod();
   table.hybridSearch("query", "id", "text", 5).specializedMethod();
@@ -154,7 +152,6 @@ function checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
     })
     .specializedMethod();
 }
-void checkPolymorphicBuilderTypes;
 
 test("public AI methods preserve provider-specific embedding options", () => {
   expect([environmentOptions, geminiOptions, vertexOptions, ollamaOptions].length).toEqual(4);
