@@ -5,11 +5,7 @@ import {
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
-import {
-  DEFAULT_EF_SEARCH,
-  type EmbeddingOptions,
-  snapshotAIOptions,
-} from "../helpers/aiOptions.ts";
+import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 
 /**
  * Options for embedding a query and finding similar table rows.
@@ -120,7 +116,7 @@ export async function runAIVectorSimilarity(
       overwrite: options.overwriteIndex,
       verbose: options.verbose,
       efConstruction: options.efConstruction,
-      efSearch: options.efSearch ?? DEFAULT_EF_SEARCH,
+      efSearch: options.efSearch,
       M: options.M,
     });
   }

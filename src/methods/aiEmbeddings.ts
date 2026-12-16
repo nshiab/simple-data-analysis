@@ -1,9 +1,5 @@
 import type { SimpleTable } from "../index.ts";
-import {
-  DEFAULT_EF_SEARCH,
-  type EmbeddingOptions,
-  snapshotAIOptions,
-} from "../helpers/aiOptions.ts";
+import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
@@ -125,7 +121,7 @@ async function runAIEmbeddings(
       overwrite: options.overwriteIndex,
       verbose: options.verbose,
       efConstruction: options.efConstruction,
-      efSearch: options.efSearch ?? DEFAULT_EF_SEARCH,
+      efSearch: options.efSearch,
       M: options.M,
     });
     await simpleTable.run();
