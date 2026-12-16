@@ -414,7 +414,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
    *
    * Use `rateLimitPerMinute` to space provider request starts across the worker pool, including across transfer batches. Cached responses bypass pacing. The `concurrency` option bounds active tasks, and free slots refill as requests finish. Retries are disabled by default; set `retry` and optionally `retryCheck` to retry failed requests. Each dispatched retry respects the rate limit.
    *
@@ -525,7 +525,24 @@ export default class SimpleTable extends SimpleTableCore {
    * @returns The table, so methods can be chained.
    * @category AI
    */
-  aiEmbeddings(
+  aiEmbeddings<
+    FileOption extends
+      | boolean
+      | {
+          column?: never;
+          /** Infer the file type per row by default. @example "pdf" */
+          type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+          /** Clip or sample video rows. @example { fps: 0.5 } */
+          videoMetadata?: {
+            /** Start of the clip. @example "0s" */
+            startOffset?: string;
+            /** End of the clip. @example "5s" */
+            endOffset?: string;
+            /** Frames per second. @example 0.5 */
+            fps?: number;
+          };
+        } = false,
+  >(
     column: string,
     newColumn: string,
     options: {
@@ -539,21 +556,7 @@ export default class SimpleTable extends SimpleTableCore {
        * await table.aiEmbeddings("path", "vector", { file: true }).log();
        * ```
        */
-      file?:
-        | boolean
-        | {
-            /** Infer the file type per row by default. @example "pdf" */
-            type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
-            /** Clip or sample video rows. @example { fps: 0.5 } */
-            videoMetadata?: {
-              /** Start of the clip. @example "0s" */
-              startOffset?: string;
-              /** End of the clip. @example "5s" */
-              endOffset?: string;
-              /** Frames per second. @example 0.5 */
-              fps?: number;
-            };
-          };
+      file?: FileOption;
       /**
        * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
@@ -629,31 +632,22 @@ export default class SimpleTable extends SimpleTableCore {
             model?: string;
             cache?: boolean;
             verbose?: boolean;
-            ollama?:
-              | {
-                  embeddingEndpoint?: string;
-                  embed(request: {
-                    model: string;
-                    input: string | string[] | { image: string } | { audio: string };
-                    options?: { num_ctx?: number };
-                  }): Promise<{
-                    embeddings: number[][];
-                    prompt_eval_count?: number;
-                    total_duration?: number;
-                  }>;
-                }
-              | {
-                  embeddingEndpoint?: string;
-                  embed(request: {
-                    model: string;
-                    input: string;
-                    options?: { num_ctx?: number };
-                  }): Promise<{
-                    embeddings: number[][];
-                    prompt_eval_count?: number;
-                    total_duration?: number;
-                  }>;
-                };
+            ollama?: {
+              embeddingEndpoint?: string;
+              embed(request: {
+                model: string;
+                input: [FileOption] extends [false | { type: "text" }]
+                  ? string
+                  : string | string[] | { image: string } | { audio: string };
+                options?: { num_ctx?: number };
+              }): Promise<{
+                embeddings: number[][];
+                /** Input tokens reported by Ollama. @example 24 */
+                prompt_eval_count?: number;
+                /** Request duration reported by Ollama in nanoseconds. @example 150000000 */
+                total_duration?: number;
+              }>;
+            };
             contextWindow?: number;
             apiKey?: never;
             vertex?: never;
@@ -683,9 +677,9 @@ export default class SimpleTable extends SimpleTableCore {
    * Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
    * This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
    *
-   * Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space.
+   * Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space. SDA rejects a mismatch when it has stored the embedding settings for that column.
    *
    * The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
@@ -848,7 +842,7 @@ export default class SimpleTable extends SimpleTableCore {
    * With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked embeddings are generated automatically. Managed vector indexes are dropped before replacing existing embeddings.
+   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked text embeddings are generated automatically. For incompatible file embeddings, rerun `aiEmbeddings()` with your file options and the new embedding settings before searching. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
    *
    * Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
    *
@@ -856,7 +850,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * This method supports Gemini, Vertex AI, and Ollama embeddings.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through `embeddings` override the corresponding environment values.
+   * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
    *
    * The selected embedding provider is used for both stored row embeddings and the query embedding.
    *
@@ -1061,7 +1055,7 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
    *
-   * Call `hybridSearch` directly to get the table of search results.
+   * Call `hybridSearch` directly to get the table of search results. If you change embedding settings for a file column, rerun `aiEmbeddings()` with the file options before retrieval.
    *
    * When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
    *
@@ -1071,7 +1065,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Generation and embeddings are independently configurable.
    *
-   * Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). Values passed through either option override its environment defaults.
+   * Environment variables are named configuration values supplied to the running process. By default, generation reads `AI_PROVIDER` (`"gemini"` or `"ollama"`; defaults to `"gemini"`) and `AI_MODEL` (for example, `"gemini-3-flash-preview"` or `"gemma3:4b"`), while embeddings read `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`) and `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`). Gemini generation and embeddings also read either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through either option override its environment defaults.
    *
    * For example, `generation.provider` can be `"gemini"` while `embeddings.provider` is `"ollama"`; the same mix can be selected through `AI_PROVIDER=gemini` and `AI_EMBEDDINGS_PROVIDER=ollama`.
    *

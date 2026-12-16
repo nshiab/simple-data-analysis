@@ -41,13 +41,11 @@ export default async function runAIRequestPool<T>(
     total: tasks.length,
   };
 
-  const throwIfStopped = () => {
-    if (failure) throw failure.error;
-  };
-
+  // A cancelled pacing wait is distinct from a provider failure already in flight.
+  const cancelled = new Error("AI request cancelled before dispatch.");
   const scheduleRequest = async <T>(start: () => T): Promise<Awaited<T>> => {
     while (true) {
-      throwIfStopped();
+      if (failure) throw cancelled;
       const wait = state.nextRequestStart - Date.now();
       if (wait <= 0) {
         try {
@@ -78,16 +76,16 @@ export default async function runAIRequestPool<T>(
         let retries = 0;
 
         while (true) {
-          throwIfStopped();
           try {
             results[index] = await tasks[index](scheduleRequest);
             break;
           } catch (error) {
-            throwIfStopped();
+            if (error === cancelled) return;
             const shouldRetry =
+              !failure &&
               retries < (options.retry ?? 0) &&
               (options.retryCheck ? await options.retryCheck(error) : true);
-            if (!shouldRetry) {
+            if (!shouldRetry || failure) {
               if (options.metrics) options.metrics.totalErrors++;
               if (options.stopOnError) throw error;
               errors[index] = error;

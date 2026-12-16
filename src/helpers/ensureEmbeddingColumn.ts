@@ -30,10 +30,26 @@ async function ensureMetadataTable(table: SimpleTable): Promise<void> {
   );
 }
 
-async function readMetadata(
-  table: SimpleTable,
-  embeddingColumn: string,
-): Promise<EmbeddingColumnMetadata | undefined> {
+/** DuckDB compares identifiers without regard to ASCII case, even in quotes. */
+export async function embeddingColumnName(table: SimpleTable, requested: string) {
+  const fold = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  const folded = fold(requested);
+  return (await table.getColumns()).find((name) => fold(name) === folded) ?? requested;
+}
+
+/** Both search methods project every source column into named result tables. */
+export async function copyEmbeddingMetadata(table: SimpleTable, output: SimpleTable) {
+  if (table === output || !(await table.sdb.getTableNames()).includes(METADATA_TABLE)) return;
+  const metadata = quoteIdentifier(METADATA_TABLE);
+  await table.sdb.customQuery(
+    `DELETE FROM ${metadata} WHERE table_name = ${quoteLiteral(output.name)};
+    INSERT INTO ${metadata}
+    SELECT ${quoteLiteral(output.name)}, embedding_column, source_column, identity_json, dimensions, schema_version
+    FROM ${metadata} WHERE table_name = ${quoteLiteral(table.name)};`,
+  );
+}
+
+async function readMetadata(table: SimpleTable, embeddingColumn: string) {
   const rows = (await table.sdb.customQuery(
     `SELECT source_column, identity_json, dimensions, schema_version
     FROM ${quoteIdentifier(METADATA_TABLE)}
@@ -41,7 +57,35 @@ async function readMetadata(
       AND embedding_column = ${quoteLiteral(embeddingColumn)};`,
     { returnData: true },
   )) as EmbeddingColumnMetadata[];
-  return rows[0];
+  const row = rows[0];
+  if (!row) return undefined;
+  // Text columns keep their original identity format. A file marker survives
+  // reopening the database without storing paths, clip settings or credentials.
+  const stored = JSON.parse(row.identity_json) as {
+    file?: boolean;
+    identity?: EmbeddingIdentity;
+  } | null;
+  const file = stored?.file === true;
+  return {
+    ...row,
+    file,
+    identity_json: file ? JSON.stringify(stored.identity) : row.identity_json,
+  };
+}
+
+/** Direct vector searches also accept externally supplied vectors without metadata. */
+export async function checkEmbeddingIdentity(
+  table: SimpleTable,
+  embeddingColumn: string,
+  identity: EmbeddingIdentity,
+): Promise<void> {
+  if (!(await table.sdb.getTableNames()).includes(METADATA_TABLE)) return;
+  const metadata = await readMetadata(table, embeddingColumn);
+  if (metadata?.identity_json && metadata.identity_json !== JSON.stringify(identity)) {
+    throw new Error(
+      `The query and "${embeddingColumn}" use different embedding settings. Use matching settings or rerun aiEmbeddings() to rebuild the column.`,
+    );
+  }
 }
 
 async function deleteMetadata(table: SimpleTable, embeddingColumn: string): Promise<void> {
@@ -118,7 +162,7 @@ async function writeMetadata(
  * ```
  *
  * @param table Table that owns the source and embedding columns.
- * @param sourceColumn Text column used to generate the vectors.
+ * @param sourceColumn Text or file path column used to generate the vectors.
  * @param embeddingColumn SDA-managed vector column.
  * @param identity Canonical upstream embedding identity for the request.
  * @param generate Regenerates the managed column when reuse is unsafe.
@@ -132,17 +176,17 @@ export default async function ensureEmbeddingColumn(
   embeddingColumn: string,
   identity: EmbeddingIdentity,
   generate: () => Promise<void>,
-  options: { reuseExisting?: boolean; recordProvenance?: boolean } = {},
+  options: { reuseExisting?: boolean; recordProvenance?: boolean; file?: boolean } = {},
 ): Promise<"reused" | "generated"> {
   const recordProvenance = options.recordProvenance !== false;
   const identityJson = JSON.stringify(identity);
   await ensureMetadataTable(table);
 
   const columnExists = await table.hasColumn(embeddingColumn);
-  if (recordProvenance && options.reuseExisting !== false && columnExists) {
-    const metadata = await readMetadata(table, embeddingColumn);
+  const metadata = columnExists ? await readMetadata(table, embeddingColumn) : undefined;
+  if (options.reuseExisting !== false && metadata) {
     if (
-      metadata !== undefined &&
+      recordProvenance &&
       metadata.schema_version === METADATA_SCHEMA_VERSION &&
       metadata.source_column === sourceColumn &&
       metadata.identity_json === identityJson &&
@@ -150,9 +194,19 @@ export default async function ensureEmbeddingColumn(
     ) {
       return "reused";
     }
+    if (metadata.file && (!recordProvenance || !metadata.identity_json)) {
+      throw new Error(
+        "File embeddings without reusable provider settings require an explicit search. Use aiVectorSimilarity() with the original embedding settings.",
+      );
+    }
+    if (metadata.file) {
+      throw new Error(
+        `Cannot regenerate "${embeddingColumn}" from file paths as text. Rerun aiEmbeddings() with the original file options and the requested embedding settings before searching.`,
+      );
+    }
   }
 
-  await deleteMetadata(table, embeddingColumn);
+  // The replacement is staged. Retain the existing vectors' identity if generation fails.
   if (columnExists) {
     await dropManagedVssIndexes(table);
   }
@@ -165,9 +219,14 @@ export default async function ensureEmbeddingColumn(
       )} in table ${quoteIdentifier(table.name)}.`,
     );
   }
-  if (recordProvenance) {
+  if (recordProvenance || options.file) {
     const dimensions = await getDimensions(table, embeddingColumn);
-    await writeMetadata(table, sourceColumn, embeddingColumn, identityJson, dimensions);
+    const stored = options.file
+      ? JSON.stringify({ file: true, identity: recordProvenance ? identity : undefined })
+      : identityJson;
+    await writeMetadata(table, sourceColumn, embeddingColumn, stored, dimensions);
+  } else {
+    await deleteMetadata(table, embeddingColumn);
   }
   return "generated";
 }

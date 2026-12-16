@@ -295,6 +295,33 @@ test("passes credentials from queued aiQuery, aiEmbeddings, and aiVectorSimilari
   }
 });
 
+test("credentialed file embeddings allow direct search without exposing or re-embedding paths", async () => {
+  mockEmbeddings();
+  const sdb = new SimpleDB();
+  try {
+    const embeddings = { ...vertex, credentials: account };
+    const table = sdb.newTable().loadArray([{ id: 1, path: "notes.txt" }]);
+    await table.aiEmbeddings("path", "path_embeddings", { file: true, embeddings }).run();
+    const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
+      returnData: true,
+    });
+    expectNoCredentials(metadata);
+    expect(metadata).toMatchObject([{ identity_json: JSON.stringify({ file: true }) }]);
+    await expect(
+      table.hybridSearch("query", "id", "path", 1, { bm25: false, embeddings }).run(),
+    ).rejects.toThrow(/aiVectorSimilarity/);
+    expect(
+      await table.aiVectorSimilarity("query", "path_embeddings", 1, { embeddings }).getValues("id"),
+    ).toEqual([1]);
+    expect(vi.mocked(getGeminiEmbedding).mock.calls.map(([input]) => input)).toEqual([
+      "notes.txt",
+      "query",
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("refreshes hybrid document vectors when switching explicit service accounts or returning to the default", async () => {
   mockEmbeddings();
   const sdb = new SimpleDB({ logSQL: true });

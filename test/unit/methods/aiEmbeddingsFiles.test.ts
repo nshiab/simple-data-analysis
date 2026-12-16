@@ -206,6 +206,95 @@ test("aiEmbeddings sends local media to Ollama and aiVectorSimilarity keeps the 
   }
 });
 
+test("search reuses file vectors and never sends paths as text after a model change", async () => {
+  const inputs: unknown[] = [];
+  const settings = (model: string) => ({
+    provider: "ollama" as const,
+    model,
+    cache: false,
+    ollama: {
+      embeddingEndpoint: "http://file-search.example",
+      async embed({ input }: { input: unknown }) {
+        inputs.push(input);
+        return { embeddings: [[1, 0]] };
+      },
+    },
+  });
+  const sdb = new SimpleDB();
+  try {
+    writeFileSync("notes.txt", "document contents");
+    const table = sdb.newTable().loadArray([{ id: 1, path: "notes.txt" }]);
+    const index = (model: string) =>
+      table
+        .aiEmbeddings("path", "PATH_EMBEDDINGS", {
+          file: true,
+          embeddings: settings(model),
+        })
+        .run();
+    const search = (model: string) =>
+      table
+        .hybridSearch("query", "id", "path", 1, {
+          bm25: false,
+          embeddings: settings(model),
+        })
+        .getValues("id");
+    await index("first");
+    expect(await search("first")).toEqual([1]);
+    const failed = settings("second");
+    failed.ollama.embed = async () => {
+      throw new Error("failed refresh");
+    };
+    await expect(
+      table.aiEmbeddings("path", "path_embeddings", { file: true, embeddings: failed }).run(),
+    ).rejects.toThrow(/failed refresh/);
+    await expect(search("second")).rejects.toThrow(/aiEmbeddings.*file/);
+    await expect(
+      table
+        .aiVectorSimilarity("query", "path_embeddings", 1, {
+          embeddings: settings("second"),
+        })
+        .run(),
+    ).rejects.toThrow(/aiEmbeddings/);
+    expect(inputs).toEqual(["document contents", "query"]);
+    await index("second");
+    expect(await search("second")).toEqual([1]);
+    expect(inputs.slice(2)).toEqual(["document contents", "query"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["hybridSearch", "aiVectorSimilarity"])(
+  "%s keeps file provenance on a named result",
+  async (method) => {
+    const parts = recordVertexParts();
+    const sdb = new SimpleDB();
+    try {
+      writeFileSync("document.txt", "contents");
+      const embeddings = { ...vertex, cache: false };
+      const source = sdb.newTable().loadArray([{ id: 1, path: "document.txt" }]);
+      await source.aiEmbeddings("path", "path_embeddings", { file: true, embeddings }).run();
+      const options = { embeddings, outputTable: "result" };
+      const result =
+        method === "hybridSearch"
+          ? source.hybridSearch("query", "id", "path", 1, { ...options, bm25: false })
+          : source.aiVectorSimilarity("query", "path_embeddings", 1, options);
+      await result.run();
+      await expect(
+        result
+          .hybridSearch("query", "id", "path", 1, {
+            bm25: false,
+            embeddings: { ...vertex, model: "changed" },
+          })
+          .run(),
+      ).rejects.toThrow(/aiEmbeddings.*file/);
+      expect(parts).toEqual([{ text: "contents" }, { text: "query" }]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
 test.each(["explicit", "environment"])(
   "aiEmbeddings rejects PDF and video with %s Ollama selection",
   async (selection) => {

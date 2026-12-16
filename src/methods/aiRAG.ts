@@ -51,6 +51,7 @@ export default async function aiRAG(
 
   const searchResultsTable = hybridSearch(table, query, idColumn, textColumn, nbResults, {
     ...searchOptions,
+    temporaryOutput: true,
     outputTable: `_sda_rag_search_results_${randomUUID().replaceAll("-", "")}`,
     times,
   });

@@ -1031,6 +1031,32 @@ test("aiRowByRow throws a failed batch without errorColumn", async () => {
   await sdb.close();
 });
 
+test("aiRowByRow rejects an invalid AI_PROVIDER before processing rows with an error column", async () => {
+  vi.stubEnv("AI_PROVIDER", "invalid");
+  const retryCheck = vi.fn(() => true);
+  const metrics = {};
+  const sdb = new SimpleDB();
+  try {
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ city: "Paris" }])
+        .aiRowByRow("city", "country", "Which country?", {
+          errorColumn: "error",
+          retry: 1,
+          retryCheck,
+          metrics,
+        })
+        .run(),
+    ).rejects.toThrow(/AI_PROVIDER/);
+    expect(retryCheck).not.toHaveBeenCalled();
+    expect(metrics).toEqual({});
+  } finally {
+    vi.unstubAllEnvs();
+    await sdb.close();
+  }
+});
+
 test("aiRowByRow rejects invalid retry settings even with an error column", async () => {
   const fixture = createOllamaFixture();
   const sdb = new SimpleDB();

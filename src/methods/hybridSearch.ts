@@ -1,3 +1,4 @@
+import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
@@ -7,12 +8,11 @@ import {
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
-import {
-  type EmbeddingOptions,
-  resolveEmbeddingOptions,
-  snapshotAIOptions,
-} from "../helpers/aiOptions.ts";
-import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
+import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
+import ensureEmbeddingColumn, {
+  embeddingColumnName,
+  copyEmbeddingMetadata,
+} from "../helpers/ensureEmbeddingColumn.ts";
 import { generateEmbeddingColumn } from "./aiEmbeddings.ts";
 import { runAIVectorSimilarity } from "./aiVectorSimilarity.ts";
 
@@ -136,7 +136,7 @@ export default function hybridSearch(
   idColumn: string,
   textColumn: string,
   nbResults: number,
-  options: HybridSearchOptions = {},
+  options: HybridSearchOptions & { temporaryOutput?: boolean } = {},
 ): SimpleTable {
   options = snapshotAIOptions(options);
   const outputTable =
@@ -150,8 +150,10 @@ export default function hybridSearch(
       nbResults,
       outputTable: options.outputTable,
     },
-    execute: () =>
-      runHybridSearch(table, query, idColumn, textColumn, nbResults, options, outputTable),
+    execute: async () => {
+      await runHybridSearch(table, query, idColumn, textColumn, nbResults, options, outputTable);
+      if (!options.temporaryOutput) await copyEmbeddingMetadata(table, outputTable);
+    },
   });
   return outputTable;
 }
@@ -184,7 +186,7 @@ async function runHybridSearch(
     bm25End: 0,
   };
 
-  const embeddingColumn = `${textColumn}_embeddings`;
+  const embeddingColumn = await embeddingColumnName(table, `${textColumn}_embeddings`);
 
   // Resolve compatible embeddings only for vector search.
   if (enableVectorSearch) {

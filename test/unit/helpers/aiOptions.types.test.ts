@@ -61,10 +61,49 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
     file: { column: "path" },
   });
   table.aiEmbeddings("path", "embedding", { file: true });
+  table.aiEmbeddings("text", "embedding", {
+    embeddings: {
+      provider: "ollama",
+      ollama: {
+        embeddingEndpoint: "http://local.test",
+        async embed({ input }) {
+          expectTypeOf(input).toEqualTypeOf<string>();
+          return { embeddings: [[input.length]] };
+        },
+      },
+    },
+  });
   table.aiEmbeddings("path", "embedding", { file: { type: "auto", videoMetadata: { fps: 1 } } });
+  table.aiEmbeddings("path", "embedding", {
+    file: true,
+    embeddings: {
+      provider: "ollama",
+      ollama: {
+        embeddingEndpoint: "http://local.test",
+        async embed({ input }) {
+          expectTypeOf(input).toEqualTypeOf<
+            string | string[] | { image: string } | { audio: string }
+          >();
+          return { embeddings: [[1]], prompt_eval_count: 2, total_duration: 500_000 };
+        },
+      },
+    },
+  });
   table.aiEmbeddings("path", "embedding", {
     // @ts-expect-error The positional input column identifies the file.
     file: { column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error Explicit file types still use the positional column.
+    file: { type: "image", column: "path" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error File types are media categories, not extensions.
+    file: { type: "png" },
+  });
+  table.aiEmbeddings("path", "embedding", {
+    // @ts-expect-error Frame sampling rates must be numbers.
+    file: { type: "video", videoMetadata: { fps: "2" } },
   });
   table.aiRowByRow("text", "label", "Classify", {
     // @ts-expect-error An explicit Gemini provider cannot use Ollama's context window.

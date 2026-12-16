@@ -1,13 +1,12 @@
-import { initializeAIMetrics } from "../helpers/aiMetrics.ts";
+import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
-import type {
-  AskGeminiOptions,
-  AskOllamaOptions,
-  GenerationOptions,
+import {
+  type GenerationOptions,
+  resolveGenerationProvider,
+  snapshotAIOptions,
 } from "../helpers/aiOptions.ts";
-import { resolveGenerationProvider, snapshotAIOptions } from "../helpers/aiOptions.ts";
 import resolveAIFile, { isRemoteAIFile, validateAIFile } from "../helpers/resolveAIFile.ts";
 import processAIRowsResponse from "../helpers/processAIRowsResponse.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
@@ -15,9 +14,10 @@ import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 type AIRow = { [key: string]: unknown };
 type AIRowByRowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
 type RowFileOptions = Exclude<AIRowByRowOptions["file"], boolean | undefined>;
+type RowGeneration = GenerationOptions & { provider: ReturnType<typeof resolveGenerationProvider> };
 
 function addRowFile(
-  generation: AIRowByRowOptions["generation"],
+  generation: RowGeneration,
   file: RowFileOptions & { column: string },
   row: AIRow,
 ): GenerationOptions {
@@ -26,22 +26,18 @@ function addRowFile(
     throw new Error(`File column ${JSON.stringify(file.column)} must contain a non-empty path.`);
   }
 
-  const provider = resolveGenerationProvider(generation);
   const attachment = resolveAIFile(path, file);
-  if (provider === "ollama") {
+  if (generation.provider === "ollama") {
     const { type } = attachment;
     if ((type !== "image" && type !== "text") || isRemoteAIFile(path)) {
       throw new Error(`Ollama row attachments require a local image or text file: ${path}`);
     }
-    const options = generation as AskOllamaOptions | undefined;
-    return { ...options, provider, files: [...(options?.files ?? []), { path, type }] };
+    return { ...generation, files: [...(generation.files ?? []), { path, type }] };
   }
 
-  const options = generation as AskGeminiOptions | undefined;
   return {
-    ...options,
-    provider,
-    files: [...(options?.files ?? []), { path, ...attachment }],
+    ...generation,
+    files: [...(generation.files ?? []), { path, ...attachment }],
   };
 }
 
@@ -93,6 +89,11 @@ async function runAIRowByRow(
     }
     rowFile = { ...file, column };
   }
+  const generation = {
+    ...options.generation,
+    provider: resolveGenerationProvider(options.generation),
+    processResponse: undefined,
+  } as RowGeneration;
   const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const promptColumns = columns.filter((column) => column !== rowFile?.column);
   const state = {
@@ -121,17 +122,14 @@ async function runAIRowByRow(
 
       const tasks = batches.map((batch) => {
         const request = buildAIRowsRequest(batch, promptColumns, newColumns, prompt, {
-          generation: options.generation,
+          generation,
           extraInstructions: options.extraInstructions,
           hasAttachment: rowFile !== undefined,
         });
 
         return (scheduleRequest: ScheduleAIRequest) => {
-          const generation = rowFile
-            ? addRowFile(options.generation, rowFile, batch[0])
-            : options.generation;
           return askAI<AIRow[]>(request.prompt, {
-            generation: { ...generation, processResponse: undefined },
+            generation: rowFile ? addRowFile(generation, rowFile, batch[0]) : generation,
             systemPrompt: request.systemPrompt,
             schemaJson: request.schemaJson,
             metrics,

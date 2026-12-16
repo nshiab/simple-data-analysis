@@ -1,3 +1,4 @@
+import type { ScheduleAIRequest } from "./runAIRequestPool.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
 export type AIMetrics = Required<
@@ -22,12 +23,12 @@ export function initializeAIMetrics(metrics: Partial<AIMetrics>): AIMetrics {
 export function beforeAIRequest(
   metrics?: AIMetrics,
   beforeRequest?: () => void | Promise<void>,
-  pace?: () => Promise<void>,
+  scheduleRequest?: ScheduleAIRequest,
 ) {
-  if (!metrics && !pace) return beforeRequest;
+  if (!metrics && !scheduleRequest) return beforeRequest;
   return async () => {
     if (beforeRequest) await beforeRequest();
-    if (pace) await pace();
+    if (scheduleRequest) await scheduleRequest(() => undefined);
     if (metrics) metrics.totalRequests++;
   };
 }

@@ -4,7 +4,7 @@ import {
   getGeminiEmbedding,
   getOllamaEmbedding,
 } from "@nshiab/journalism-ai";
-import { resolveEmbeddingOptions } from "../../../src/helpers/aiOptions.ts";
+import resolveEmbeddingOptions from "../../../src/helpers/resolveEmbeddingOptions.ts";
 import getEmbedding from "../../../src/helpers/getEmbedding.ts";
 
 vi.mock("@nshiab/journalism-ai", async (importOriginal) => ({

@@ -223,6 +223,28 @@ test("retry policy failures drain active work before rejecting", async () => {
   expect(settled).toEqual(true);
 });
 
+test("stopOnError counts each failed in-flight request while preserving the first error", async () => {
+  const metrics = { totalErrors: 0 };
+  const first = new Error("first failure");
+  const queued = vi.fn(async () => "unused");
+  const pending = runAIRequestPool(
+    [
+      (schedule) => schedule(() => Promise.reject(first)),
+      (schedule) =>
+        schedule(async () => {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          throw new Error("second failure");
+        }),
+      queued,
+    ],
+    2,
+    { stopOnError: true, metrics },
+  );
+  await expect(pending).rejects.toBe(first);
+  expect(metrics.totalErrors).toBe(2);
+  expect(queued).not.toHaveBeenCalled();
+});
+
 test("stopOnError cancels pacing waits and does not dispatch queued work or retry", async () => {
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   let requests = 0;

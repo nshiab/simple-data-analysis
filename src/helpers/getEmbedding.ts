@@ -1,7 +1,9 @@
+import type { ScheduleAIRequest } from "./runAIRequestPool.ts";
+import resolveEmbeddingOptions from "./resolveEmbeddingOptions.ts";
 import { getGeminiEmbedding, getOllamaEmbedding } from "@nshiab/journalism-ai";
-import { type EmbeddingOptions, resolveEmbeddingOptions } from "./aiOptions.ts";
+import { type EmbeddingOptions } from "./aiOptions.ts";
 import type resolveAIFile from "./resolveAIFile.ts";
-import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./aiMetrics.ts";
+import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
 
 /** Dispatch a single file or text request and retain provider usage for callers. */
 export default async function getEmbedding(
@@ -10,7 +12,7 @@ export default async function getEmbedding(
     embeddings?: EmbeddingOptions;
     metrics?: AIMetrics;
     file?: ReturnType<typeof resolveAIFile>;
-    beforeRequest?: () => Promise<void>;
+    scheduleRequest?: ScheduleAIRequest;
   } = {},
 ) {
   const { provider, model, cache, verbose, beforeRequest, ...settings } = resolveEmbeddingOptions(
@@ -21,7 +23,7 @@ export default async function getEmbedding(
     model,
     cache,
     verbose,
-    beforeRequest: beforeAIRequest(metrics, beforeRequest, options.beforeRequest),
+    beforeRequest: beforeAIRequest(metrics, beforeRequest, options.scheduleRequest),
   };
   const file = options.file;
   let result;

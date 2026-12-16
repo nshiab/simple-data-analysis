@@ -1,5 +1,5 @@
 import { fromJSONSchema } from "zod";
-import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./aiMetrics.ts";
+import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
   type AIRequestMetrics,
   type AskGeminiOptions,
@@ -62,7 +62,7 @@ export default async function askAI<TResponse = unknown>(
     beforeRequest: beforeAIRequest(
       metrics,
       generationOptions.beforeRequest,
-      provider === "ollama" && scheduleRequest ? () => scheduleRequest(() => undefined) : undefined,
+      provider === "ollama" ? scheduleRequest : undefined,
     ),
   };
   const result =

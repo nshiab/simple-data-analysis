@@ -1,3 +1,4 @@
+import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
 import type { SimpleTable } from "../index.ts";
 import {
   mergeOptions,
@@ -5,6 +6,11 @@ import {
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
+import {
+  checkEmbeddingIdentity,
+  copyEmbeddingMetadata,
+  embeddingColumnName,
+} from "../helpers/ensureEmbeddingColumn.ts";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 
 /**
@@ -54,7 +60,17 @@ export default function aiVectorSimilarity(
   queueAsyncBarrier(outputTable, {
     method: "aiVectorSimilarity()",
     parameters: { text, column, nbResults, outputTable: options.outputTable },
-    execute: () => runAIVectorSimilarity(simpleTable, text, column, nbResults, options),
+    execute: async () => {
+      const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
+      const actualColumn = await embeddingColumnName(simpleTable, column);
+      await checkEmbeddingIdentity(
+        simpleTable,
+        actualColumn,
+        getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings)),
+      );
+      await runAIVectorSimilarity(simpleTable, text, actualColumn, nbResults, options);
+      await copyEmbeddingMetadata(simpleTable, outputTable);
+    },
   });
   return outputTable;
 }

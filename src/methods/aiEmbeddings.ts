@@ -1,14 +1,11 @@
-import { initializeAIMetrics } from "../helpers/aiMetrics.ts";
+import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
+import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
 import type { SimpleTable } from "../index.ts";
-import {
-  type EmbeddingOptions,
-  resolveEmbeddingOptions,
-  snapshotAIOptions,
-} from "../helpers/aiOptions.ts";
+import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 import resolveAIFile, { validateAIFile } from "../helpers/resolveAIFile.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
-import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
+import ensureEmbeddingColumn, { embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
 import {
   formatNumber,
   queueAsyncBarrier,
@@ -118,13 +115,18 @@ async function runAIEmbeddings(
   validateEmbeddingOptions(newColumn, options);
   const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
   const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
+  newColumn = await embeddingColumnName(simpleTable, newColumn);
   await ensureEmbeddingColumn(
     simpleTable,
     column,
     newColumn,
     identity,
     () => generateEmbeddingColumn(simpleTable, column, newColumn, options),
-    { reuseExisting: false, recordProvenance: options.embeddings?.credentials === undefined },
+    {
+      reuseExisting: false,
+      file: Boolean(options.file),
+      recordProvenance: options.embeddings?.credentials === undefined,
+    },
   );
 
   if (options.createIndex) {
@@ -198,7 +200,7 @@ export async function generateEmbeddingColumn(
           embeddings: options.embeddings,
           metrics,
           file: options.file ? resolveAIFile(text, options.file) : undefined,
-          beforeRequest: () => scheduleRequest(() => undefined),
+          scheduleRequest,
         });
         return result.embedding;
       });
