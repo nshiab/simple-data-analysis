@@ -368,13 +368,13 @@ await sdb
   .log();
 ```
 
-Infer the attachment type for each row.
-
+Summarize up to five files at a time. SDA infers each file's type from its path.
 ```ts
 await table
   .aiRowByRow("path", "summary", "Summarize this file.", {
     file: true,
-    errorColumn: "error",
+    concurrency: 5,
+    errorColumn: "summary_error",
   })
   .log();
 ```

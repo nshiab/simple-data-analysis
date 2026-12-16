@@ -1612,8 +1612,7 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
 
-`journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI.
-A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
+`journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
 
 When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
@@ -1904,12 +1903,13 @@ await table.aiEmbeddings("text", "text_embeddings", {
 }).log();
 ```
 
-Embed mixed files and sample only the first minute of each video.
+Embed up to five files at a time and sample only the first minute of each video.
 ```ts
 await table
   .aiEmbeddings("path", "embedding", {
     file: { videoMetadata: { fps: 0.5, endOffset: "60s" } },
     embeddings: { provider: "gemini", vertex: true, model: "gemini-embedding-2" },
+    concurrency: 5,
     errorColumn: "embedding_error",
   })
   .log();
@@ -2672,13 +2672,13 @@ await sdb
   .log();
 ```
 
-Infer the attachment type for each row.
-
+Summarize up to five files at a time. SDA infers each file's type from its path.
 ```ts
 await table
   .aiRowByRow("path", "summary", "Summarize this file.", {
     file: true,
-    errorColumn: "error",
+    concurrency: 5,
+    errorColumn: "summary_error",
   })
   .log();
 ```
