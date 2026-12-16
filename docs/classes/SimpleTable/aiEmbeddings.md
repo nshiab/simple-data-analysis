@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.35**](../../index.md)
+[**Simple Data Analysis v6.0.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:456
+Defined in: [src/class/SimpleTable.ts:456](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L456)
 
 Generates embeddings for a specified text column and stores the results in a new column.
 
@@ -73,7 +73,7 @@ The number of candidate vertices to consider during index construction. Higher v
 
 `number`
 
-The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
+The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
 #### embeddings?
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.35**](../../index.md)
+[**Simple Data Analysis v6.0.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **removeDuplicates**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2045](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L2045)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2045](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2045)
 
 Removes duplicate rows from this table, keeping only unique rows.
 Note that the resulting data order might differ from the original.

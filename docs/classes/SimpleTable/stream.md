@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.35**](../../index.md)
+[**Simple Data Analysis v6.0.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **stream**(`options?`): `AsyncGenerator`\<\{\[`key`: `string`\]: `unknown`; \}, `void`, `undefined`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8297](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleTable.ts#L8297)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8297](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8297)
 
 Streams the table rows one by one as an async iterator, without
 materializing the whole table in memory. Values are converted to

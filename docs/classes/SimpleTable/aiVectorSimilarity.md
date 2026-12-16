@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.35**](../../index.md)
+[**Simple Data Analysis v6.0.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:621
+Defined in: [src/class/SimpleTable.ts:621](https://github.com/nshiab/simple-data-analysis/blob/v6.0.36/src/class/SimpleTable.ts#L621)
 
 Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -20,7 +20,7 @@ Gemini, Vertex AI, and Ollama are supported. The selected provider and model mus
 The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
 
-If `createIndex` is `true`, an HNSW index will be created on the embeddings column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) to speed up processing. If the index already exists, it will not be recreated unless `overwriteIndex` is `true`.
+Without an index, DuckDB searches exactly using built-in cosine distance. Set `createIndex` to `true` to build an HNSW index with [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can use an existing index even when `createIndex` is omitted or `similarityColumn` is requested. HNSW searches are approximate and can miss some of the closest matches. Scores are computed for the selected rows.
 The work is queued and runs in chain order at the next awaited observer or `run()` call.
 
 ## Parameters
@@ -63,7 +63,7 @@ The number of candidate vertices to consider during index construction. Higher v
 
 `number`
 
-The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
+The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
 #### embeddings?
 

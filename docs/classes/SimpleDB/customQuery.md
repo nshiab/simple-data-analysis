@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.35**](../../index.md)
+[**Simple Data Analysis v6.0.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **customQuery**(`query`, `options?`): `Promise`\<`object`[] \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:866](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.34/src/class/SimpleDB.ts#L866)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:866](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleDB.ts#L866)
 
 Executes a custom SQL query directly against the DuckDB instance.
 With the default `SimpleDB.expressionSyntax: "js"`, queries support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
