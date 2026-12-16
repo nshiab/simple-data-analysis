@@ -1,4 +1,4 @@
-**Simple Data Analysis v6.0.37**
+**Simple Data Analysis v6.0.38**
 
 ***
 

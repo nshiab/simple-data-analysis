@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.37**](../../index.md)
+[**Simple Data Analysis v6.0.38**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2003](https://github.com/nshiab/simple-data-analysis/blob/v6.0.37/src/class/SimpleTable.ts#L2003)
+Defined in: [src/class/SimpleTable.ts:2003](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2003)
 
 Loads geospatial data from a Datawrapper map into the table.
 
