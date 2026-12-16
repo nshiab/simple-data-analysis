@@ -138,8 +138,7 @@ export async function runAIVectorSimilarity(
 
   await queryDB(
     simpleTable,
-    `INSTALL vss; LOAD vss;
-    CREATE OR REPLACE TABLE "${options.outputTable ?? simpleTable.name}" AS 
+    `CREATE OR REPLACE TABLE "${options.outputTable ?? simpleTable.name}" AS
     SELECT ${selectClause} FROM "${simpleTable.name}" 
     ${thresholdClause}
     ORDER BY ${distanceFunction} ASC

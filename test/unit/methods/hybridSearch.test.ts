@@ -67,6 +67,37 @@ for (const name of ["ranking_probe", "ranking$probe", "Ranking_Épreuve"]) {
   }
 }
 
+test("hybridSearch runs vector-only searches without loading VSS or FTS", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items");
+    await table.loadArray([{ id: 1, text: "alpha" }]).run();
+    await sdb.customQuery(
+      "SET autoload_known_extensions=false; SET autoinstall_known_extensions=false;",
+    );
+    const ids = await table
+      .hybridSearch("alpha", "id", "text", 1, {
+        bm25: false,
+        embeddings: {
+          ...ollamaEmbeddings,
+          model: "test-model",
+          ollama: new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]),
+        },
+        outputTable: "hits",
+      })
+      .getValues("id");
+    expect(ids).toEqual([1]);
+    expect(
+      await sdb.customQuery(
+        "SELECT extension_name FROM duckdb_extensions() WHERE extension_name IN ('vss', 'fts') AND loaded",
+        { returnData: true },
+      ),
+    ).toEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("hybridSearch preserves geometry columns with table caching", async () => {
   const directory = mkdtempSync(tmpdir() + "/" + "sda-test-");
   const originalDirectory = process.cwd();

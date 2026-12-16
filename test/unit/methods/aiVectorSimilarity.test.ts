@@ -1,5 +1,4 @@
-import { describe } from "vite-plus/test";
-import { test, expect } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { assertAlmostEquals, assertRejects } from "../../helpers/assertions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import { existsSync, rmSync } from "node:fs";
@@ -422,6 +421,62 @@ describe.skipIf(process.env.CI === "true" || !(process.env["AI_EMBEDDINGS_PROVID
     });
   },
 );
+
+async function checkVectorSearch(createIndex: boolean) {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items");
+    await table
+      .loadArray(
+        [
+          { id: 1, embeddings: [0, 1] },
+          { id: 2, embeddings: [1, 0] },
+        ],
+        { columnTypes: { embeddings: "FLOAT[2]" } },
+      )
+      .run();
+    await sdb.customQuery(
+      "SET autoload_known_extensions=false; SET autoinstall_known_extensions=false;",
+    );
+    // duckdb_extensions() reads the extension directory, so check before disabling access.
+    expect(
+      await sdb.customQuery(
+        "SELECT extension_name FROM duckdb_extensions() WHERE extension_name = 'vss' AND loaded",
+        { returnData: true },
+      ),
+    ).toEqual([]);
+    if (!createIndex) await sdb.customQuery("SET enable_external_access=false;");
+
+    const run = vi.spyOn(sdb.connection, "run");
+    const client = new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]);
+    for (const outputTable of ["first_hits", "second_hits"]) {
+      const ids = await table
+        .aiVectorSimilarity("query", "embeddings", 1, {
+          embeddings: { ...ollamaEmbeddings, model: "test-model", ollama: client },
+          createIndex,
+          outputTable,
+        })
+        .getValues("id");
+      expect(ids).toEqual([2]);
+    }
+
+    const sql = run.mock.calls.map(([query]) => query).join("\n");
+    expect(sql.match(/\bINSTALL\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    expect(sql.match(/\bLOAD\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    expect(sql.match(/\bUSING\s+HNSW\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+  } finally {
+    await sdb.close();
+  }
+}
+
+test("aiVectorSimilarity runs exact searches without external access or VSS", async () => {
+  await checkVectorSearch(false);
+});
+
+test("aiVectorSimilarity sets up VSS once per connection for indexed searches", async () => {
+  await checkVectorSearch(true);
+  await checkVectorSearch(true);
+});
 
 for (const outputTable of [undefined, "matches"]) {
   for (const similarityColumn of [undefined, false, true, 'match"score']) {
