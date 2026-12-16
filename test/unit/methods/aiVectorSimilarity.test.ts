@@ -1,10 +1,10 @@
-import { describe } from "vite-plus/test";
-import { test, expect } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { assertAlmostEquals, assertRejects } from "../../helpers/assertions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import { existsSync, rmSync } from "node:fs";
 import { Ollama } from "ollama";
 import createEnvironmentTest from "../helpers/createEnvironmentTest.ts";
+import expectHnswScan from "../helpers/expectHnswScan.ts";
 import { FakeOllamaEmbeddingClient } from "../helpers/fakeEmbeddingClients.ts";
 
 // Testing just with Ollama for now
@@ -422,6 +422,114 @@ describe.skipIf(process.env.CI === "true" || !(process.env["AI_EMBEDDINGS_PROVID
     });
   },
 );
+
+async function checkVectorSearch(createIndex: boolean, efSearch?: number) {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items");
+    await table
+      .loadArray(
+        [
+          { id: 1, embeddings: [0, 1] },
+          { id: 2, embeddings: [1, 0] },
+        ],
+        { columnTypes: { embeddings: "FLOAT[2]" } },
+      )
+      .run();
+    await sdb.customQuery(
+      "SET autoload_known_extensions=false; SET autoinstall_known_extensions=false;",
+    );
+    if (!createIndex) await sdb.customQuery("SET extension_directory='./empty_extensions';");
+    // duckdb_extensions() reads the extension directory, so check before disabling access.
+    expect(
+      await sdb.customQuery(
+        "SELECT extension_name FROM duckdb_extensions() WHERE extension_name = 'vss' AND loaded",
+        { returnData: true },
+      ),
+    ).toEqual([]);
+    if (!createIndex) await sdb.customQuery("SET enable_external_access=false;");
+
+    const run = vi.spyOn(sdb.connection, "run");
+    const client = new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]);
+    for (const outputTable of ["first_hits", "second_hits"]) {
+      const ids = await table
+        .aiVectorSimilarity("query", "embeddings", 1, {
+          embeddings: { ...ollamaEmbeddings, model: "test-model", ollama: client },
+          createIndex,
+          efSearch,
+          outputTable,
+        })
+        .getValues("id");
+      expect(ids).toEqual([2]);
+    }
+
+    const sql = run.mock.calls.map(([query]) => query).join("\n");
+    expect(sql.match(/\bINSTALL\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    expect(sql.match(/\bLOAD\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    expect(sql.match(/\bUSING\s+HNSW\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
+    if (createIndex) {
+      expect(table.indexes).toMatchObject([
+        { kind: "vss", options: { efSearch: efSearch ?? 512 } },
+      ]);
+    }
+  } finally {
+    await sdb.close();
+  }
+}
+
+test("aiVectorSimilarity runs exact searches without external access or VSS", async () => {
+  await checkVectorSearch(false);
+});
+
+test("aiVectorSimilarity sets up VSS once per connection for indexed searches", async () => {
+  await checkVectorSearch(true);
+  await checkVectorSearch(true, 64);
+});
+
+for (const similarityColumn of [undefined, 'match"score']) {
+  for (const minSimilarity of [undefined, 0.99999]) {
+    test(`aiVectorSimilarity reuses HNSW with score=${similarityColumn} and threshold=${minSimilarity}`, async () => {
+      const sdb = new SimpleDB();
+      try {
+        // Sample a half circle with two rows per angle. Only the first two angles
+        // clear the threshold, and tied rows can appear in either order.
+        await sdb.customQuery(`SET threads=1;
+          CREATE TABLE items AS SELECT i::INTEGER AS id,
+            [cos(angle), sin(angle)]::FLOAT[2] AS embeddings
+          FROM (SELECT i, (i // 2) * pi() / 1000 AS angle FROM range(2000) t(i))`);
+        const table = sdb.newTable("items");
+        await table.createVssIndex("embeddings").run();
+        const run = vi.spyOn(sdb.connection, "run");
+        const rows = await table
+          .aiVectorSimilarity("query", "embeddings", 10, {
+            embeddings: {
+              ...ollamaEmbeddings,
+              model: "test-model",
+              ollama: new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]),
+            },
+            similarityColumn,
+            minSimilarity,
+            outputTable: "hits",
+          })
+          .getData();
+        await expectHnswScan(sdb, run.mock.calls);
+        expect(rows).toHaveLength(minSimilarity === undefined ? 10 : 4);
+        expect(new Set(rows.slice(0, 4).map((row) => row.id))).toEqual(new Set([0, 1, 2, 3]));
+        if (similarityColumn) {
+          const scores = rows.map((row) => Number(row[similarityColumn]));
+          expect(scores).toEqual(scores.toSorted((a, b) => b - a));
+          for (const [i, row] of rows.entries()) {
+            const angle = (Math.floor(Number(row.id) / 2) * Math.PI) / 1000;
+            assertAlmostEquals(scores[i], Math.cos(angle), 1e-6);
+          }
+        }
+        expect(await table.getRowCount()).toBe(2000);
+      } finally {
+        await sdb.close();
+      }
+    });
+  }
+}
 
 for (const outputTable of [undefined, "matches"]) {
   for (const similarityColumn of [undefined, false, true, 'match"score']) {
