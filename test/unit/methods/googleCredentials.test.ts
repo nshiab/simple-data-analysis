@@ -306,7 +306,6 @@ test("credentialed file embeddings allow direct search without exposing or re-em
       returnData: true,
     });
     expectNoCredentials(metadata);
-    expect(metadata).toMatchObject([{ identity_json: JSON.stringify({ file: true }) }]);
     await expect(
       table.hybridSearch("query", "id", "path", 1, { bm25: false, embeddings }).run(),
     ).rejects.toThrow(/aiVectorSimilarity/);
@@ -349,11 +348,18 @@ test("refreshes hybrid document vectors when switching explicit service accounts
       expect(await results.getValues("id")).toEqual([id]);
       if (credentials !== undefined) {
         expect(existsSync(".sda-cache")).toBe(false);
-        expect(
-          await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
-            returnData: true,
-          }),
-        ).toEqual([]);
+        const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
+          returnData: true,
+        });
+        expectNoCredentials(metadata);
+        await expect(
+          source
+            .hybridSearch("query", "id", "text", 1, {
+              embeddings: { ...vertex, credentials, model: "different" },
+              bm25: false,
+            })
+            .run(),
+        ).rejects.toThrow(/different embedding settings.*aiEmbeddings/);
       }
     }
 

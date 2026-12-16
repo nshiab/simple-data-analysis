@@ -80,7 +80,7 @@ test("aiEmbeddings counts dispatch attempts across retries and never bills Ollam
           cache: false,
           ollama: {
             embeddingEndpoint: "http://retries.example",
-            async embed({ input }: { input: string }) {
+            async embed({ input }) {
               attempts++;
               if (input === "permanent" || attempts === 1) throw new Error("unavailable");
               return { embeddings: [[1, 2]], total_duration: 1_500_000 };

@@ -525,24 +525,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @returns The table, so methods can be chained.
    * @category AI
    */
-  aiEmbeddings<
-    FileOption extends
-      | boolean
-      | {
-          column?: never;
-          /** Infer the file type per row by default. @example "pdf" */
-          type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
-          /** Clip or sample video rows. @example { fps: 0.5 } */
-          videoMetadata?: {
-            /** Start of the clip. @example "0s" */
-            startOffset?: string;
-            /** End of the clip. @example "5s" */
-            endOffset?: string;
-            /** Frames per second. @example 0.5 */
-            fps?: number;
-          };
-        } = false,
-  >(
+  aiEmbeddings(
     column: string,
     newColumn: string,
     options: {
@@ -556,7 +539,21 @@ export default class SimpleTable extends SimpleTableCore {
        * await table.aiEmbeddings("path", "vector", { file: true }).log();
        * ```
        */
-      file?: FileOption;
+      file?:
+        | boolean
+        | {
+            /** Infer the file type per row by default. @example "pdf" */
+            type?: "auto" | "text" | "image" | "video" | "audio" | "pdf";
+            /** Clip or sample video rows. @example { fps: 0.5 } */
+            videoMetadata?: {
+              /** Start of the clip. @example "0s" */
+              startOffset?: string;
+              /** End of the clip. @example "5s" */
+              endOffset?: string;
+              /** Frames per second. @example 0.5 */
+              fps?: number;
+            };
+          };
       /**
        * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
@@ -636,9 +633,7 @@ export default class SimpleTable extends SimpleTableCore {
               embeddingEndpoint?: string;
               embed(request: {
                 model: string;
-                input: [FileOption] extends [false | { type: "text" }]
-                  ? string
-                  : string | string[] | { image: string } | { audio: string };
+                input: string | string[] | { image: string } | { audio: string };
                 options?: { num_ctx?: number };
               }): Promise<{
                 embeddings: number[][];
@@ -842,7 +837,7 @@ export default class SimpleTable extends SimpleTableCore {
    * With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
    *
-   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing, incompatible, or untracked text embeddings are generated automatically. For incompatible file embeddings, rerun `aiEmbeddings()` with your file options and the new embedding settings before searching. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
+   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing or untracked text embeddings are generated automatically. If the stored settings differ from the query settings, search stops before sending any data. To change models or providers, first call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the new settings. Include the original `file` options for file columns. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
    *
    * Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
    *
@@ -1055,7 +1050,7 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
    *
-   * Call `hybridSearch` directly to get the table of search results. If you change embedding settings for a file column, rerun `aiEmbeddings()` with the file options before retrieval.
+   * Call `hybridSearch` directly to get the table of search results. If the embedding settings differ from those stored for the column, retrieval stops before any embedding or generation request. Call `aiEmbeddings()` with the new settings first, including the original `file` options for files.
    *
    * When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
    *

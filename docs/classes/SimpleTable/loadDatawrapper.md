@@ -8,7 +8,7 @@
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1917](https://github.com/nshiab/simple-data-analysis/blob/v6.0.37/src/class/SimpleTable.ts#L1917)
+Defined in: [src/class/SimpleTable.ts:1912](https://github.com/nshiab/simple-data-analysis/blob/v6.0.37/src/class/SimpleTable.ts#L1912)
 
 Loads data from a Datawrapper chart or table into the table.
 

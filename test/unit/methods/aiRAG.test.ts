@@ -109,7 +109,7 @@ for (const mode of ["bm25", "vector", "fused"] as const) {
   }
 }
 
-test("aiRAG regenerates incompatible managed embeddings while preserving geometries", async () => {
+test("aiRAG requires explicit re-embedding after a model change and preserves geometries", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("rag_provenance");
   table.loadArray(
@@ -141,16 +141,14 @@ test("aiRAG regenerates incompatible managed embeddings while preserving geometr
 
   const changedClient = new FakeOllamaEmbeddingClient("http://rag.local:11434", [0, 1]);
   const generationClient = new Ollama({ host: "http://unused.local:11434" });
-  Object.defineProperty(generationClient, "chat", {
-    value: () =>
-      Promise.resolve({
-        message: { role: "assistant", content: "grounded answer" },
-        prompt_eval_count: 1,
-        eval_count: 1,
-      }),
-  });
+  const chat = vi.fn(async () => ({
+    message: { role: "assistant", content: "grounded answer" },
+    prompt_eval_count: 1,
+    eval_count: 1,
+  }));
+  Object.defineProperty(generationClient, "chat", { value: chat });
 
-  const response = await table.aiRAG("alpha", "id", "text", 1, {
+  const options = {
     embeddings: {
       provider: "ollama",
       model: "rag-model-b",
@@ -164,8 +162,17 @@ test("aiRAG regenerates incompatible managed embeddings while preserving geometr
       cache: false,
     },
     bm25: false,
-  });
+  } as const;
 
+  await expect(table.aiRAG("alpha", "id", "text", 1, options)).rejects.toThrow(
+    /different embedding settings.*aiEmbeddings/,
+  );
+  expect(changedClient.requests).toBe(0);
+  expect(chat).not.toHaveBeenCalled();
+  expect(sdb.getTables().map(({ name }) => name)).toEqual(["rag_provenance"]);
+  await table.aiEmbeddings("text", "text_embeddings", { embeddings: options.embeddings }).run();
+  expect(changedClient.requests).toBe(2);
+  const response = await table.aiRAG("alpha", "id", "text", 1, options);
   expect(changedClient.requests).toEqual(3);
   expect(response).toEqual("grounded answer");
   expect((await table.getTypes()).geometry).toEqual("GEOMETRY('EPSG:4326')");
@@ -280,6 +287,9 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
           .run();
       }
       const before = client.requests;
+      if (mode === "regenerated") {
+        await table.aiEmbeddings("text", "text_embeddings", { embeddings }).run();
+      }
 
       const generationClient = new Ollama({
         host: "http://unused.local:11434",

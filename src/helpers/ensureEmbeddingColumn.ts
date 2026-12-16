@@ -49,7 +49,11 @@ export async function copyEmbeddingMetadata(table: SimpleTable, output: SimpleTa
   );
 }
 
-async function readMetadata(table: SimpleTable, embeddingColumn: string) {
+async function readCompatibleMetadata(
+  table: SimpleTable,
+  embeddingColumn: string,
+  identity: EmbeddingIdentity,
+) {
   const rows = (await table.sdb.customQuery(
     `SELECT source_column, identity_json, dimensions, schema_version
     FROM ${quoteIdentifier(METADATA_TABLE)}
@@ -59,18 +63,27 @@ async function readMetadata(table: SimpleTable, embeddingColumn: string) {
   )) as EmbeddingColumnMetadata[];
   const row = rows[0];
   if (!row) return undefined;
-  // Text columns keep their original identity format. A file marker survives
-  // reopening the database without storing paths, clip settings or credentials.
-  const stored = JSON.parse(row.identity_json) as {
-    file?: boolean;
-    identity?: EmbeddingIdentity;
-  } | null;
-  const file = stored?.file === true;
-  return {
-    ...row,
+  // Plain text columns store the identity directly. File and service-account
+  // columns also carry flags that constrain how search can reuse them.
+  const stored = JSON.parse(row.identity_json) as
+    | EmbeddingIdentity
+    | { file: boolean; identity?: EmbeddingIdentity; reusable?: boolean };
+  const {
     file,
-    identity_json: file ? JSON.stringify(stored.identity) : row.identity_json,
-  };
+    identity: saved,
+    reusable = true,
+  } = "file" in stored ? stored : { file: false, identity: stored };
+  if (saved && JSON.stringify(saved) !== JSON.stringify(identity)) {
+    const modelHint =
+      saved.provider !== identity.provider || saved.model !== identity.model
+        ? ` The column uses ${saved.provider}/${saved.model} and the query uses ${identity.provider}/${identity.model}.`
+        : "";
+    const fileHint = file ? " and the original file options" : "";
+    throw new Error(
+      `The query and "${embeddingColumn}" use different embedding settings.${modelHint} Use matching settings or rerun aiEmbeddings() with the new settings${fileHint} before searching.`,
+    );
+  }
+  return { ...row, file, reusable: reusable && saved !== undefined };
 }
 
 /** Direct vector searches also accept externally supplied vectors without metadata. */
@@ -80,20 +93,7 @@ export async function checkEmbeddingIdentity(
   identity: EmbeddingIdentity,
 ): Promise<void> {
   if (!(await table.sdb.getTableNames()).includes(METADATA_TABLE)) return;
-  const metadata = await readMetadata(table, embeddingColumn);
-  if (metadata?.identity_json && metadata.identity_json !== JSON.stringify(identity)) {
-    throw new Error(
-      `The query and "${embeddingColumn}" use different embedding settings. Use matching settings or rerun aiEmbeddings() to rebuild the column.`,
-    );
-  }
-}
-
-async function deleteMetadata(table: SimpleTable, embeddingColumn: string): Promise<void> {
-  await table.sdb.customQuery(
-    `DELETE FROM ${quoteIdentifier(METADATA_TABLE)}
-    WHERE table_name = ${quoteLiteral(table.name)}
-      AND embedding_column = ${quoteLiteral(embeddingColumn)};`,
-  );
+  await readCompatibleMetadata(table, embeddingColumn, identity);
 }
 
 async function getDimensions(table: SimpleTable, embeddingColumn: string): Promise<number> {
@@ -150,9 +150,8 @@ async function writeMetadata(
 }
 
 /**
- * Ensures that an SDA-managed embedding column exists in the requested vector
- * space, regenerating legacy or incompatible vectors before recording their
- * provenance.
+ * Reuses compatible vectors during search. Only an explicit aiEmbeddings()
+ * call may replace a column with a different known embedding identity.
  *
  * @example
  * ```ts
@@ -166,7 +165,7 @@ async function writeMetadata(
  * @param embeddingColumn SDA-managed vector column.
  * @param identity Canonical upstream embedding identity for the request.
  * @param generate Regenerates the managed column when reuse is unsafe.
- * @param options Controls whether compatible existing vectors may be reused and whether their provenance is recorded.
+ * @param options Distinguishes explicit refreshes, file inputs and isolated service-account requests.
  * @returns Whether the existing vectors were reused or regenerated.
  * @internal
  */
@@ -176,25 +175,27 @@ export default async function ensureEmbeddingColumn(
   embeddingColumn: string,
   identity: EmbeddingIdentity,
   generate: () => Promise<void>,
-  options: { reuseExisting?: boolean; recordProvenance?: boolean; file?: boolean } = {},
+  options: { reuseExisting?: boolean; hasCredentials?: boolean; file?: boolean } = {},
 ): Promise<"reused" | "generated"> {
-  const recordProvenance = options.recordProvenance !== false;
-  const identityJson = JSON.stringify(identity);
+  const { hasCredentials = false, file = false } = options;
   await ensureMetadataTable(table);
 
   const columnExists = await table.hasColumn(embeddingColumn);
-  const metadata = columnExists ? await readMetadata(table, embeddingColumn) : undefined;
-  if (options.reuseExisting !== false && metadata) {
+  const metadata =
+    columnExists && options.reuseExisting !== false
+      ? await readCompatibleMetadata(table, embeddingColumn, identity)
+      : undefined;
+  if (metadata) {
     if (
-      recordProvenance &&
+      !hasCredentials &&
+      metadata.reusable &&
       metadata.schema_version === METADATA_SCHEMA_VERSION &&
       metadata.source_column === sourceColumn &&
-      metadata.identity_json === identityJson &&
       metadata.dimensions === (await getDimensions(table, embeddingColumn))
     ) {
       return "reused";
     }
-    if (metadata.file && (!recordProvenance || !metadata.identity_json)) {
+    if (metadata.file && (hasCredentials || !metadata.reusable)) {
       throw new Error(
         "File embeddings without reusable provider settings require an explicit search. Use aiVectorSimilarity() with the original embedding settings.",
       );
@@ -219,14 +220,10 @@ export default async function ensureEmbeddingColumn(
       )} in table ${quoteIdentifier(table.name)}.`,
     );
   }
-  if (recordProvenance || options.file) {
-    const dimensions = await getDimensions(table, embeddingColumn);
-    const stored = options.file
-      ? JSON.stringify({ file: true, identity: recordProvenance ? identity : undefined })
-      : identityJson;
-    await writeMetadata(table, sourceColumn, embeddingColumn, stored, dimensions);
-  } else {
-    await deleteMetadata(table, embeddingColumn);
-  }
+  // The canonical identity contains no credentials. Keep it for mismatch
+  // checks, but never reuse document vectors across service accounts.
+  const stored = file || hasCredentials ? { file, identity, reusable: !hasCredentials } : identity;
+  const dimensions = await getDimensions(table, embeddingColumn);
+  await writeMetadata(table, sourceColumn, embeddingColumn, JSON.stringify(stored), dimensions);
   return "generated";
 }

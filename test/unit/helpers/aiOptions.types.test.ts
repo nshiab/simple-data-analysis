@@ -67,7 +67,10 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
       ollama: {
         embeddingEndpoint: "http://local.test",
         async embed({ input }) {
-          expectTypeOf(input).toEqualTypeOf<string>();
+          expectTypeOf(input).toEqualTypeOf<
+            string | string[] | { image: string } | { audio: string }
+          >();
+          if (typeof input !== "string") throw new Error("Expected text");
           return { embeddings: [[input.length]] };
         },
       },

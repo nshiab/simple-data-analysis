@@ -125,7 +125,7 @@ async function runAIEmbeddings(
     {
       reuseExisting: false,
       file: Boolean(options.file),
-      recordProvenance: options.embeddings?.credentials === undefined,
+      hasCredentials: options.embeddings?.credentials !== undefined,
     },
   );
 

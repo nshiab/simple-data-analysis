@@ -204,6 +204,17 @@ test("hybridSearch trusts existing embeddings after text changes and reopening",
         table = await sdb.getTable("texts");
       }
       const before = client.requests;
+      if (reopen) {
+        await expect(
+          table
+            .hybridSearch("query", "id", "text", 1, {
+              embeddings: { ...embeddings, model: "other-model" },
+              bm25: false,
+            })
+            .run(),
+        ).rejects.toThrow(/trust-model.*other-model.*aiEmbeddings/);
+        expect(client.requests).toBe(before);
+      }
       await table
         .hybridSearch("query", "id", "text", 1, {
           embeddings,
@@ -227,7 +238,39 @@ test("hybridSearch trusts existing embeddings after text changes and reopening",
   }
 });
 
-test("hybridSearch regenerates embeddings when providers change at equal dimensions", async () => {
+test("hybridSearch leaves the vector index intact on a model mismatch", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const client = new FakeOllamaEmbeddingClient("http://indexed.local:11434", [1, 0]);
+    const embeddings = {
+      provider: "ollama",
+      model: "first",
+      cache: false,
+      ollama: client,
+    } as const;
+    const table = sdb.newTable().loadArray([{ id: 1, text: "bridge repairs" }]);
+    await table.aiEmbeddings("text", "text_embeddings", { embeddings, createIndex: true }).run();
+    const indexes = await sdb.customQuery("SELECT index_name FROM duckdb_indexes()", {
+      returnData: true,
+    });
+    expect(indexes).toHaveLength(1);
+    await expect(
+      table
+        .hybridSearch("bridge", "id", "text", 1, {
+          embeddings: { ...embeddings, model: "second" },
+        })
+        .run(),
+    ).rejects.toThrow(/first.*second.*aiEmbeddings/);
+    expect(client.requests).toBe(1);
+    expect(
+      await sdb.customQuery("SELECT index_name FROM duckdb_indexes()", { returnData: true }),
+    ).toEqual(indexes);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("hybridSearch blocks a provider change before sending any data even at equal dimensions", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("provider_change");
   table.loadArray([
@@ -255,22 +298,28 @@ test("hybridSearch regenerates embeddings when providers change at equal dimensi
   const geminiFetch = new FakeGeminiEmbeddingFetch([0, 1]);
   globalThis.fetch = geminiFetch.fetch;
   try {
-    await table
-      .hybridSearch("alpha", "id", "text", 1, {
-        embeddings: {
-          provider: "gemini",
-          model: "same-model-label",
-          apiKey: "fake-key",
-          cache: false,
-        },
-        bm25: false,
-        outputTable: "gemini_results",
-      })
-      .run();
+    await expect(
+      table
+        .hybridSearch("alpha", "id", "text", 1, {
+          embeddings: {
+            provider: "gemini",
+            model: "same-model-label",
+            apiKey: "fake-key",
+            cache: false,
+          },
+          bm25: false,
+          outputTable: "gemini_results",
+        })
+        .run(),
+    ).rejects.toThrow(/different embedding settings.*aiEmbeddings/);
   } finally {
     globalThis.fetch = originalFetch;
   }
-  expect(geminiFetch.requests).toEqual(3);
+  expect(geminiFetch.requests).toEqual(0);
+  expect(await table.getValues("text_embeddings")).toEqual([
+    [1, 0],
+    [1, 0],
+  ]);
 
   await sdb.close();
 });
@@ -299,6 +348,7 @@ test("hybridSearch caches tables by default for each embedding identity", async 
       })
       .run();
 
+    await table.removeColumns("text_embeddings").run();
     const secondClient = new FakeOllamaEmbeddingClient("http://cache.local:11434", [0, 1]);
     await table
       .hybridSearch("cache alpha", "id", "text", 1, {
@@ -1042,6 +1092,9 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
           .run();
       }
       const before = client.requests;
+      if (mode === "regenerated") {
+        await table.aiEmbeddings("text", "text_embeddings", { embeddings }).run();
+      }
 
       const result = table.hybridSearch("row", "i", "text", 3, {
         embeddings,

@@ -234,8 +234,7 @@ async function runHybridSearch(
           });
           await table.cache(computeEmbeddings);
         },
-        // The provider identity describes the vector space without the service account.
-        { recordProvenance: !hasCredentials },
+        { hasCredentials },
       );
 
       if (options.verbose) {

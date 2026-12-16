@@ -6,7 +6,7 @@
 
 # Method: aiEmbeddings()
 
-> **aiEmbeddings**\<`FileOption`\>(`column`, `newColumn`, `options?`): `this`
+> **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
 Defined in: [src/class/SimpleTable.ts:528](https://github.com/nshiab/simple-data-analysis/blob/v6.0.37/src/class/SimpleTable.ts#L528)
 
@@ -32,12 +32,6 @@ When refreshing an existing embedding column, SDA drops managed VSS indexes on t
 Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
 
 The work is queued and runs in chain order at the next awaited observer or `run()` call.
-
-## Type Parameters
-
-### FileOption
-
-`FileOption` *extends* `boolean` \| \{ `column?`: `undefined`; `type?`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"` \| `"auto"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \} = `false`
 
 ## Parameters
 
@@ -95,7 +89,7 @@ Column receiving terminal request errors instead of throwing. Failed embeddings 
 
 #### file?
 
-`FileOption`
+`boolean` \| \{ `type?`: `"image"` \| `"video"` \| `"audio"` \| `"pdf"` \| `"text"` \| `"auto"`; `videoMetadata?`: \{ `endOffset?`: `string`; `fps?`: `number`; `startOffset?`: `string`; \}; \}
 
 Pass `true` or an object to read files. Omit or set to `false` for literal text.
 The default type is `"auto"`. Set `type` to override extension detection.

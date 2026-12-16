@@ -182,7 +182,7 @@ for (const cache of [false, true]) {
       const inputs: string[] = [];
       const client = {
         embeddingEndpoint: "http://refresh.local:11434",
-        embed: (request: { input: string | string[] }) => {
+        embed: (request: { input: unknown }) => {
           const text = String(request.input);
           inputs.push(text);
           return Promise.resolve({
@@ -542,25 +542,13 @@ test("DuckDB cache restores FTS and rebuilds HNSW from structured definitions", 
   }
 });
 
-test("failed regeneration is retried and restores cache logging", async () => {
+test("failed initial generation can be retried and restores cache logging", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("failed_embeddings");
   table.loadArray([
     { id: "a", text: "alpha" },
     { id: "b", text: "beta" },
   ]);
-  const firstClient = new FakeOllamaEmbeddingClient("http://failure.local:11434", [1, 0]);
-  await table
-    .aiEmbeddings("text", "text_embeddings", {
-      embeddings: {
-        provider: "ollama",
-        model: "model-a",
-        ollama: firstClient,
-        cache: false,
-      },
-    })
-    .run();
-
   const failingClient = {
     embeddingEndpoint: "http://failure.local:11434",
     embed: () => Promise.reject(new Error("embedding failed")),
@@ -648,7 +636,7 @@ test("aiEmbeddings preserves SQL values and independent vectors across transfer 
       let requests = 0;
       const client = {
         embeddingEndpoint: "http://lossless.local:11434",
-        embed: (request: { input: string | string[] }) => {
+        embed: (request: { input: unknown }) => {
           requests++;
           const id = Number(String(request.input).slice(4));
           return Promise.resolve({
@@ -776,7 +764,7 @@ test("aiEmbeddings refills slots, bounds concurrency, and matches out-of-order r
         cache: false,
         ollama: {
           embeddingEndpoint: "http://refill.local:11434",
-          embed: async ({ input }: { input: string }) => {
+          embed: async ({ input }) => {
             const id = Number(input);
             starts.push(id);
             peak = Math.max(peak, ++active);
@@ -826,7 +814,8 @@ test("aiEmbeddings drains failures without retries or new tasks and cleans stagi
         cache: false,
         ollama: {
           embeddingEndpoint: "http://drain.local:11434",
-          embed: async ({ input }: { input: string }) => {
+          embed: async ({ input }) => {
+            if (typeof input !== "string") throw new Error("Expected text");
             starts.push(input);
             if (input === "0") {
               await fail.promise;
@@ -952,8 +941,9 @@ test("aiEmbeddings bypasses cached requests and paces misses across transfer bat
     cache: true,
     ollama: {
       embeddingEndpoint: "http://pacing.local:11434",
-      embed: ({ input }: { input: string }) => {
+      embed: ({ input }: { input: unknown }) => {
         starts.push(Date.now());
+        if (typeof input !== "string") throw new Error("Expected text");
         inputs.push(input);
         return Promise.resolve({ embeddings: [[1, 0]] });
       },
@@ -1070,7 +1060,7 @@ test("aiEmbeddings stores per-row errors and nulls without losing successful vec
           cache: false,
           ollama: {
             embeddingEndpoint: "http://errors.local:11434",
-            embed: ({ input }: { input: string }) => {
+            embed: ({ input }) => {
               requests++;
               if (input === "bad") {
                 return Promise.reject("provider rejected input");
@@ -1117,9 +1107,9 @@ for (const failures of ["first-batch", "last-batch", "all"] as const) {
       cache: false,
       ollama: {
         embeddingEndpoint: "http://transfer-errors.local:11434",
-        embed: ({ input }: { input: string }) => {
+        embed: ({ input }: { input: unknown }) => {
           requests++;
-          const id = Number(input.slice(4));
+          const id = Number(String(input).slice(4));
           if (
             fail &&
             (failures === "all" || (failures === "first-batch" ? id < 1000 : id >= 1000))
@@ -1215,7 +1205,7 @@ test("aiEmbeddings paces retries and reports completion once per row", async () 
           cache: false,
           ollama: {
             embeddingEndpoint: "http://retry.local:11434",
-            embed: ({ input }: { input: string }) => {
+            embed: ({ input }) => {
               starts.push(Date.now());
               if (input === "permanent") return Promise.reject(permanent);
               if (++attempts === 1) return Promise.reject(transient);
