@@ -1610,7 +1610,7 @@ Use `rateLimitPerMinute` to space provider request starts across the worker pool
 
 By default, a terminal request failure stops new tasks and settles active work before throwing. Set `errorColumn` to continue instead: failed rows receive a `NULL` embedding and an error message, while successful rows receive `NULL` in the error column. If every request fails, the embedding column is entirely `NULL`. Check errors and handle null embeddings before indexing or searching. Errors in staging or retry-policy callbacks still throw.
 
-Use `logProgress` for completion counts and `verbose` for per-request details. Both are off by default and can be combined. Move `embeddings.verbose` to the top-level `verbose` option.
+Use `logProgress` for completion counts and `verbose` for per-request details. Both are off by default and can be combined.
 
 On a cache hit, `originalDurationMs` and `originalEstimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
 
