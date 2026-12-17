@@ -8,9 +8,9 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:754
+Defined in: [src/class/SimpleTable.ts:754](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L754)
 
-Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
+Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns must contain at least one non-null vector. Vectors must be nonzero and contain only finite numbers.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
@@ -35,7 +35,7 @@ The text for which to generate an embedding and find similar content.
 
 `string`
 
-The name of the column containing the embeddings to be used for the similarity search.
+The column of numeric lists or arrays containing the stored embeddings.
 
 ### nbResults
 
@@ -51,7 +51,7 @@ An optional object with configuration options:
 
 `boolean`
 
-If `true`, an HNSW index will be created on the embeddings column. Defaults to `false`.
+If `true`, creates an HNSW index on the embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
 
 #### efConstruction?
 
@@ -87,7 +87,7 @@ A threshold between 0.0 and 1.0 to filter out results that are not similar enoug
 
 `string`
 
-The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
+The name of the table that receives the results. By default, the results replace the source table.
 
 #### overwriteIndex?
 

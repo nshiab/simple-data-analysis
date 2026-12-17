@@ -8,13 +8,13 @@
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `this`
 
-Defined in: src/class/SimpleTable.ts:918
+Defined in: [src/class/SimpleTable.ts:918](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L918)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
-Pass an existing `embeddingColumn` for vector search. Use [aiEmbeddings()](aiEmbeddings.md) to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
+Vector search embeds only the query. Pass an existing `embeddingColumn`. To create one, use [aiEmbeddings()](aiEmbeddings.md). Set `vectorSearch: false` for BM25 alone.
 
-Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
+Use the same embedding model for the query and stored vectors. Rows with null vectors can still match through BM25.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use [cache()](cache.md) to cache a whole table explicitly.
 
@@ -90,7 +90,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
 
 #### efConstruction?
 
@@ -108,7 +108,7 @@ The number of candidates considered during HNSW search. Higher values can improv
 
 `string`
 
-Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+Existing vector column. Required unless `vectorSearch` is `false`.
 
 #### embeddings?
 

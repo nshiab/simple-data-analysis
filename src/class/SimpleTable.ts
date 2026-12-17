@@ -669,7 +669,7 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
+   * Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns must contain at least one non-null vector. Vectors must be nonzero and contain only finite numbers.
    * This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
@@ -735,17 +735,17 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @param text - The text for which to generate an embedding and find similar content.
-   * @param column - The name of the column containing the embeddings to be used for the similarity search.
+   * @param column - The column of numeric lists or arrays containing the stored embeddings.
    * @param nbResults - The maximum number of most similar results to return.
    * @param options - An optional object with configuration options:
    * @param options.minSimilarity - A threshold between 0.0 and 1.0 to filter out results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are returned. Defaults to `undefined` (no threshold).
    * @param options.similarityColumn - A custom name, or true for a new column named "similarity" containing cosine similarity scores; false or omitted adds no score. Names must be nonempty and contain no null characters. Existing column names conflict case-insensitively (ASCII), including when outputTable is set, and are rejected before requesting embeddings or modifying the table.
-   * @param options.createIndex - If `true`, an HNSW index will be created on the embeddings column. Defaults to `false`.
+   * @param options.createIndex - If `true`, creates an HNSW index on the embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
    * @param options.overwriteIndex - If `true` and `createIndex` is `true`, drops and recreates the VSS index even if it already exists. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
-   * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
+   * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - Log query embedding dimensions and usage when available. Defaults to `false`.
    * @returns The table that will contain the similarity results, so methods can be chained.
@@ -829,9 +829,9 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
    *
-   * Pass an existing `embeddingColumn` for vector search. Use {@link SimpleTable.aiEmbeddings | aiEmbeddings()} to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
+   * Vector search embeds only the query. Pass an existing `embeddingColumn`. To create one, use {@link SimpleTable.aiEmbeddings | aiEmbeddings()}. Set `vectorSearch: false` for BM25 alone.
    *
-   * Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
+   * Use the same embedding model for the query and stored vectors. Rows with null vectors can still match through BM25.
    *
    * Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use {@link SimpleTable.cache | cache()} to cache a whole table explicitly.
    *
@@ -889,10 +889,10 @@ export default class SimpleTable extends SimpleTableCore {
    * @param textColumn - The name of the column containing the text content to search through.
    * @param nbResults - The number of most similar rows to retrieve.
    * @param options - Configuration options for the hybrid search.
-   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`.
    * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - Log embedding dimensions, usage, result IDs and search timings. Defaults to `false`.
-   * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
+   * @param options.createIndex - If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
@@ -1043,9 +1043,8 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
    *
-   * Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
-   *
-   * Retrieval embeds only the query. Use the same settings as the stored vectors. SDA checks known settings before any model request and verifies dimensions for external vectors, whose model you must match. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata. Set `vectorSearch: false` to skip query embedding entirely.
+   * Vector search embeds only the query. Set `embeddingColumn` to an existing vector column and use the same model that created it.
+   * Use {@link SimpleTable.hybridSearch | hybridSearch()} to retrieve the matching rows without generating an answer.
    *
    * Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
    *
@@ -1122,11 +1121,11 @@ export default class SimpleTable extends SimpleTableCore {
    * @param nbResults - The maximum number of retrieved rows to use as context for the AI.
    * @param options - Configuration options for the RAG process.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
-   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`.
    * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - Log embedding dimensions, usage, search timings and the generation result, including any thought summaries returned by the model. Defaults to `false`.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
-   * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
+   * @param options.createIndex - If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
