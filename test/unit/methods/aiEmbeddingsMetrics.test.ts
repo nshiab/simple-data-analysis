@@ -62,9 +62,9 @@ test("aiEmbeddings includes cached usage in totals, separates fresh costs and sk
       model,
       fromCache: true,
       dimensions: 2,
-      originalDurationMs: 90,
+      durationMs: 90,
       cacheDurationMs: 3,
-      originalEstimatedCost: 0.7,
+      estimatedCost: 0.7,
       promptTokenCount: 100,
       totalTokens: 100,
     });

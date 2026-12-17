@@ -4,7 +4,6 @@ import { getGeminiEmbedding, getOllamaEmbedding } from "@nshiab/journalism-ai";
 import { type EmbeddingOptions } from "./aiOptions.ts";
 import type resolveAIFile from "./resolveAIFile.ts";
 import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
-import aiResultMetadata from "./aiResultMetadata.ts";
 
 /** Dispatch a single file or text request and retain provider usage for callers. */
 export default async function getEmbedding(
@@ -51,7 +50,8 @@ export default async function getEmbedding(
   }
   if (metrics) recordAIUsage(metrics, result);
   if (options.verbose) {
-    console.log({ ...aiResultMetadata(result), dimensions: result.embedding.length });
+    const { embedding, ...details } = result;
+    console.log({ ...details, dimensions: embedding.length });
   }
   return result;
 }

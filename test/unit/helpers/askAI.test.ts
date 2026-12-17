@@ -69,7 +69,7 @@ test("rejects invalid Ollama structured output", () => {
   );
 });
 
-test("verbose generation exposes cached usage and only includes thoughts on request", async () => {
+test("verbose generation includes thoughts and cached usage without exposing credentials", async () => {
   const generation = {
     provider: "gemini" as const,
     model: "gemini-3-flash",
@@ -80,6 +80,7 @@ test("verbose generation exposes cached usage and only includes thoughts on requ
   };
   const result = {
     ...generation,
+    credentials: "private-credentials",
     prompt: "Question",
     systemPrompt: "Answer briefly.",
     response: "Answer",
@@ -107,29 +108,26 @@ test("verbose generation exposes cached usage and only includes thoughts on requ
   const ask = vi.spyOn(geminiAdapter, "default").mockResolvedValue(result);
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    await askAI(result.prompt, { generation, includeThoughts: true });
+    await askAI(result.prompt, { generation });
     expect(log).not.toHaveBeenCalled();
-    for (const includeThoughts of [undefined, true]) {
-      const response = await askAI(result.prompt, { generation, verbose: true, includeThoughts });
-      expect(response).toBe(result.response);
-      const details: unknown = log.mock.lastCall?.[0];
-      expect(details).toMatchObject({
-        prompt: result.prompt,
-        systemPrompt: result.systemPrompt,
-        response: result.response,
-        thoughtsTokenCount: 1,
-        files: [{ type: "pdf", path: "https://example.test/doc.pdf" }],
-        originalDurationMs: 123,
-        originalEstimatedCost: 0.002,
-        cacheDurationMs: 4,
-      });
-      expect(details).not.toHaveProperty("durationMs");
-      expect(details).not.toHaveProperty("estimatedCost");
-      expect(details).not.toHaveProperty("apiKey");
-      expect(details).not.toHaveProperty("files.0.apiKey");
-      if (includeThoughts) expect(details).toHaveProperty("thoughts", result.thoughts);
-      else expect(details).not.toHaveProperty("thoughts");
-    }
+    const response = await askAI(result.prompt, { generation, verbose: true });
+    expect(response).toBe(result.response);
+    expect(log).toHaveBeenCalledTimes(1);
+    const details: unknown = log.mock.lastCall?.[0];
+    expect(details).toMatchObject({
+      prompt: result.prompt,
+      systemPrompt: result.systemPrompt,
+      response: result.response,
+      thoughts: result.thoughts,
+      thoughtsTokenCount: 1,
+      files: [{ type: "pdf", path: "https://example.test/doc.pdf" }],
+      durationMs: 123,
+      estimatedCost: 0.002,
+      cacheDurationMs: 4,
+    });
+    expect(details).not.toHaveProperty("apiKey");
+    expect(details).not.toHaveProperty("credentials");
+    expect(details).not.toHaveProperty("files.0.apiKey");
     for (const [, options] of ask.mock.calls) {
       expect(options.generation).not.toHaveProperty("verbose");
       expect(options.generation).not.toHaveProperty("logProgress");

@@ -250,7 +250,6 @@ function registerRowProcessingContract(
     await fixture.run(async () => {
       const sdb = new SimpleDB();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
       try {
         const prompt = "Identify each city's country.";
         const progress = [["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]];
@@ -262,7 +261,6 @@ function registerRowProcessingContract(
           { verbose: true, logProgress: true },
         ]) {
           log.mockClear();
-          dir.mockClear();
           const cached = fixture.requestCount() > 0;
           const metrics = {};
           const result = await sdb
@@ -283,33 +281,25 @@ function registerRowProcessingContract(
           });
 
           const expectedProgress = flags.logProgress ? progress : [];
-          if (!flags.verbose) {
-            expect(log.mock.calls).toEqual(expectedProgress);
-            expect(dir).not.toHaveBeenCalled();
-            continue;
-          }
-          expect(
-            log.mock.calls.filter(([message]) => String(message).startsWith("Processed")),
-          ).toEqual(expectedProgress);
-          expect(dir).toHaveBeenCalledTimes(2);
-          expect(dir.mock.calls[0][0]).toMatchObject({
+          expect(log.mock.calls.filter(([message]) => typeof message === "string")).toEqual(
+            expectedProgress,
+          );
+          const results = log.mock.calls.filter(([value]) => typeof value === "object");
+          expect(results).toHaveLength(flags.verbose ? 2 : 0);
+          if (!flags.verbose) continue;
+          expect(results[0][0]).toMatchObject({
             model: fixture.generation.model,
             response: [{ country: "Japan" }, { country: "France" }],
+            thoughts: "private thoughts",
             fromCache: cached,
             promptTokenCount: 1,
             outputTokenCount: 1,
             totalTokens: 2,
           });
-          expect(dir.mock.calls[0][0]).toHaveProperty(
-            cached ? "originalDurationMs" : "durationMs",
-            expect.any(Number),
-          );
-          expect(JSON.stringify([log.mock.calls, dir.mock.calls])).not.toMatch(
-            /fake-key|private thoughts/,
-          );
+          expect(results[0][0]).toHaveProperty("durationMs", expect.any(Number));
+          expect(JSON.stringify(log.mock.calls)).not.toContain("fake-key");
         }
       } finally {
-        dir.mockRestore();
         log.mockRestore();
         await sdb.close();
       }
@@ -823,7 +813,6 @@ test("aiRowByRow logs each prompt once and shows video metadata with verbose out
   const videoMetadata = { startOffset: "0s", endOffset: "5s", fps: 0.5 };
   const fetch = mockGeminiResponse(() => [{ summary: "A council meeting." }]);
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
   const sdb = new SimpleDB();
   try {
     await sdb
@@ -836,21 +825,17 @@ test("aiRowByRow logs each prompt once and shows video metadata with verbose out
       })
       .run();
 
-    expect(log.mock.calls).toEqual([
-      ["\naiRowByRow()"],
-      [
-        "\nPrompt:\nSummarize the clip.\n\nSystem prompt:\nUse the attached file to answer. Return a JSON array containing exactly one object.",
-      ],
-    ]);
-    expect(dir).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ files: [{ path, type: "video", videoMetadata }] }),
-      { depth: 3 },
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        prompt: "Summarize the clip.",
+        systemPrompt:
+          "Use the attached file to answer. Return a JSON array containing exactly one object.",
+        files: [{ path, type: "video", videoMetadata }],
+        thoughts: null,
+      }),
     );
-    expect(dir.mock.calls[0][0]).not.toHaveProperty("prompt");
-    expect(dir.mock.calls[0][0]).not.toHaveProperty("systemPrompt");
   } finally {
     log.mockRestore();
-    dir.mockRestore();
     fetch.mockRestore();
     await sdb.close();
   }
@@ -863,7 +848,6 @@ test("aiRowByRow logs the schema instructions sent to Ollama", async () => {
     return ollamaResponse([{ summary: "A council meeting." }]);
   });
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
   const sdb = new SimpleDB();
   try {
     await sdb
@@ -876,12 +860,9 @@ test("aiRowByRow logs the schema instructions sent to Ollama", async () => {
       .run();
 
     expect(sentPrompt).toContain("Return JSON matching this schema exactly:");
-    expect(log).toHaveBeenLastCalledWith(
-      expect.stringContaining(`\nPrompt:\n${sentPrompt}\n\nSystem prompt:\n`),
-    );
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: sentPrompt }));
   } finally {
     log.mockRestore();
-    dir.mockRestore();
     await sdb.close();
   }
 });

@@ -256,7 +256,7 @@ A function that receives an error and returns whether it should be retried. Defa
 
 `boolean`
 
-If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
+Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
 
 ## Returns
 

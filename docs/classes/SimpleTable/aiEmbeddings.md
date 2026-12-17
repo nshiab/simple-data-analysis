@@ -24,7 +24,7 @@ By default, a terminal request failure stops new tasks and settles active work b
 
 Use `logProgress` for completion counts and `verbose` for per-request details. Both are off by default and can be combined.
 
-On a cache hit, `originalDurationMs` and `originalEstimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
+On a cache hit, `durationMs` and `estimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
 
 `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table [cache()](cache.md) hit skips processing and leaves metrics unchanged.
 

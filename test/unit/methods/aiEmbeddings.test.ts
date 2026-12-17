@@ -98,27 +98,23 @@ for (const provider of ["gemini", "ollama"] as const) {
         expect(attempts).toBe(4);
         expect(metrics).toMatchObject({ totalRequests: 4, totalCacheHits: 1, totalErrors: 1 });
         const messages = log.mock.calls.filter(([value]) => typeof value === "string");
-        expect(messages).toEqual([
-          ...(verbose ? [["\naiEmbeddings()"]] : []),
-          ...(logProgress ? [1, 2, 3].map((i) => [`Processed ${i} of 3 requests.`]) : []),
-        ]);
+        expect(messages).toEqual(
+          logProgress ? [1, 2, 3].map((i) => [`Processed ${i} of 3 requests.`]) : [],
+        );
         const results = log.mock.calls.filter(([value]) => typeof value !== "string");
         expect(results).toHaveLength(verbose ? 2 : 0);
         if (verbose) {
-          const usage = { model, dimensions: 2, promptTokenCount: 10, totalTokens: 10 };
           const measurement: unknown = expect.any(Number);
-          expect(results[0][0]).toMatchObject({
-            ...usage,
-            fromCache: false,
+          const usage = {
+            model,
+            dimensions: 2,
+            promptTokenCount: 10,
+            totalTokens: 10,
             durationMs: measurement,
             ...(provider === "gemini" && { estimatedCost: measurement }),
-          });
-          expect(results[1][0]).toMatchObject({
-            ...usage,
-            fromCache: true,
-            originalDurationMs: measurement,
-            ...(provider === "gemini" && { originalEstimatedCost: measurement }),
-          });
+          };
+          expect(results[0][0]).toMatchObject({ ...usage, fromCache: false });
+          expect(results[1][0]).toMatchObject({ ...usage, fromCache: true });
         }
         expect(JSON.stringify(log.mock.calls)).not.toMatch(/private input|secret-key|31415,27182/);
       } finally {

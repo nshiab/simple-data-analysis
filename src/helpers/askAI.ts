@@ -1,6 +1,5 @@
 import { fromJSONSchema } from "zod";
 import { isRemoteAIFile } from "./resolveAIFile.ts";
-import aiResultMetadata from "./aiResultMetadata.ts";
 import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
   type AIRequestMetrics,
@@ -36,8 +35,7 @@ type AskAIOptions<TResponse = unknown> = {
   generation?: GenerationOptions;
   systemPrompt?: string;
   schemaJson?: unknown;
-  verbose?: boolean | "row";
-  includeThoughts?: boolean;
+  verbose?: boolean;
   metrics?: AIMetrics;
   ragMetrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
@@ -52,15 +50,6 @@ export default async function askAI<TResponse = unknown>(
   const generationOptions = options.generation ? withoutProvider(options.generation) : {};
   const schemaJson = options.schemaJson ?? generationOptions.schemaJson;
   const systemPrompt = options.systemPrompt ?? generationOptions.systemPrompt;
-  const promptWithSchema =
-    provider === "ollama" && schemaJson !== undefined
-      ? `${prompt}\n\nReturn JSON matching this schema exactly:\n${JSON.stringify(schemaJson)}`
-      : prompt;
-  const logRowRequest = options.verbose === "row";
-  if (logRowRequest) {
-    console.log(`\nPrompt:\n${promptWithSchema}\n\nSystem prompt:\n${systemPrompt ?? ""}`);
-  }
-
   const { metrics, processResponse, scheduleRequest } = options;
   const processGeneration = generationOptions.processResponse;
   // Validate the whole batch before Journalism AI saves the original answer.
@@ -106,35 +95,18 @@ export default async function askAI<TResponse = unknown>(
   }
 
   if (options.verbose) {
-    const details = {
-      ...aiResultMetadata(result),
-      response: result.response,
-      files: result.files.map((file) => {
+    const { files, ...details } = result;
+    if ("apiKey" in details) delete details.apiKey;
+    if ("credentials" in details) delete details.credentials;
+    console.log({
+      ...details,
+      files: files.map((file) => {
         const attachment = { path: loggedFilePath(file.path), type: file.type };
         if (file.type !== "video" || !file.videoMetadata) return attachment;
         const { startOffset, endOffset, fps } = file.videoMetadata;
         return { ...attachment, videoMetadata: { startOffset, endOffset, fps } };
       }),
-      tokensPerSecond: result.tokensPerSecond,
-      thinkingLevel: result.thinkingLevel,
-      ...("thoughtsTokenCount" in result
-        ? {
-            thoughtsTokenCount: result.thoughtsTokenCount,
-            webSearch: result.webSearch,
-            safetyEnabled: result.safetyEnabled,
-          }
-        : { contextWindow: result.contextWindow, temperature: result.temperature }),
-    };
-    if (logRowRequest) {
-      console.dir(details, { depth: 3 });
-    } else {
-      console.log({
-        ...details,
-        prompt: result.prompt,
-        systemPrompt: result.systemPrompt,
-        ...(options.includeThoughts && { thoughts: result.thoughts }),
-      });
-    }
+    });
   }
 
   if (processResponse || schemaJson === undefined) return result.response as TResponse;

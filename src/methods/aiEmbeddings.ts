@@ -170,7 +170,6 @@ export async function generateEmbeddingColumn(
   const concurrency = options.concurrency ?? 1;
   const total = await simpleTable.getRowCount();
   const state = { nextRequestStart: 0, completed: 0, total };
-  if (options.verbose) console.log("\naiEmbeddings()");
   await updateColumnsWithJS(
     simpleTable,
     [column],

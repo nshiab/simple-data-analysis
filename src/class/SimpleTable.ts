@@ -278,7 +278,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
-   * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
+   * @param options.verbose - Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
    * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @returns The table, so methods can be chained.
@@ -423,7 +423,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Use `logProgress` for completion counts and `verbose` for per-request details. Both are off by default and can be combined.
    *
-   * On a cache hit, `originalDurationMs` and `originalEstimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
+   * On a cache hit, `durationMs` and `estimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
    *
    * `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
@@ -1121,8 +1121,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.logProgress - Count completed requests when generating stored row embeddings. Defaults to `false`.
-   * @param options.verbose - Log embedding dimensions, usage, search timings, the prompt and the answer. Defaults to `false`.
-   * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
+   * @param options.verbose - Log embedding dimensions, usage, search timings and the generation result, including any thought summaries returned by the model. Defaults to `false`.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
    * @param options.embeddingsConcurrency - The number of concurrent requests to send to the embeddings service. Defaults to `1`.
    * @param options.createIndex - If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
@@ -1341,7 +1340,6 @@ export default class SimpleTable extends SimpleTableCore {
             geminiParameters?: never;
           }
       );
-      includeThoughts?: boolean;
       metrics?: {
         totalCost: number;
         totalInputTokens: number;
@@ -1422,8 +1420,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the query results.
-   * @param options.verbose - If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
-   * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
+   * @param options.verbose - Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
    * @returns The table that will contain the query results, so methods can be chained.
    * @category AI
    */
@@ -1513,7 +1510,6 @@ export default class SimpleTable extends SimpleTableCore {
             geminiParameters?: never;
           }
       );
-      includeThoughts?: boolean;
       outputTable?: string;
       verbose?: boolean;
     } = {},
