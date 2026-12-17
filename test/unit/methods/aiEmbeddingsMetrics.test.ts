@@ -165,7 +165,10 @@ test("aiEmbeddings accumulates across transfer batches and calls without changin
   try {
     const table = sdb.newTable().loadArray([{ text: "warm" }]);
     await table.aiEmbeddings("text", "vector", { embeddings }).run();
-    await table.aiEmbeddings("text", "vector", { embeddings, metrics }).run();
+    await table
+      .removeColumns("vector")
+      .aiEmbeddings("text", "vector", { embeddings, metrics })
+      .run();
     expect(embed).toHaveBeenCalledTimes(1);
     expect(metrics).toEqual({
       ...emptyTotals,

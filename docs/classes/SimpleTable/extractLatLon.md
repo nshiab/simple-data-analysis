@@ -8,7 +8,7 @@
 
 > **extractLatLon**(`column`, `latColumn`, `lonColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9009](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9009)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8998](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L8998)
 
 Extracts the latitude (y) and longitude (x) coordinates from point geometries.
 The input geometry is assumed to be in EPSG:4326 (WGS84).

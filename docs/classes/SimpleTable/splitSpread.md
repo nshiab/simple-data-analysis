@@ -8,7 +8,7 @@
 
 > **splitSpread**(`column`, `separator`, `newColumns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5483](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5483)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5473](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L5473)
 
 Splits strings in a specified column by a separator and spreads the resulting parts into multiple new columns.
 
@@ -44,7 +44,7 @@ Optional configuration.
 
 `boolean`
 
-If `false`, skips all validation checks (both max and min parts). Defaults to `true`.
+If `false`, skips the part count checks. Defaults to `true`.
 
 ## Returns
 
@@ -67,7 +67,7 @@ await table.splitSpread("address", ",", ["street", "city", "country"]).log();
 ```
 
 ```ts
-// Skip validation for performance
+// Skip part count checks for performance
 await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
 ```
 

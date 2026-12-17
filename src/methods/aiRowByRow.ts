@@ -1,6 +1,10 @@
 import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
-import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
+import {
+  assertNewColumns,
+  queueAsyncBarrier,
+  updateColumnsWithJS,
+} from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
 import {
   type GenerationOptions,
@@ -85,6 +89,10 @@ async function runAIRowByRow(
     }
     rowFile = { ...file, column };
   }
+  const outputColumns =
+    options.errorColumn === undefined ? newColumns : [...newColumns, options.errorColumn];
+  assertNewColumns(await table.getTypes(), outputColumns, "aiRowByRow()");
+
   const generation = {
     ...options.generation,
     provider: resolveGenerationProvider(options.generation),
@@ -97,8 +105,6 @@ async function runAIRowByRow(
     completed: 0,
     total: Math.ceil((await table.getRowCount()) / batchSize),
   };
-  const outputColumns =
-    options.errorColumn === undefined ? newColumns : [...newColumns, options.errorColumn];
   await updateColumnsWithJS(
     table,
     columns,

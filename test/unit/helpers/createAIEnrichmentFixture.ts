@@ -80,11 +80,7 @@ export default async function createAIEnrichmentFixture(rowCount = 1003) {
           { returnData: true },
         ),
       ).toEqual([{ differences: 0 }]);
-      expect(
-        (await sdb.getTableNames()).filter(
-          (name) => name.startsWith("__sda_") && name !== "__sda_embedding_column_metadata",
-        ),
-      ).toEqual([]);
+      expect((await sdb.getTableNames()).filter((name) => name.startsWith("__sda_"))).toEqual([]);
     },
   };
 }

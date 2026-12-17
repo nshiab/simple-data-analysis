@@ -1,4 +1,4 @@
-/** Validates scheduling options before reading rows or changing table metadata. */
+/** Validates scheduling options before processing any rows. */
 export default function validateAIRequestOptions(options: {
   concurrency?: number;
   rateLimitPerMinute?: number;

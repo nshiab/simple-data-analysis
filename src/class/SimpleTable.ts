@@ -23,14 +23,14 @@ import toGeoDatawrapper from "../methods/toGeoDatawrapper.ts";
 
 /**
  * Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
- * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/docs/classes/SimpleTable.md) class
+ * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md) class
  * from [`simple-data-analysis-core`](https://github.com/nshiab/simple-data-analysis-core) to include
  * additional AI, Google Sheets, and charting methods.
  * Integration dependencies load only when their operations execute, and are reused
  * by subsequent calls. Core-only pipelines do not load these dependencies.
  *
  * All core methods are available on this class.
- * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/docs/classes/SimpleTable.md)
+ * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md)
  * for inherited methods such as `loadData()`, `filter()`, and `log()`.
  *
  * @example
@@ -427,9 +427,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
-   * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
+   * Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
-   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before adding the new column. Uncaught generation or staging failures leave the original table data unchanged.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -521,7 +521,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Must be positive and finite. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
-   * @param options.errorColumn - Column receiving terminal request errors instead of throwing. Failed embeddings are `NULL`; successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
+   * @param options.errorColumn - Column for per-row error messages. Failed rows have a `NULL` embedding. Without this option, a failed request throws.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - Optional synchronous or asynchronous predicate that decides whether a failed request may be retried while attempts remain. Defaults to `undefined`.
    * @param options.logProgress - Count completed requests across transfer batches, including cache hits and failures. Retries count once. Defaults to `false`.
@@ -669,12 +669,12 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns must contain at least one non-null vector. Vectors must be nonzero and contain only finite numbers.
+   * Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. Zero or non-finite vectors can produce `NaN` similarity scores.
    * This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
    *
-   * Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space. SDA rejects a mismatch when it has stored the embedding settings for that column.
+   * Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors.
    *
    * The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
    * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
@@ -739,7 +739,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param nbResults - The maximum number of most similar results to return.
    * @param options - An optional object with configuration options:
    * @param options.minSimilarity - A threshold between 0.0 and 1.0 to filter out results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are returned. Defaults to `undefined` (no threshold).
-   * @param options.similarityColumn - A custom name, or true for a new column named "similarity" containing cosine similarity scores; false or omitted adds no score. Names must be nonempty and contain no null characters. Existing column names conflict case-insensitively (ASCII), including when outputTable is set, and are rejected before requesting embeddings or modifying the table.
+   * @param options.similarityColumn - Column name for cosine similarity scores. Pass `true` to use `similarity`. Omit it or pass `false` to skip scores.
    * @param options.createIndex - If `true`, creates an HNSW index on the embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
    * @param options.overwriteIndex - If `true` and `createIndex` is `true`, drops and recreates the VSS index even if it already exists. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.

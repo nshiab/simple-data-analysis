@@ -8,9 +8,9 @@
 
 > **splitExtract**(`column`, `separator`, `index`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5444](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5444)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5434](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L5434)
 
-Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new or existing column.
+Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new column.
 If the index is out of bounds, an empty string will be returned for that row.
 
 ## Parameters
@@ -37,7 +37,7 @@ The zero-based index of the substring to extract after splitting. For example, `
 
 `string`
 
-The name of the column where the extracted substrings will be stored. To overwrite the original column, use the same name as `column`.
+The name of the column where the extracted substrings will be stored.
 
 ## Returns
 
@@ -54,9 +54,9 @@ await table.splitExtract("address", ",", 1, "city").log();
 ```
 
 ```ts
-// Split 'filename' by dot and extract the first part (index 0), overwriting 'filename'
+// Extract the part of 'filename' before the first dot
 // e.g., "document.pdf" -> "document"
-await table.splitExtract("filename", ".", 0, "filename").log();
+await table.splitExtract("filename", ".", 0, "stem").log();
 ```
 
 ## Inherited from

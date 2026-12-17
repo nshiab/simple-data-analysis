@@ -8,15 +8,15 @@
 
 > **createFtsIndex**(`idColumn`, `textColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1072](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L1072)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1071](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L1071)
 
 Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
 
-If an FTS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-The index definition is recorded in [indexes](../SimpleTable.md#indexes). The [bm25](bm25.md)
-method requires an FTS index and creates one automatically when needed.
-DuckDB FTS indexes do not update automatically when the table changes; use
-`overwrite: true` to rebuild the index after modifying the table.
+This method reuses an existing index. The [indexes](../SimpleTable.md#indexes) entry tracks
+renames of the ID and text columns. Removing or converting either column
+drops the index. [bm25](bm25.md) creates a new index on demand.
+After editing indexed values or changing which rows the table contains,
+use `overwrite: true` to rebuild the index.
 
 ## Parameters
 
@@ -30,7 +30,7 @@ The column containing the document identifiers.
 
 `string`
 
-The column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ### options?
 

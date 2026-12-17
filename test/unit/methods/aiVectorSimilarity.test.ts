@@ -463,6 +463,9 @@ async function checkVectorSearch(createIndex: boolean, efSearch?: number) {
       expect(ids).toEqual([2]);
     }
 
+    const reads = run.mock.calls.filter(([sql]) => /\bFROM\s+"?items"?\b/i.test(sql));
+    expect(reads).toHaveLength(2);
+    for (const [query] of reads) expect(query).toContain("array_cosine_distance");
     const sql = run.mock.calls.map(([query]) => query).join("\n");
     expect(sql.match(/\bINSTALL\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
     expect(sql.match(/\bLOAD\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
@@ -610,8 +613,8 @@ for (const similarityColumn of [true, "SCORE", "EMBEDDINGS", "", "bad\0name"]) {
         Error,
         similarityColumn === "" ||
           (typeof similarityColumn === "string" && similarityColumn.includes("\0"))
-          ? "nonempty strings without null characters"
-          : "column already exists",
+          ? "aiVectorSimilarity() invalid column name"
+          : "already exists. Choose a different name",
       );
       expect(client.requests).toEqual(0);
       expect(await table.getData()).toEqual(before);
@@ -648,10 +651,33 @@ test("aiVectorSimilarity checks score collisions after queued schema changes", a
           })
           .run(),
       Error,
-      "column already exists",
+      'aiVectorSimilarity() the column "similarity" already exists',
     );
     expect(client.requests).toEqual(0);
     expect(await table.getColumns()).toEqual(["embeddings", "Similarity"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiVectorSimilarity preserves user columns when casting external vectors", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const client = new FakeOllamaEmbeddingClient("http://similarity.local:11434", [1, 0]);
+    await sdb.customQuery(
+      "CREATE TABLE source AS SELECT [1, 0] AS vector, 42 AS vector_fixed_floatType",
+    );
+    const table = sdb.newTable("source");
+    const result = table.aiVectorSimilarity("query", "vector", 1, {
+      embeddings: { provider: "ollama", model: "test", ollama: client, cache: false },
+      outputTable: "matches",
+      similarityColumn: true,
+    });
+    expect(await result.getData()).toEqual([
+      { vector: [1, 0], vector_fixed_floatType: 42, similarity: 1 },
+    ]);
+    expect((await table.getTypes()).vector).toBe("INTEGER[]");
+    expect(client.requests).toBe(1);
   } finally {
     await sdb.close();
   }

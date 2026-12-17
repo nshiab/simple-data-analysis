@@ -8,7 +8,7 @@
 
 > **convert**(`types`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2653](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2653)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2643](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L2643)
 
 Converts data types of specified columns to target types (JavaScript or SQL types).
 

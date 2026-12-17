@@ -8,7 +8,7 @@
 
 > **searchText**(`text`, `columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2209](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2209)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2208](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L2208)
 
 Keeps rows where any selected text column contains a search term.
 

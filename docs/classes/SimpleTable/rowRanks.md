@@ -8,7 +8,7 @@
 
 > **rowRanks**(`columns`, `options`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6394](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L6394)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6383](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L6383)
 
 Selects a ranked numeric value within each row and adds its source column
 name, its value, or both as new columns.

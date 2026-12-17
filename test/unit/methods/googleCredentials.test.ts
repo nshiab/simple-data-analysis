@@ -304,10 +304,16 @@ test("credentialed file embeddings allow direct search without exposing or re-em
     const embeddings = { ...vertex, credentials: account };
     const table = sdb.newTable().loadArray([{ id: 1, path: "notes.txt" }]);
     await table.aiEmbeddings("path", "path_embeddings", { file: true, embeddings }).run();
-    const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
-      returnData: true,
-    });
-    expectNoCredentials(metadata);
+    await expect(
+      table
+        .aiEmbeddings("path", "PATH_EMBEDDINGS", {
+          file: true,
+          embeddings: { ...vertex, credentials: accountFile },
+        })
+        .run(),
+    ).rejects.toThrow(/aiEmbeddings\(\).*"PATH_EMBEDDINGS".*removeColumns/);
+    expect(getGeminiEmbedding).toHaveBeenCalledTimes(1);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     expect(
       await table
         .hybridSearch("query", "id", "path", 1, {

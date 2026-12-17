@@ -1,13 +1,15 @@
+import { randomUUID } from "node:crypto";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
 import {
+  assertNewColumns,
   parseValue,
   prettyDuration,
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
-import { copyEmbeddingMetadata, embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
+import embeddingColumnName from "../helpers/embeddingColumnName.ts";
 import { prepareVectorSearch } from "./aiVectorSimilarity.ts";
 
 /**
@@ -147,7 +149,6 @@ export default function hybridSearch(
     },
     execute: async () => {
       await runHybridSearch(table, query, idColumn, textColumn, nbResults, options);
-      if (!options.forRAG) await copyEmbeddingMetadata(table, outputTable);
     },
   });
   return outputTable;
@@ -188,8 +189,21 @@ async function runHybridSearch(
     throw new Error(`Text column ${quoteIdentifier(textColumn)} does not exist.`);
   }
 
+  // A disabled search still contributes its requested column with null scores.
+  const scoreColumns = [options.vectorSimilarityColumn, options.bm25ScoreColumn].filter(
+    (name) => name !== undefined,
+  );
+  if (scoreColumns.length > 0) {
+    const method = options.forRAG ? "aiRAG()" : "hybridSearch()";
+    if (scoreColumns.some((name) => typeof name !== "string")) {
+      throw new Error(`${method} score column names must be strings.`);
+    }
+    assertNewColumns(types, scoreColumns, method);
+  }
+
   if (options.verbose && enableVectorSearch) times.embeddingStart = Date.now();
-  const vectorOutput = `${table.name}_vector_search_results`;
+  const searchId = randomUUID().replaceAll("-", "");
+  const vectorOutput = `_sda_vector_search_results_${searchId}`;
   const search = enableVectorSearch
     ? await prepareVectorSearch(table, types, query, options.embeddingColumn, nbResults, {
         // Core manages one HNSW index per table. Reuse it only for the selected vector.
@@ -213,10 +227,9 @@ async function runHybridSearch(
 
   async function vectorSearch(run: () => Promise<void>) {
     if (options.verbose) times.vectorSearchStart = Date.now();
-    const vectorSearchResult = table.sdb.newTable(vectorOutput);
     await run();
     if (options.verbose) times.vectorSearchEnd = Date.now();
-    return vectorSearchResult;
+    return table.sdb.newTable(vectorOutput);
   }
 
   async function bm25Search() {
@@ -237,7 +250,7 @@ async function runHybridSearch(
       k: options.k,
       b: options.b,
       conjunctive: options.conjunctive,
-      outputTable: `${table.name}_bm25_search_results`,
+      outputTable: `_sda_bm25_search_results_${searchId}`,
       verbose: options.verbose,
       minScore: options.bm25MinScore,
       scoreColumn: options.bm25ScoreColumn,
@@ -258,11 +271,18 @@ async function runHybridSearch(
   }[] = [];
 
   if (search && enableBm25) {
-    // Both methods enabled: run in parallel and fuse results
-    const [vectorSearchResult, bm25SearchResult] = await Promise.all([
-      vectorSearch(search),
-      bm25Search(),
-    ]);
+    // DuckDB can reject a list during search. Clean up the other result before throwing.
+    const [vector, bm25] = await Promise.allSettled([vectorSearch(search), bm25Search()]);
+    if (vector.status === "rejected") {
+      if (bm25.status === "fulfilled") await bm25.value.removeTable();
+      throw vector.reason;
+    }
+    if (bm25.status === "rejected") {
+      await vector.value.removeTable();
+      throw bm25.reason;
+    }
+    const vectorSearchResult = vector.value;
+    const bm25SearchResult = bm25.value;
 
     vectorSearchRows = await vectorSearchResult.getData({
       columns: [
@@ -319,36 +339,19 @@ async function runHybridSearch(
   }
 
   const finalIdsSliced = finalIds.slice(0, nbResults);
-  const scoreColumns = [
-    { name: options.vectorSimilarityColumn, rows: vectorSearchRows },
-    { name: options.bm25ScoreColumn, rows: bm25SearchRows },
-  ].filter(
-    (column): column is { name: string; rows: Record<string, unknown>[] } =>
-      column.name !== undefined,
-  );
-  if (scoreColumns.length > 0) {
-    const columns = new Set((await table.getColumns()).map((name) => name.toLowerCase()));
-    for (const { name } of scoreColumns) {
-      if (columns.has(name.toLowerCase())) {
-        throw new Error(`hybridSearch(): Column "${name}" already exists.`);
-      }
-      columns.add(name.toLowerCase());
-    }
-  }
-  const scores = scoreColumns.map(
-    ({ name, rows }) => new Map(rows.map((row) => [row[idColumn], row[name]])),
-  );
+  const scores = scoreColumns.map((name) => {
+    const rows = name === options.vectorSimilarityColumn ? vectorSearchRows : bm25SearchRows;
+    return new Map(rows.map((row) => [row[idColumn], row[name]]));
+  });
   const scoreProjection = scoreColumns
-    .map(
-      ({ name }, index) => `, round(ranked.score_${index}::DOUBLE, 4) AS ${quoteIdentifier(name)}`,
-    )
+    .map((name, index) => `, round(ranked.score_${index}, 4) AS ${quoteIdentifier(name)}`)
     .join("");
   const destination = quoteIdentifier(options.outputTable ?? table.name);
   const source = quoteIdentifier(table.name);
 
   if (finalIdsSliced.length === 0) {
     const emptyScores = scoreColumns
-      .map(({ name }) => `, NULL::DOUBLE AS ${quoteIdentifier(name)}`)
+      .map((name) => `, NULL::DOUBLE AS ${quoteIdentifier(name)}`)
       .join("");
     await table.sdb.customQuery(
       `CREATE OR REPLACE TABLE ${destination} AS SELECT *${emptyScores} FROM ${source} WHERE 1=0`,
@@ -362,7 +365,8 @@ async function runHybridSearch(
           `(${[
             parseValue(id),
             ordinal,
-            ...scores.map((score) => parseValue(score.get(id) ?? null)),
+            // Type each score before VALUES combines numbers and 'NaN'.
+            ...scores.map((score) => `${parseValue(score.get(id) ?? null)}::DOUBLE`),
           ].join(", ")})`,
       )
       .join(", ");

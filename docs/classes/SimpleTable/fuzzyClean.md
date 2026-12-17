@@ -8,7 +8,7 @@
 
 > **fuzzyClean**(`column`, `newColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5214](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5214)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5204](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L5204)
 
 Normalizes string values in a column by detecting fuzzy duplicates and replacing them with a single canonical value.
 
@@ -32,7 +32,7 @@ The name of the column containing the strings to normalize.
 
 `string`
 
-The name of the column to write the normalized values to. Use the same name as `column` to normalize in-place.
+The name of the column to write the normalized values to.
 
 ### threshold
 
@@ -98,8 +98,8 @@ await table.fuzzyClean("companyName", "companyNameClean", 90, { method: "token_s
 ```
 
 ```ts
-// Normalize 'category' in-place, keeping the longest string in each cluster and a threshold of 80
-await table.fuzzyClean("category", "category", 80, { strategy: "longestString" }).log();
+// Keep the longest category in each cluster with a threshold of 80.
+await table.fuzzyClean("category", "cleanCategory", 80, { strategy: "longestString" }).log();
 ```
 
 ## Inherited from
