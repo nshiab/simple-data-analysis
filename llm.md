@@ -2051,7 +2051,7 @@ Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve r
 
 Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
 
-Retrieval embeds only the query. Use the same settings as the stored vectors. SDA checks known settings before any model request and verifies dimensions for external vectors, whose model you must match. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata. Set `vectorSearch: false` to skip query embedding entirely.
+Retrieval embeds only the query. Use the same embedding model that created the stored vectors. SDA checks dimensions but cannot detect a model change. Vector search requires at least one valid vector. Rows with null vectors remain eligible for BM25 only. Set `vectorSearch: false` to skip query embedding entirely.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
 
@@ -2735,12 +2735,12 @@ console.log(metrics.totalRequests, metrics.totalUncachedCost);
 
 Defined in: [src/class/SimpleTable.ts:754](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L754)
 
-Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
+Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. The column must contain at least one vector. Each vector must be nonzero with finite numeric elements.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
 
-Gemini, Vertex AI, and Ollama are supported. The selected provider and model must match those used to create the stored embedding column so the vectors share the same dimensions and embedding space. SDA rejects a mismatch when it has stored the embedding settings for that column.
+Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors. SDA checks dimensions but cannot detect different models that produce vectors of the same size.
 
 The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
@@ -2898,7 +2898,7 @@ Searches text using vector similarity, BM25, or both. When both searches are ena
 
 Pass an existing `embeddingColumn` for vector search. Use [aiEmbeddings()](#aiembeddings) to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
 
-Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
+Use the same embedding model for the query and stored vectors. SDA checks dimensions but cannot detect a model change. Vector search requires at least one valid vector. Rows with null vectors remain eligible for BM25 only.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use [cache()](#cache) to cache a whole table explicitly.
 
