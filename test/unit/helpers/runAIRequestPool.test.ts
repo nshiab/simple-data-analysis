@@ -189,6 +189,7 @@ test("retry policy failures drain active work before rejecting", async () => {
   const gate = Promise.withResolvers<void>();
   let settled = false;
   const policyError = new Error("retry predicate failed");
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const pending = runAIRequestPool(
     [
       () => Promise.reject(new Error("provider failed")),
@@ -200,6 +201,7 @@ test("retry policy failures drain active work before rejecting", async () => {
     2,
     {
       retry: 1,
+      logProgress: true,
       retryCheck: () => {
         throw policyError;
       },
@@ -221,6 +223,7 @@ test("retry policy failures drain active work before rejecting", async () => {
   await observed;
   await rejection;
   expect(settled).toEqual(true);
+  expect(log.mock.calls).toEqual([["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]]);
 });
 
 test("stopOnError counts each failed in-flight request while preserving the first error", async () => {

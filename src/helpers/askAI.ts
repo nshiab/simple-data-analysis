@@ -109,7 +109,12 @@ export default async function askAI<TResponse = unknown>(
     const details = {
       ...aiResultMetadata(result),
       response: result.response,
-      files: result.files.map((file) => ({ ...file, path: loggedFilePath(file.path) })),
+      files: result.files.map((file) => {
+        const attachment = { path: loggedFilePath(file.path), type: file.type };
+        if (file.type !== "video" || !file.videoMetadata) return attachment;
+        const { startOffset, endOffset, fps } = file.videoMetadata;
+        return { ...attachment, videoMetadata: { startOffset, endOffset, fps } };
+      }),
       tokensPerSecond: result.tokensPerSecond,
       thinkingLevel: result.thinkingLevel,
       ...("thoughtsTokenCount" in result

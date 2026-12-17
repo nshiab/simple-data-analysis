@@ -99,6 +99,7 @@ test("verbose generation exposes cached usage and only includes thoughts on requ
     files: [
       {
         type: "pdf" as const,
+        apiKey: "private-attachment-key",
         path: "https://user:password@example.test/doc.pdf?signature=private#secret",
       },
     ],
@@ -125,6 +126,7 @@ test("verbose generation exposes cached usage and only includes thoughts on requ
       expect(details).not.toHaveProperty("durationMs");
       expect(details).not.toHaveProperty("estimatedCost");
       expect(details).not.toHaveProperty("apiKey");
+      expect(details).not.toHaveProperty("files.0.apiKey");
       if (includeThoughts) expect(details).toHaveProperty("thoughts", result.thoughts);
       else expect(details).not.toHaveProperty("thoughts");
     }

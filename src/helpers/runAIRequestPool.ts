@@ -94,10 +94,7 @@ export default async function runAIRequestPool<T>(
               (options.retryCheck ? await options.retryCheck(error) : true);
             if (!shouldRetry || failure) {
               if (options.metrics) options.metrics.totalErrors++;
-              if (options.stopOnError) {
-                recordCompletion();
-                throw error;
-              }
+              if (options.stopOnError) throw error;
               errors[index] = error;
               break;
             }
@@ -109,6 +106,7 @@ export default async function runAIRequestPool<T>(
       }
     } catch (error) {
       failure ??= { error };
+      recordCompletion();
       for (const finish of pendingWaits) finish();
     }
   };
