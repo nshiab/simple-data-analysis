@@ -145,6 +145,7 @@ async function runAIRowByRow(
 
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
         metrics,
+        stopOnError: options.errorColumn === undefined,
         retry: options.retry,
         retryCheck: options.retryCheck,
         minRequestIntervalMs:
@@ -154,13 +155,6 @@ async function runAIRowByRow(
         logProgress: options.logProgress,
         state,
       });
-
-      if (options.errorColumn === undefined) {
-        const error = errors.find((item) => item !== undefined);
-        if (error !== undefined) {
-          throw error;
-        }
-      }
 
       const newRows: AIRow[] = [];
       for (let i = 0; i < batches.length; i++) {

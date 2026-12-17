@@ -1197,25 +1197,37 @@ test("aiRowByRow stores failed batches and continues", async () => {
   await sdb.close();
 });
 
-test("aiRowByRow throws a failed batch without errorColumn", async () => {
-  const client = createOllamaClient(() => {
-    throw new Error("provider failed");
-  });
-  const sdb = new SimpleDB();
-  const table = sdb.newTable("row_throw");
-  table.loadArray([{ city: "Marrakech" }]);
-  table.aiRowByRow("city", "country", "Give me the country of the city.", {
-    generation: {
-      provider: "ollama",
-      model: "fake-ollama-generation",
-      ollama: client,
-      cache: false,
-    },
-  });
-
-  await assertRejects(() => table.run(), Error, "provider failed");
-  await sdb.close();
-});
+test.each([new Error("provider failed"), undefined])(
+  "aiRowByRow stops queued batches and settles active requests without errorColumn (reason: %s)",
+  async (reason) => {
+    const metrics = {};
+    let calls = 0;
+    const client = createOllamaClient(async (prompt) => {
+      if (++calls === 1) return Promise.reject(reason);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return ollamaResponse(responseForPrompt(prompt));
+    });
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray(Object.keys(places).map((city) => ({ city })));
+      table.aiRowByRow("city", "country", "Give me the country of the city.", {
+        generation: {
+          provider: "ollama",
+          model: "fake-ollama-generation",
+          ollama: client,
+          cache: false,
+        },
+        concurrency: 2,
+        metrics,
+      });
+      await expect(table.run()).rejects.toBe(reason);
+      expect(calls).toBe(2);
+      expect(metrics).toMatchObject({ totalRequests: 2, totalErrors: 1, totalInputTokens: 1 });
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 test("aiRowByRow rejects an invalid AI_PROVIDER before processing rows with an error column", async () => {
   vi.stubEnv("AI_PROVIDER", "invalid");
