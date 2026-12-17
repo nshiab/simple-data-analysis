@@ -1,4 +1,6 @@
 import { test, expect } from "vite-plus/test";
+// Ollama's default client captures fetch on import. Load it before the Gemini tests stub fetch.
+import "ollama";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { rm } from "node:fs/promises";

@@ -82,7 +82,7 @@ export default class SimpleDB extends SimpleDBCore<SimpleTable> {
    * @param options.duckDbCache - A flag indicating whether to use DuckDB's external file cache.
    * @param options.progressBar - A flag indicating whether to display a progress bar for long-running operations.
    * @param options.memoryLimit - The maximum amount of memory DuckDB is allowed to use (for example, `"4GB"`).
-   * @param options.tempDir - The path to the directory used for temporary files.
+   * @param options.tempDir - Use a dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
    * @category Constructor
    */
   constructor(
