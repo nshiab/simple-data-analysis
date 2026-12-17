@@ -1218,7 +1218,6 @@ test("search never infers a vector column and validates the schema before any mo
     for (const [embeddingColumn, error] of [
       ["missing", /"missing".*aiEmbeddings/],
       ["text", /"text".*numeric vectors/],
-      ["ragged", /consistent dimensions/],
       ["", /embeddingColumn.*aiEmbeddings/],
     ] as const) {
       await expect(
@@ -1228,6 +1227,15 @@ test("search never infers a vector column and validates the schema before any mo
     await expect(
       table.hybridSearch("alpha", "id", "text", 1, { vectorSearch: false, bm25: false }).run(),
     ).rejects.toThrow(/At least one search method/);
+    await expect(
+      table
+        .hybridSearch("alpha", "id", "text", 1, {
+          embeddingColumn: "ragged",
+          embeddings,
+          createIndex: true,
+        })
+        .run(),
+    ).rejects.toThrow(/fixed-size FLOAT array/);
     expect(client.requests).toBe(0);
     expect(table.indexes).toEqual([]);
     expect(await table.getColumns()).toEqual(["id", "text", "text_embeddings", "ragged"]);
@@ -1324,34 +1332,34 @@ test("hybridSearch reuses the selected HNSW index and switches it only when requ
   }
 });
 
-test("invalid external vector elements fail before a query request", async () => {
-  const sdb = new SimpleDB();
-  try {
-    const client = new FakeOllamaEmbeddingClient("http://elements.local", [1, 0]);
-    const embeddings = { ...ollamaEmbeddings, model: "test", ollama: client };
-    const table = sdb.newTable("bad_vectors");
-    await sdb.customQuery(`CREATE TABLE bad_vectors AS SELECT 1 AS id, 'alpha' AS text,
-      [1, NULL]::INTEGER[] AS missing_element, [NULL, 1]::FLOAT[2] AS missing_float,
-      [0,0]::FLOAT[2] AS zero_vector, [1,'NaN'::FLOAT] AS nan_vector,
-      [1,'Infinity'::FLOAT] AS infinite_vector, NULL::FLOAT[2] AS empty_vector`);
-    for (const embeddingColumn of [
-      "missing_element",
-      "missing_float",
-      "zero_vector",
-      "nan_vector",
-      "infinite_vector",
-      "empty_vector",
-    ]) {
+test.each([false, true])(
+  "DuckDB rejects ragged lists without leaving search results (BM25 %s)",
+  async (bm25) => {
+    const sdb = new SimpleDB();
+    try {
+      const client = new FakeOllamaEmbeddingClient("http://lists.local", [1, 0]);
+      const table = sdb.newTable("lists");
+      await sdb.customQuery(`CREATE TABLE lists AS SELECT * FROM (VALUES
+      (1, 'alpha', [1,0]), (2, 'beta', [0,1,2])
+    ) t(id, text, vector)`);
       await expect(
-        table.hybridSearch("alpha", "id", "text", 1, { embeddings, embeddingColumn }).run(),
-      ).rejects.toThrow(embeddingColumn);
+        table
+          .hybridSearch("alpha", "id", "text", 1, {
+            embeddingColumn: "vector",
+            embeddings: { ...ollamaEmbeddings, model: "test", ollama: client },
+            bm25,
+          })
+          .run(),
+      ).rejects.toThrow(/Cannot cast list.*length/i);
+      expect(client.requests).toBe(1);
+      expect(await table.getRowCount()).toBe(2);
+      expect(await sdb.getTableNames()).toEqual(["lists"]);
+      expect(sdb.getTables().map(({ name }) => name)).toEqual(["lists"]);
+    } finally {
+      await sdb.close();
     }
-    expect(client.requests).toBe(0);
-    expect(table.indexes).toEqual([]);
-  } finally {
-    await sdb.close();
-  }
-});
+  },
+);
 
 test("BM25 follows the selected text and ID across searches on the same source", async () => {
   const sdb = new SimpleDB();

@@ -463,6 +463,9 @@ async function checkVectorSearch(createIndex: boolean, efSearch?: number) {
       expect(ids).toEqual([2]);
     }
 
+    const reads = run.mock.calls.filter(([sql]) => /\bFROM\s+"?items"?\b/i.test(sql));
+    expect(reads).toHaveLength(2);
+    for (const [query] of reads) expect(query).toContain("array_cosine_distance");
     const sql = run.mock.calls.map(([query]) => query).join("\n");
     expect(sql.match(/\bINSTALL\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);
     expect(sql.match(/\bLOAD\s+vss\b/gi) ?? []).toHaveLength(createIndex ? 1 : 0);

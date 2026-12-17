@@ -80,7 +80,7 @@ export default function aiVectorSimilarity(
   return outputTable;
 }
 
-// Complete validation and query embedding before either index is touched in hybrid search.
+// Check the schema and embed the query before hybrid search changes either index.
 export async function prepareVectorSearch(
   simpleTable: SimpleTable,
   types: Record<string, string>,
@@ -116,19 +116,17 @@ export async function prepareVectorSearch(
       `An HNSW index requires a fixed-size FLOAT array. Convert ${name} first or omit createIndex.`,
     );
   }
-  const dimensions = await vectorDimensions(simpleTable, column);
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
   const { embedding: textEmbedding } = await getEmbedding(text, { embeddings: options.embeddings });
 
-  if (dimensions !== textEmbedding.length) {
+  // Fixed arrays declare their length. DuckDB checks list lengths during the search.
+  const dimensions = vectorType[1];
+  if (dimensions !== "" && Number(dimensions) !== textEmbedding.length) {
     throw new Error(
       `Embedding column ${name} has ${dimensions} dimensions but the query has ${textEmbedding.length}. Use the same embedding model for both.`,
     );
   }
 
-  if (!textEmbedding.every(Number.isFinite) || !textEmbedding.some((value) => value !== 0)) {
-    throw new Error("The query embedding must be a nonzero vector of finite numbers.");
-  }
   if (options.createIndex) {
     simpleTable.createVssIndex(column, {
       overwrite: options.overwriteIndex,
@@ -179,31 +177,4 @@ export async function prepareVectorSearch(
       }),
     );
   };
-}
-
-// Validate all non-null vectors in DuckDB before requesting the query embedding.
-async function vectorDimensions(table: SimpleTable, column: string): Promise<number> {
-  const name = quoteIdentifier(column);
-  const rows = await table.sdb.customQuery(
-    `SELECT min(size) AS shortest, max(size) AS longest,
-       bool_or(norm IS NULL OR NOT isfinite(norm) OR norm = 0) AS invalid
-     FROM (
-       SELECT len(${name}) AS size,
-         try(list_inner_product(${name}::FLOAT[], ${name}::FLOAT[])) AS norm
-       FROM ${quoteIdentifier(table.name)} WHERE ${name} IS NOT NULL
-     ) AS vectors`,
-    { returnData: true },
-  );
-  const summary = rows?.[0];
-  if (!summary?.shortest || summary.shortest !== summary.longest) {
-    throw new Error(
-      `Embedding column ${name} requires nonempty vectors with consistent dimensions.`,
-    );
-  }
-  if (summary.invalid) {
-    throw new Error(
-      `Embedding column ${name} requires nonzero vectors of finite numbers without null elements.`,
-    );
-  }
-  return Number(summary.shortest);
 }

@@ -226,10 +226,9 @@ async function runHybridSearch(
 
   async function vectorSearch(run: () => Promise<void>) {
     if (options.verbose) times.vectorSearchStart = Date.now();
-    const vectorSearchResult = table.sdb.newTable(vectorOutput);
     await run();
     if (options.verbose) times.vectorSearchEnd = Date.now();
-    return vectorSearchResult;
+    return table.sdb.newTable(vectorOutput);
   }
 
   async function bm25Search() {
@@ -271,11 +270,18 @@ async function runHybridSearch(
   }[] = [];
 
   if (search && enableBm25) {
-    // Both methods enabled: run in parallel and fuse results
-    const [vectorSearchResult, bm25SearchResult] = await Promise.all([
-      vectorSearch(search),
-      bm25Search(),
-    ]);
+    // DuckDB can reject a list during search. Clean up the other result before throwing.
+    const [vector, bm25] = await Promise.allSettled([vectorSearch(search), bm25Search()]);
+    if (vector.status === "rejected") {
+      if (bm25.status === "fulfilled") await bm25.value.removeTable();
+      throw vector.reason;
+    }
+    if (bm25.status === "rejected") {
+      await vector.value.removeTable();
+      throw bm25.reason;
+    }
+    const vectorSearchResult = vector.value;
+    const bm25SearchResult = bm25.value;
 
     vectorSearchRows = await vectorSearchResult.getData({
       columns: [
