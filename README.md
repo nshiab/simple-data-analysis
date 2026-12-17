@@ -762,7 +762,9 @@ first retrieves relevant rows with
 [`hybridSearch`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#hybridsearch),
 which combines semantic matches from embeddings with
 [`bm25`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#bm25)
-keyword matches. It then asks the LLM to answer using only those rows.
+keyword matches. Specify the existing vector column with `embeddingColumn`.
+Search embeds only the query. The LLM receives the retrieved IDs and text,
+even if the vectors came from a different source such as audio files.
 
 ```ts
 // Uses both AI provider/model pairs and any required credentials from .env.
@@ -776,7 +778,9 @@ const answer = await sdb
   .loadData(
     "https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/data/files/recipesClean.parquet",
   )
+  .aiEmbeddings("Recipe", "embedding", { concurrency: 5 })
   .aiRAG("I am vegan. What can I eat for lunch that is spicy?", "Dish", "Recipe", 10, {
+    embeddingColumn: "embedding",
     verbose: true,
   });
 

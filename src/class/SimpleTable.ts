@@ -669,7 +669,7 @@ export default class SimpleTable extends SimpleTableCore {
   }
 
   /**
-   * Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
+   * Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
    * This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
@@ -745,7 +745,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
-   * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
+   * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @returns The table that will contain the similarity results, so methods can be chained.
@@ -833,21 +833,15 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
    *
-   * When vector search is enabled, embedding responses are cached in `.journalism-cache`, and the table with its generated embedding column is cached in `.sda-cache`. Set `embeddings.cache` to `false` to disable both caches.
-   * With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
-   * To cache the resulting table and skip the entire operation, including processing, wrap it in {@link SimpleTable.cache | cache()}. This stores the table in `.sda-cache`.
+   * Pass an existing `embeddingColumn` for vector search. Use {@link SimpleTable.aiEmbeddings | aiEmbeddings()} to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
    *
-   * The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing or untracked text embeddings are generated automatically. If the stored settings differ from the query settings, search stops before sending any data. To change models or providers, first call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the new settings. Include the original `file` options for file columns. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
+   * Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
    *
-   * Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
-   *
-   * Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+   * Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use {@link SimpleTable.cache | cache()} to cache a whole table explicitly.
    *
    * This method supports Gemini, Vertex AI, and Ollama embeddings.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
-   *
-   * The selected embedding provider is used for both stored row embeddings and the query embedding.
    *
    * When BM25 search is enabled, its required full-text search index is created or reused automatically. Set `createIndex` to `true` to build an HNSW index for vector search using [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can reuse an existing HNSW index even when returning vector scores. HNSW searches are approximate and can miss some of the closest matches.
    *
@@ -864,7 +858,9 @@ export default class SimpleTable extends SimpleTableCore {
    * const results = await sdb
    *   .newTable("recipes")
    *   .loadData("recipes.parquet")
+   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
    *   .hybridSearch("buttery pastry for breakfast", "Dish", "Recipe", 10, {
+   *     embeddingColumn: "vector",
    *     verbose: true,
    *   })
    *   .log();
@@ -872,18 +868,23 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * @example
    * ```ts
-   * // Run hybrid search with local Ollama embeddings.
-   * const results = await table
-   *   .hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-   *     embeddings: { provider: "ollama", model: "nomic-embed-text" },
+   * // Search the original audio and the transcripts together.
+   * const embeddings = { provider: "gemini", vertex: true, location: "global", model: "gemini-embedding-2" } as const;
+   * await clips
+   *   .aiEmbeddings("path", "audioVector", { file: true, embeddings, concurrency: 5 })
+   *   .hybridSearch("electricity subsidies", "clipId", "transcript", 10, {
+   *     embeddingColumn: "audioVector",
+   *     embeddings,
+   *     outputTable: "matches",
    *   })
+   *   .selectColumns(["clipId", "path", "transcript"])
    *   .log();
    * ```
    *
    * @example
    * ```ts
    * await table.hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-   *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+   *   vectorSearch: false,
    * }).log();
    * ```
    *
@@ -892,13 +893,13 @@ export default class SimpleTable extends SimpleTableCore {
    * @param textColumn - The name of the column containing the text content to search through.
    * @param nbResults - The number of most similar rows to retrieve.
    * @param options - Configuration options for the hybrid search.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
+   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+   * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
-   * @param options.createIndex - If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+   * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
-   * @param options.embeddingsConcurrency - The number of concurrent requests to send to the embeddings service. Defaults to `1`.
    * @param options.stemmer - The language stemmer to apply for BM25 word normalization. Supports multiple languages or "none" to disable stemming. Defaults to `'porter'`.
    * @param options.stopwords - The stopword list for the BM25 full-text index. Use `"english"` (the default), `"none"`, or the name of a custom stopwords table.
    * @param options.ignore - The regular expression of patterns to be ignored for the BM25 FTS index. Defaults to "(\\.|[^a-z])+".
@@ -924,6 +925,7 @@ export default class SimpleTable extends SimpleTableCore {
     textColumn: string,
     nbResults: number,
     options: {
+      embeddingColumn?: string;
       embeddings?:
         | {
             provider?: never;
@@ -986,7 +988,6 @@ export default class SimpleTable extends SimpleTableCore {
           };
       verbose?: boolean;
       createIndex?: boolean;
-      embeddingsConcurrency?: number;
       stemmer?:
         | "arabic"
         | "basque"
@@ -1042,7 +1043,7 @@ export default class SimpleTable extends SimpleTableCore {
         bm25Start?: number;
         bm25End?: number;
       };
-    } = {},
+    } & ({ embeddingColumn: string } | { vectorSearch: false }),
   ): this {
     return hybridSearch(this, query, idColumn, textColumn, nbResults, options) as this;
   }
@@ -1050,13 +1051,15 @@ export default class SimpleTable extends SimpleTableCore {
   /**
    * Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
    *
-   * Call `hybridSearch` directly to get the table of search results. If the embedding settings differ from those stored for the column, retrieval stops before any embedding or generation request. Call `aiEmbeddings()` with the new settings first, including the original `file` options for files.
+   * Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
    *
-   * When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
+   * Retrieval embeds only the query. Use the same settings as the stored vectors. SDA checks known settings before any model request and verifies dimensions for external vectors, whose model you must match. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata. Set `vectorSearch: false` to skip query embedding entirely.
+   *
+   * Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
    *
    * **Generation caching**: model calls can be slow and costly, so original responses are cached in `.journalism-cache` by default. `generation.processResponse` reruns on every call, including cache hits, and its output is never cached. Keep it lightweight and optimize heavier processing, especially for large workloads. Set `generation.cache: false` to disable generation caching.
    *
-   * Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+   * Remove `.journalism-cache` to clear cached requests. Remember to add it to your `.gitignore`.
    *
    * Generation and embeddings are independently configurable.
    *
@@ -1081,12 +1084,13 @@ export default class SimpleTable extends SimpleTableCore {
    * const answer = await sdb
    *   .newTable("recipes")
    *   .loadData("recipes.parquet")
+   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
    *   .aiRAG(
    *     "I want a buttery pastry for breakfast.",
    *     "Dish", // Column with unique IDs
    *     "Recipe", // Column with text to search
    *     10, // The 10 most relevant recipes passed to the LLM
-   *     { verbose: true }, // Log debugging information and timings
+   *     { embeddingColumn: "vector", verbose: true },
    *   );
    *
    * console.log(answer);
@@ -1096,13 +1100,14 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * @example
    * ```ts
-   * // Use Ollama for both retrieval embeddings and answer generation.
+   * // Search recipe vectors already created with nomic-embed-text.
    * const answer = await table.aiRAG(
    *   "I want a buttery pastry for breakfast.",
    *   "Dish",
    *   "Recipe",
    *   10,
    *   {
+   *     embeddingColumn: "vector",
    *     generation: { provider: "ollama", model: "gemma3:4b" },
    *     embeddings: { provider: "ollama", model: "nomic-embed-text" },
    *   },
@@ -1112,6 +1117,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @example
    * ```ts
    * const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Recipe", 5, {
+   *   embeddingColumn: "vector",
    *   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
    *   generation: { credentials: "./generation-service-account.json" },
    * });
@@ -1124,12 +1130,12 @@ export default class SimpleTable extends SimpleTableCore {
    * @param nbResults - The maximum number of retrieved rows to use as context for the AI.
    * @param options - Configuration options for the RAG process.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
-   * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
+   * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+   * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
    * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
-   * @param options.embeddingsConcurrency - The number of concurrent requests to send to the embeddings service. Defaults to `1`.
-   * @param options.createIndex - If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+   * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
@@ -1156,6 +1162,7 @@ export default class SimpleTable extends SimpleTableCore {
     textColumn: string,
     nbResults: number,
     options: {
+      embeddingColumn?: string;
       embeddings?:
         | {
             provider?: never;
@@ -1218,7 +1225,6 @@ export default class SimpleTable extends SimpleTableCore {
           };
       verbose?: boolean;
       createIndex?: boolean;
-      embeddingsConcurrency?: number;
       stemmer?:
         | "arabic"
         | "basque"
@@ -1355,7 +1361,7 @@ export default class SimpleTable extends SimpleTableCore {
         totalOutputTokens: number;
         totalRequests: number;
       };
-    } = {},
+    } & ({ embeddingColumn: string } | { vectorSearch: false }),
   ): Promise<string> {
     return await aiRAG(this, query, idColumn, textColumn, nbResults, options);
   }

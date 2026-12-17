@@ -1,4 +1,4 @@
-import { PageKind, ReflectionKind, Slugger } from "typedoc";
+import { Converter, PageKind, ReflectionKind, Slugger } from "typedoc";
 import type { Application, PageDefinition, Reflection } from "typedoc";
 import { MemberRouter } from "typedoc-plugin-markdown";
 
@@ -35,4 +35,12 @@ class MethodRouter extends MemberRouter {
 
 export function load(app: Application) {
   app.renderer.defineRouter("methods", MethodRouter);
+
+  // TypeDoc hides all @param options.* entries for an intersection. These methods
+  // declare every field in the first object and only add conditional requiredness.
+  app.converter.on(Converter.EVENT_CREATE_SIGNATURE, (_context, signature) => {
+    if (signature.name !== "hybridSearch" && signature.name !== "aiRAG") return;
+    const options = signature.parameters?.find((parameter) => parameter.name === "options");
+    if (options?.type?.type === "intersection") options.type = options.type.types[0];
+  });
 }

@@ -47,6 +47,7 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
     .selectColumns("*");
   const _hybridTable: SimpleTable = table
     .hybridSearch("query", "id", "text", 5, {
+      embeddingColumn: "text_embeddings",
       embeddings: ollamaOptions,
     })
     .selectColumns("*");
@@ -142,6 +143,7 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
     .run();
   void table
     .hybridSearch("query", "id", "text", 5, {
+      embeddingColumn: "text_embeddings",
       embeddings: ollamaOptions,
     })
     .run();
@@ -156,6 +158,7 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
     .run();
   void table
     .hybridSearch("query", "id", "text", 5, {
+      embeddingColumn: "text_embeddings",
       embeddings: {
         provider: "gemini",
         // @ts-expect-error SDA methods preserve upstream provider restrictions.
@@ -176,7 +179,17 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
 function _checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
   table.aiEmbeddings("text", "text_embeddings").specializedMethod();
   table.aiVectorSimilarity("query", "text_embeddings", 5).specializedMethod();
-  table.hybridSearch("query", "id", "text", 5).specializedMethod();
+  table.hybridSearch("query", "id", "text", 5, { vectorSearch: false }).specializedMethod();
+  // @ts-expect-error Vector retrieval requires an explicit existing column.
+  table.hybridSearch("query", "id", "text", 5);
+  // @ts-expect-error aiRAG defaults to vector retrieval too.
+  void table.aiRAG("query", "id", "text", 5, {});
+  void table.aiRAG("query", "id", "text", 5, { vectorSearch: false });
+  table.hybridSearch("query", "id", "text", 5, {
+    embeddingColumn: "vector",
+    // @ts-expect-error Document concurrency belongs to aiEmbeddings().
+    embeddingsConcurrency: 5,
+  });
   table.aiQuery("select rows").specializedMethod();
   table.loadSheet("https://example.com/sheet").specializedMethod();
   table.loadDatawrapper("chart-id").specializedMethod();
@@ -186,7 +199,10 @@ function _checkPolymorphicBuilderTypes(table: _SpecializedTable): void {
     .aiVectorSimilarity("query", "text_embeddings", 5, { outputTable: "vector-output" })
     .specializedMethod();
   table
-    .hybridSearch("query", "id", "text", 5, { outputTable: "hybrid-output" })
+    .hybridSearch("query", "id", "text", 5, {
+      embeddingColumn: "vector",
+      outputTable: "hybrid-output",
+    })
     .specializedMethod();
   table
     .aiQuery("select rows", {

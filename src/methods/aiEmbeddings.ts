@@ -115,18 +115,14 @@ async function runAIEmbeddings(
   validateEmbeddingOptions(newColumn, options);
   const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
   const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
-  newColumn = await embeddingColumnName(simpleTable, newColumn);
+  newColumn = embeddingColumnName(await simpleTable.getColumns(), newColumn);
   await ensureEmbeddingColumn(
     simpleTable,
     column,
     newColumn,
     identity,
     () => generateEmbeddingColumn(simpleTable, column, newColumn, options),
-    {
-      reuseExisting: false,
-      file: Boolean(options.file),
-      hasCredentials: options.embeddings?.credentials !== undefined,
-    },
+    Boolean(options.file),
   );
 
   if (options.createIndex) {
@@ -141,31 +137,12 @@ async function runAIEmbeddings(
   }
 }
 
-/**
- * Generates every vector in an embedding column without managing provenance.
- * Callers must wrap this operation with `ensureEmbeddingColumn`.
- *
- * @example
- * ```ts
- * await generateEmbeddingColumn(table, "text", "text_embeddings", {
- *   embeddings: { provider: "ollama", model: "nomic-embed-text" },
- * });
- * ```
- *
- * @param simpleTable Table containing the source rows.
- * @param column Text column to embed.
- * @param newColumn Column that receives the generated vectors.
- * @param options Embedding generation and concurrency options.
- * @returns A promise that resolves after every row has been embedded.
- * @internal
- */
-export async function generateEmbeddingColumn(
+async function generateEmbeddingColumn(
   simpleTable: SimpleTable,
   column: string,
   newColumn: string,
-  options: AIEmbeddingsOptions = {},
+  options: AIEmbeddingsOptions,
 ): Promise<void> {
-  validateEmbeddingOptions(newColumn, options);
   const [{ default: getEmbedding }, { default: runAIRequestPool }] = await Promise.all([
     import("../helpers/getEmbedding.ts"),
     import("../helpers/runAIRequestPool.ts"),
