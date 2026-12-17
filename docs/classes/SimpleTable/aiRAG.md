@@ -84,7 +84,7 @@ A threshold to filter BM25 results. Only rows with a BM25 score above this value
 
 `string`
 
-The name of an optional BM25 score column in the intermediate search results.
+An unused name for BM25 scores in the intermediate search results.
 
 #### conjunctive?
 
@@ -214,7 +214,7 @@ If `true`, includes vector similarity search in the hybrid search. Defaults to `
 
 `string`
 
-The name of an optional vector similarity score column in the intermediate search results.
+An unused name for vector similarity scores in the intermediate search results.
 
 #### verbose?
 

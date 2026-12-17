@@ -99,7 +99,7 @@ If `true` and `createIndex` is `true`, drops and recreates the VSS index even if
 
 `string` \| `boolean`
 
-A custom name, or true for a new column named "similarity" containing cosine similarity scores; false or omitted adds no score. Names must be nonempty and contain no null characters. Existing column names conflict case-insensitively (ASCII), including when outputTable is set, and are rejected before requesting embeddings or modifying the table.
+An unused name for cosine similarity scores, or `true` for `similarity`. Omit it or pass `false` to skip scores. Existing names are rejected even with `outputTable`.
 
 #### verbose?
 

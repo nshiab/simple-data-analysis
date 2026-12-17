@@ -8,7 +8,7 @@
 
 > **difference**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8909](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8909)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8898](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L8898)
 
 Computes the geometric difference between two geometries, returning the portion of the first geometry that does not intersect the second.
 

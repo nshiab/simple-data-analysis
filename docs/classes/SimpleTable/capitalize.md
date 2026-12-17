@@ -8,7 +8,7 @@
 
 > **capitalize**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5345](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5345)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5335](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L5335)
 
 Capitalizes the first letter of each string in the specified columns and converts the rest of the string to lowercase.
 

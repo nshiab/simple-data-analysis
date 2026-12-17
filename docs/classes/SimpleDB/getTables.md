@@ -8,7 +8,7 @@
 
 > **getTables**(): readonly [`SimpleTable`](../SimpleTable.md)[]
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:761](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleDB.ts#L761)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:761](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleDB.ts#L761)
 
 Returns an array of all SimpleTable instances in the database.
 
