@@ -6,27 +6,21 @@
 
 # Method: hybridSearch()
 
-> **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
+> **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `this`
 
-Defined in: [src/class/SimpleTable.ts:921](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L921)
+Defined in: [src/class/SimpleTable.ts:922](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L922)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
-When vector search is enabled, embedding responses are cached in `.journalism-cache`, and the table with its generated embedding column is cached in `.sda-cache`. Set `embeddings.cache` to `false` to disable both caches.
-With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
-To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
+Pass an existing `embeddingColumn` for vector search. Use [aiEmbeddings()](aiEmbeddings.md) to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
 
-The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing or untracked text embeddings are generated automatically. If the stored settings differ from the query settings, search stops before sending any data. To change models or providers, first call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the new settings. Include the original `file` options for file columns. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
+Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
 
-Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
-
-Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use [cache()](cache.md) to cache a whole table explicitly.
 
 This method supports Gemini, Vertex AI, and Ollama embeddings.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
-
-The selected embedding provider is used for both stored row embeddings and the query embedding.
 
 When BM25 search is enabled, its required full-text search index is created or reused automatically. Set `createIndex` to `true` to build an HNSW index for vector search using [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can reuse an existing HNSW index even when returning vector scores. HNSW searches are approximate and can miss some of the closest matches.
 
@@ -58,7 +52,7 @@ The name of the column containing the text content to search through.
 
 The number of most similar rows to retrieve.
 
-### options?
+### options
 
 Configuration options for the hybrid search.
 
@@ -96,7 +90,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
 
 #### efConstruction?
 
@@ -110,17 +104,17 @@ The number of candidate vertices to consider during index construction. Higher v
 
 The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
+#### embeddingColumn?
+
+`string`
+
+Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+
 #### embeddings?
 
 \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
-Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-
-#### embeddingsConcurrency?
-
-`number`
-
-The number of concurrent requests to send to the embeddings service. Defaults to `1`.
+Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
 #### ignore?
 
@@ -246,23 +240,30 @@ const sdb = new SimpleDB();
 const results = await sdb
   .newTable("recipes")
   .loadData("recipes.parquet")
+  .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
   .hybridSearch("buttery pastry for breakfast", "Dish", "Recipe", 10, {
+    embeddingColumn: "vector",
     verbose: true,
   })
   .log();
 ```
 
 ```ts
-// Run hybrid search with local Ollama embeddings.
-const results = await table
-  .hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-    embeddings: { provider: "ollama", model: "nomic-embed-text" },
+// Search the original audio and the transcripts together.
+const embeddings = { provider: "gemini", vertex: true, location: "global", model: "gemini-embedding-2" } as const;
+await clips
+  .aiEmbeddings("path", "audioVector", { file: true, embeddings, concurrency: 5 })
+  .hybridSearch("electricity subsidies", "clipId", "transcript", 10, {
+    embeddingColumn: "audioVector",
+    embeddings,
+    outputTable: "matches",
   })
+  .selectColumns(["clipId", "path", "transcript"])
   .log();
 ```
 
 ```ts
 await table.hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-  embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+  vectorSearch: false,
 }).log();
 ```

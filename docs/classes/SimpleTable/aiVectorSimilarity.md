@@ -10,7 +10,7 @@
 
 Defined in: [src/class/SimpleTable.ts:754](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L754)
 
-Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
+Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
@@ -87,7 +87,7 @@ A threshold between 0.0 and 1.0 to filter out results that are not similar enoug
 
 `string`
 
-The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
+The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
 
 #### overwriteIndex?
 

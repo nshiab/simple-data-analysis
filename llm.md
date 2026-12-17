@@ -766,7 +766,9 @@ first retrieves relevant rows with
 [`hybridSearch`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#hybridsearch),
 which combines semantic matches from embeddings with
 [`bm25`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#bm25)
-keyword matches. It then asks the LLM to answer using only those rows.
+keyword matches. Specify the existing vector column with `embeddingColumn`.
+Search embeds only the query. The LLM receives the retrieved IDs and text,
+even if the vectors came from a different source such as audio files.
 
 ```ts
 // Uses both AI provider/model pairs and any required credentials from .env.
@@ -780,7 +782,9 @@ const answer = await sdb
   .loadData(
     "https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/data/files/recipesClean.parquet",
   )
+  .aiEmbeddings("Recipe", "embedding", { concurrency: 5 })
   .aiRAG("I am vegan. What can I eat for lunch that is spicy?", "Dish", "Recipe", 10, {
+    embeddingColumn: "embedding",
     verbose: true,
   });
 
@@ -1926,7 +1930,7 @@ console.log(metrics.totalRequests, metrics.totalUncachedCost);
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1437](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1437)
+Defined in: [src/class/SimpleTable.ts:1443](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1443)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -2039,19 +2043,21 @@ await table.aiQuery("Give me the top 10 employees by salary", {
 
 ##### aiRAG()
 
-> **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
+> **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1153](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1153)
+Defined in: [src/class/SimpleTable.ts:1159](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1159)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
-Call `hybridSearch` directly to get the table of search results. If the embedding settings differ from those stored for the column, retrieval stops before any embedding or generation request. Call `aiEmbeddings()` with the new settings first, including the original `file` options for files.
+Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
 
-When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
+Retrieval embeds only the query. Use the same settings as the stored vectors. SDA checks known settings before any model request and verifies dimensions for external vectors, whose model you must match. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata. Set `vectorSearch: false` to skip query embedding entirely.
+
+Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
 
 **Generation caching**: model calls can be slow and costly, so original responses are cached in `.journalism-cache` by default. `generation.processResponse` reruns on every call, including cache hits, and its output is never cached. Keep it lightweight and optimize heavier processing, especially for large workloads. Set `generation.cache: false` to disable generation caching.
 
-Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+Remove `.journalism-cache` to clear cached requests. Remember to add it to your `.gitignore`.
 
 Generation and embeddings are independently configurable.
 
@@ -2089,7 +2095,7 @@ The name of the column containing the text content to search through and use as 
 
 The maximum number of retrieved rows to use as context for the AI.
 
-###### options?
+###### options
 
 Configuration options for the RAG process.
 
@@ -2127,7 +2133,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
 
 ###### efConstruction?
 
@@ -2141,21 +2147,21 @@ The number of candidate vertices to consider during index construction. Higher v
 
 The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
+###### embeddingColumn?
+
+`string`
+
+Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+
 ###### embeddings?
 
 \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
-Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-
-###### embeddingsConcurrency?
-
-`number`
-
-The number of concurrent requests to send to the embeddings service. Defaults to `1`.
+Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
 ###### generation?
 
-\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; processResponse?: ((response: unknown) =\> unknown) \| undefined; temperature?: number \| undefined; \} & (\{ ...; \} \| ... 2 more ... \| \{ ...; \})
+(\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; processResponse?: ((response: unknown) =\> unknown) \| undefined; temperature?: number \| undefined; \} & (\{ ...; \} \| ... 2 more ... \| \{ ...; \})) \| undefined
 
 Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
 
@@ -2273,12 +2279,13 @@ const sdb = new SimpleDB();
 const answer = await sdb
   .newTable("recipes")
   .loadData("recipes.parquet")
+  .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
   .aiRAG(
     "I want a buttery pastry for breakfast.",
     "Dish", // Column with unique IDs
     "Recipe", // Column with text to search
     10, // The 10 most relevant recipes passed to the LLM
-    { verbose: true }, // Log debugging information and timings
+    { embeddingColumn: "vector", verbose: true },
   );
 
 console.log(answer);
@@ -2287,13 +2294,14 @@ console.log(answer);
 ```
 
 ```ts
-// Use Ollama for both retrieval embeddings and answer generation.
+// Search recipe vectors already created with nomic-embed-text.
 const answer = await table.aiRAG(
   "I want a buttery pastry for breakfast.",
   "Dish",
   "Recipe",
   10,
   {
+    embeddingColumn: "vector",
     generation: { provider: "ollama", model: "gemma3:4b" },
     embeddings: { provider: "ollama", model: "nomic-embed-text" },
   },
@@ -2302,6 +2310,7 @@ const answer = await table.aiRAG(
 
 ```ts
 const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Recipe", 5, {
+  embeddingColumn: "vector",
   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
   generation: { credentials: "./generation-service-account.json" },
 });
@@ -2726,7 +2735,7 @@ console.log(metrics.totalRequests, metrics.totalUncachedCost);
 
 Defined in: [src/class/SimpleTable.ts:754](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L754)
 
-Creates an embedding from a specified text and returns the most similar text content based on their embeddings.
+Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. External columns without metadata must contain at least one vector. Each vector must be nonzero with finite numeric elements.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
@@ -2803,7 +2812,7 @@ A threshold between 0.0 and 1.0 to filter out results that are not similar enoug
 
 `string`
 
-The name of the table that receives the results. By default, the results replace the source table. Any required vector casts and requested index creation happen on the source table.
+The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
 
 ###### overwriteIndex?
 
@@ -2881,27 +2890,21 @@ await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
 
 ##### hybridSearch()
 
-> **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `this`
+> **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `this`
 
-Defined in: [src/class/SimpleTable.ts:921](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L921)
+Defined in: [src/class/SimpleTable.ts:922](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L922)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
-When vector search is enabled, embedding responses are cached in `.journalism-cache`, and the table with its generated embedding column is cached in `.sda-cache`. Set `embeddings.cache` to `false` to disable both caches.
-With explicit service-account credentials, only the per-account embedding response cache applies. Document vectors are prepared for each search using that account.
-To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
+Pass an existing `embeddingColumn` for vector search. Use [aiEmbeddings()](#aiembeddings) to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
 
-The method stores document embeddings in `{textColumn}_embeddings`. SDA saves the embedding settings alongside the table in DuckDB so it can check whether existing vectors are compatible, including after reopening the database. Missing or untracked text embeddings are generated automatically. If the stored settings differ from the query settings, search stops before sending any data. To change models or providers, first call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the new settings. Include the original `file` options for file columns. With explicit service-account credentials, use `aiVectorSimilarity()` to search file embeddings directly. Managed vector indexes are dropped before replacing existing embeddings.
+Use the same embedding settings as the stored vectors. SDA checks known settings before requesting the query embedding, including after reopening the database. For external vectors without metadata, you must choose a compatible model. All vectors must have the same dimensions as the query. Rows with null vectors remain eligible for BM25 only. At least one valid vector is required for external columns without metadata.
 
-Changes to the source text are not detected. After editing or reloading the text, call `aiEmbeddings(textColumn, textColumn + "_embeddings", { embeddings })` with the same embedding options to refresh the vectors before searching.
-
-Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use [cache()](#cache) to cache a whole table explicitly.
 
 This method supports Gemini, Vertex AI, and Ollama embeddings.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
-
-The selected embedding provider is used for both stored row embeddings and the query embedding.
 
 When BM25 search is enabled, its required full-text search index is created or reused automatically. Set `createIndex` to `true` to build an HNSW index for vector search using [duckdb-vss](https://github.com/duckdb/duckdb-vss). DuckDB can reuse an existing HNSW index even when returning vector scores. HNSW searches are approximate and can miss some of the closest matches.
 
@@ -2933,7 +2936,7 @@ The name of the column containing the text content to search through.
 
 The number of most similar rows to retrieve.
 
-###### options?
+###### options
 
 Configuration options for the hybrid search.
 
@@ -2971,7 +2974,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
 
 ###### efConstruction?
 
@@ -2985,17 +2988,17 @@ The number of candidate vertices to consider during index construction. Higher v
 
 The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
+###### embeddingColumn?
+
+`string`
+
+Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+
 ###### embeddings?
 
 \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `verbose?`: `boolean`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `verbose?`: `boolean`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `verbose?`: `boolean`; `vertex?`: `undefined`; \}
 
-Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-
-###### embeddingsConcurrency?
-
-`number`
-
-The number of concurrent requests to send to the embeddings service. Defaults to `1`.
+Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
 ###### ignore?
 
@@ -3121,24 +3124,31 @@ const sdb = new SimpleDB();
 const results = await sdb
   .newTable("recipes")
   .loadData("recipes.parquet")
+  .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
   .hybridSearch("buttery pastry for breakfast", "Dish", "Recipe", 10, {
+    embeddingColumn: "vector",
     verbose: true,
   })
   .log();
 ```
 
 ```ts
-// Run hybrid search with local Ollama embeddings.
-const results = await table
-  .hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-    embeddings: { provider: "ollama", model: "nomic-embed-text" },
+// Search the original audio and the transcripts together.
+const embeddings = { provider: "gemini", vertex: true, location: "global", model: "gemini-embedding-2" } as const;
+await clips
+  .aiEmbeddings("path", "audioVector", { file: true, embeddings, concurrency: 5 })
+  .hybridSearch("electricity subsidies", "clipId", "transcript", 10, {
+    embeddingColumn: "audioVector",
+    embeddings,
+    outputTable: "matches",
   })
+  .selectColumns(["clipId", "path", "transcript"])
   .log();
 ```
 
 ```ts
 await table.hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
-  embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
+  vectorSearch: false,
 }).log();
 ```
 
@@ -5464,7 +5474,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2302](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2302)
+Defined in: [src/class/SimpleTable.ts:2308](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2308)
 
 Generates and logs a bar chart to the console.
 
@@ -5552,7 +5562,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2256](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2256)
+Defined in: [src/class/SimpleTable.ts:2262](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2262)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5669,7 +5679,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2351](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2351)
+Defined in: [src/class/SimpleTable.ts:2357](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2357)
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.
@@ -5739,7 +5749,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2180](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2180)
+Defined in: [src/class/SimpleTable.ts:2186](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2186)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5856,7 +5866,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2052](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2052)
+Defined in: [src/class/SimpleTable.ts:2058](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2058)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5927,7 +5937,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2103](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2103)
+Defined in: [src/class/SimpleTable.ts:2109](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2109)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -6015,7 +6025,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1581](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1581)
+Defined in: [src/class/SimpleTable.ts:1587](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1587)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -6111,7 +6121,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1876](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1876)
+Defined in: [src/class/SimpleTable.ts:1882](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1882)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -6195,7 +6205,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1964](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1964)
+Defined in: [src/class/SimpleTable.ts:1970](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1970)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -6285,7 +6295,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1749](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1749)
+Defined in: [src/class/SimpleTable.ts:1755](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1755)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
@@ -13187,7 +13197,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1647](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1647)
+Defined in: [src/class/SimpleTable.ts:1653](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1653)
 
 Loads a file from Google Cloud Storage into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -13282,7 +13292,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1912](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1912)
+Defined in: [src/class/SimpleTable.ts:1918](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1918)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -13328,7 +13338,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2003](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2003)
+Defined in: [src/class/SimpleTable.ts:2009](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L2009)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13376,7 +13386,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1820](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1820)
+Defined in: [src/class/SimpleTable.ts:1826](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1826)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.4/docs/functions/getSheetData.md). Refer to its documentation for more details.
