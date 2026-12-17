@@ -8,6 +8,7 @@ import {
   normalizeOllamaStructuredText,
   parseOllamaStructuredResponse,
 } from "../../../src/helpers/askAI.ts";
+import * as geminiAdapter from "../../../src/helpers/askGeminiAdapter.ts";
 import { type ChatRequest, type ChatResponse, Ollama } from "ollama";
 import { array, object, string, toJSONSchema } from "zod";
 
@@ -66,6 +67,75 @@ test("rejects invalid Ollama structured output", () => {
     Error,
     "Failed to parse Ollama response as JSON",
   );
+});
+
+test("verbose generation exposes cached usage and only includes thoughts on request", async () => {
+  const generation = {
+    provider: "gemini" as const,
+    model: "gemini-3-flash",
+    apiKey: "private-key",
+    // Runtime configuration may contain extra properties from JavaScript callers.
+    verbose: true,
+    logProgress: true,
+  };
+  const result = {
+    ...generation,
+    prompt: "Question",
+    systemPrompt: "Answer briefly.",
+    response: "Answer",
+    fromCache: true,
+    durationMs: 123,
+    cacheDurationMs: 4,
+    estimatedCost: 0.002,
+    promptTokenCount: 7,
+    outputTokenCount: 2,
+    thoughtsTokenCount: 1,
+    totalTokens: 10,
+    tokensPerSecond: 81,
+    thoughts: "Thought summary",
+    thinkingLevel: "low" as const,
+    safetyEnabled: true,
+    webSearch: false,
+    files: [
+      {
+        type: "pdf" as const,
+        path: "https://user:password@example.test/doc.pdf?signature=private#secret",
+      },
+    ],
+  };
+  const ask = vi.spyOn(geminiAdapter, "default").mockResolvedValue(result);
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    await askAI(result.prompt, { generation, includeThoughts: true });
+    expect(log).not.toHaveBeenCalled();
+    for (const includeThoughts of [undefined, true]) {
+      const response = await askAI(result.prompt, { generation, verbose: true, includeThoughts });
+      expect(response).toBe(result.response);
+      const details: unknown = log.mock.lastCall?.[0];
+      expect(details).toMatchObject({
+        prompt: result.prompt,
+        systemPrompt: result.systemPrompt,
+        response: result.response,
+        thoughtsTokenCount: 1,
+        files: [{ type: "pdf", path: "https://example.test/doc.pdf" }],
+        originalDurationMs: 123,
+        originalEstimatedCost: 0.002,
+        cacheDurationMs: 4,
+      });
+      expect(details).not.toHaveProperty("durationMs");
+      expect(details).not.toHaveProperty("estimatedCost");
+      expect(details).not.toHaveProperty("apiKey");
+      if (includeThoughts) expect(details).toHaveProperty("thoughts", result.thoughts);
+      else expect(details).not.toHaveProperty("thoughts");
+    }
+    for (const [, options] of ask.mock.calls) {
+      expect(options.generation).not.toHaveProperty("verbose");
+      expect(options.generation).not.toHaveProperty("logProgress");
+    }
+  } finally {
+    log.mockRestore();
+    ask.mockRestore();
+  }
 });
 
 test("normalizes structured output before journalism-ai parses it", async () => {

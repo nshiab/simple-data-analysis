@@ -35,8 +35,15 @@ test("aiEmbeddings includes cached usage in totals, separates fresh costs and sk
     const row = Number(input);
     const response = responses[row];
     if (!response.fromCache) await options?.beforeRequest?.();
-    return { ...response, totalTokens: response.promptTokenCount, model, embedding: [row, 1] };
+    return {
+      ...response,
+      cacheDurationMs: response.fromCache ? 3 : null,
+      totalTokens: response.promptTokenCount,
+      model,
+      embedding: [row, 1],
+    };
   });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const metrics = {};
   const sdb = new SimpleDB();
   try {
@@ -46,10 +53,21 @@ test("aiEmbeddings includes cached usage in totals, separates fresh costs and sk
       .aiEmbeddings("text", "vector", {
         embeddings: { provider: "gemini", vertex: true, model },
         concurrency: 3,
+        verbose: true,
         metrics,
       });
     expect(getGeminiEmbedding).not.toHaveBeenCalled();
     expect(await table.getValues("vector")).toEqual(responses.map((_, i) => [i, 1]));
+    expect(log).toHaveBeenCalledWith({
+      model,
+      fromCache: true,
+      dimensions: 2,
+      originalDurationMs: 90,
+      cacheDurationMs: 3,
+      originalEstimatedCost: 0.7,
+      promptTokenCount: 100,
+      totalTokens: 100,
+    });
     expect(metrics).toEqual({
       ...emptyTotals,
       totalRequests: 4,
@@ -60,6 +78,7 @@ test("aiEmbeddings includes cached usage in totals, separates fresh costs and sk
       totalDurationMs: 96,
     });
   } finally {
+    log.mockRestore();
     await sdb.close();
   }
 });

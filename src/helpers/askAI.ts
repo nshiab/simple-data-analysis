@@ -1,4 +1,6 @@
 import { fromJSONSchema } from "zod";
+import { isRemoteAIFile } from "./resolveAIFile.ts";
+import aiResultMetadata from "./aiResultMetadata.ts";
 import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
   type AIRequestMetrics,
@@ -15,6 +17,20 @@ export {
   normalizeOllamaStructuredText,
   parseOllamaStructuredResponse,
 } from "./askOllamaAdapter.ts";
+
+// Remote attachment URLs can contain credentials and signed query parameters.
+function loggedFilePath(path: string) {
+  if (!isRemoteAIFile(path)) return path;
+  const url = URL.parse(path);
+  if (!url) return "[remote file]";
+  url.username = "";
+  url.password = "";
+  url.hash = "";
+  const videoId = url.hostname === "www.youtube.com" ? url.searchParams.get("v") : null;
+  url.search = "";
+  if (videoId) url.searchParams.set("v", videoId);
+  return url.href;
+}
 
 type AskAIOptions<TResponse = unknown> = {
   generation?: GenerationOptions;
@@ -89,20 +105,30 @@ export default async function askAI<TResponse = unknown>(
     ragMetrics.totalRequests++;
   }
 
-  if (logRowRequest) {
-    const {
-      prompt: _prompt,
-      systemPrompt: _systemPrompt,
-      thoughts: _thoughts,
-      ...details
-    } = result;
-    console.dir(details, { depth: 3 });
-  } else if (options.verbose) {
-    if (options.includeThoughts) {
-      console.log(result);
+  if (options.verbose) {
+    const details = {
+      ...aiResultMetadata(result),
+      response: result.response,
+      files: result.files.map((file) => ({ ...file, path: loggedFilePath(file.path) })),
+      tokensPerSecond: result.tokensPerSecond,
+      thinkingLevel: result.thinkingLevel,
+      ...("thoughtsTokenCount" in result
+        ? {
+            thoughtsTokenCount: result.thoughtsTokenCount,
+            webSearch: result.webSearch,
+            safetyEnabled: result.safetyEnabled,
+          }
+        : { contextWindow: result.contextWindow, temperature: result.temperature }),
+    };
+    if (logRowRequest) {
+      console.dir(details, { depth: 3 });
     } else {
-      const { thoughts: _thoughts, ...resultWithoutThoughts } = result;
-      console.log(resultWithoutThoughts);
+      console.log({
+        ...details,
+        prompt: result.prompt,
+        systemPrompt: result.systemPrompt,
+        ...(options.includeThoughts && { thoughts: result.thoughts }),
+      });
     }
   }
 

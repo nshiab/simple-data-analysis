@@ -247,6 +247,7 @@ test("stopOnError counts each failed in-flight request while preserving the firs
 
 test("stopOnError cancels pacing waits and does not dispatch queued work or retry", async () => {
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   let requests = 0;
   const metrics = { totalErrors: 0 };
   const pending = runAIRequestPool(
@@ -259,10 +260,11 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
         }),
     ),
     2,
-    { stopOnError: true, minRequestIntervalMs: 60_000, metrics },
+    { stopOnError: true, minRequestIntervalMs: 60_000, metrics, logProgress: true },
   );
   await assertRejects(() => pending, Error, "provider failed");
   expect(requests).toEqual(1);
+  expect(log.mock.calls).toEqual([["Processed 1 of 5 requests."]]);
   expect(metrics.totalErrors).toEqual(1);
   await vi.advanceTimersByTimeAsync(0);
   await vi.runAllTimersAsync();

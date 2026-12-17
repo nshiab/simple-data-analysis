@@ -63,6 +63,13 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
   table.aiEmbeddings("path", "embedding", { file: true });
   table.aiEmbeddings("text", "embedding", {
     embeddings: {
+      provider: "gemini",
+      // @ts-expect-error Logging belongs to SDA's top-level options.
+      verbose: true,
+    },
+  });
+  table.aiEmbeddings("text", "embedding", {
+    embeddings: {
       provider: "ollama",
       ollama: {
         embeddingEndpoint: "http://local.test",

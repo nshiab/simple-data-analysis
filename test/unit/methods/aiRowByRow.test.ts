@@ -87,7 +87,10 @@ function createGeminiFixture(): ProviderFixture {
               candidates: [
                 {
                   content: {
-                    parts: [{ text: JSON.stringify(responseForPrompt(prompt)) }],
+                    parts: [
+                      { thought: true, text: "private thoughts" },
+                      { text: JSON.stringify(responseForPrompt(prompt)) },
+                    ],
                   },
                 },
               ],
@@ -123,6 +126,7 @@ function createOllamaFixture(): ProviderFixture {
         message: {
           role: "assistant",
           content: JSON.stringify(responseForPrompt(prompt)),
+          thinking: "private thoughts",
         },
         prompt_eval_count: 1,
         eval_count: 1,
@@ -241,6 +245,77 @@ function registerRowProcessingContract(
     });
   });
 
+  test(`aiRowByRow logs progress independently of verbose batch results (${provider})`, async () => {
+    const fixture = createFixture();
+    await fixture.run(async () => {
+      const sdb = new SimpleDB();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const dir = vi.spyOn(console, "dir").mockImplementation(() => {});
+      try {
+        const prompt = "Identify each city's country.";
+        const progress = [["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]];
+        // Keep the prompts identical so changing either flag must reuse both cached batches.
+        for (const flags of [
+          { verbose: true },
+          {},
+          { logProgress: true },
+          { verbose: true, logProgress: true },
+        ]) {
+          log.mockClear();
+          dir.mockClear();
+          const cached = fixture.requestCount() > 0;
+          const metrics = {};
+          const result = await sdb
+            .newTable()
+            .loadArray([{ city: "Kyoto" }, { city: "Paris" }, { city: "Auckland" }])
+            .aiRowByRow("city", "country", prompt, {
+              generation: fixture.generation,
+              batchSize: 2,
+              metrics,
+              ...flags,
+            })
+            .getValues("country");
+          expect(result).toEqual(["Japan", "France", "New Zealand"]);
+          expect(fixture.requestCount()).toBe(2);
+          expect(metrics).toMatchObject({
+            totalRequests: cached ? 0 : 2,
+            totalCacheHits: cached ? 2 : 0,
+          });
+
+          const expectedProgress = flags.logProgress ? progress : [];
+          if (!flags.verbose) {
+            expect(log.mock.calls).toEqual(expectedProgress);
+            expect(dir).not.toHaveBeenCalled();
+            continue;
+          }
+          expect(
+            log.mock.calls.filter(([message]) => String(message).startsWith("Processed")),
+          ).toEqual(expectedProgress);
+          expect(dir).toHaveBeenCalledTimes(2);
+          expect(dir.mock.calls[0][0]).toMatchObject({
+            model: fixture.generation.model,
+            response: [{ country: "Japan" }, { country: "France" }],
+            fromCache: cached,
+            promptTokenCount: 1,
+            outputTokenCount: 1,
+            totalTokens: 2,
+          });
+          expect(dir.mock.calls[0][0]).toHaveProperty(
+            cached ? "originalDurationMs" : "durationMs",
+            expect.any(Number),
+          );
+          expect(JSON.stringify([log.mock.calls, dir.mock.calls])).not.toMatch(
+            /fake-key|private thoughts/,
+          );
+        }
+      } finally {
+        dir.mockRestore();
+        log.mockRestore();
+        await sdb.close();
+      }
+    });
+  });
+
   test(`aiRowByRow shared cache contract (${provider})`, async () => {
     if (existsSync("./.journalism-cache")) {
       rmSync("./.journalism-cache", { recursive: true });
@@ -286,6 +361,7 @@ function registerRowProcessingContract(
     const fixture = createFixture();
     await fixture.run(async () => {
       const sdb = new SimpleDB();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       let callbacks = 0;
       let rejectCached = true;
       const rawCountries: string[] = [];
@@ -300,6 +376,7 @@ function registerRowProcessingContract(
               batchSize: 2,
               metrics,
               retry: 1,
+              logProgress: true,
               retryCheck: (error) => error instanceof Error && error.message === "Retry processing",
               processResponse: async (response) => {
                 await Promise.resolve();
@@ -321,6 +398,7 @@ function registerRowProcessingContract(
           ]);
           expect(fixture.requestCount()).toBe(suffix === "recovered" ? 2 : 1);
         }
+        expect(log.mock.calls).toEqual(Array(3).fill(["Processed 1 of 1 requests."]));
         expect(callbacks).toBe(8);
         expect(rawCountries).toEqual(Array(4).fill(["Morocco", "Japan"]).flat());
         expect(metrics).toMatchObject({
@@ -331,6 +409,7 @@ function registerRowProcessingContract(
           totalOutputTokens: 3,
         });
       } finally {
+        log.mockRestore();
         await sdb.close();
       }
     });
@@ -340,6 +419,7 @@ function registerRowProcessingContract(
     const fixture = createFixture();
     await fixture.run(async () => {
       const sdb = new SimpleDB();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       let callbacks = 0;
       const metrics = {};
       try {
@@ -351,6 +431,7 @@ function registerRowProcessingContract(
             batchSize: 2,
             metrics,
             retry: 1,
+            logProgress: true,
             errorColumn: "error",
             processResponse: async () => {
               await Promise.resolve();
@@ -359,6 +440,7 @@ function registerRowProcessingContract(
             },
           })
           .run();
+        expect(log.mock.calls).toEqual([["Processed 1 of 1 requests."]]);
         expect(callbacks).toBe(2);
         expect(fixture.requestCount()).toBe(2);
         expect(metrics).toEqual({
@@ -376,6 +458,7 @@ function registerRowProcessingContract(
           { city: "Paris", country: null, error: "Rejected response" },
         ]);
       } finally {
+        log.mockRestore();
         await sdb.close();
       }
     });

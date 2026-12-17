@@ -200,8 +200,15 @@ export function resolveGenerationProvider(generation?: GenerationOptions): AIPro
   return provider ?? resolveAIProvider();
 }
 
-/** Removes SDA's provider discriminator before calling journalism-ai. */
-export function withoutProvider<T extends { provider?: string }>(options: T): Omit<T, "provider"> {
-  const { provider: _provider, ...providerOptions } = options;
+/** Strip SDA-only options, including logging flags from untyped callers. */
+export function withoutProvider<
+  T extends { provider?: string; verbose?: unknown; logProgress?: unknown },
+>(options: T): Omit<T, "provider" | "verbose" | "logProgress"> {
+  const {
+    provider: _provider,
+    verbose: _verbose,
+    logProgress: _logProgress,
+    ...providerOptions
+  } = options;
   return providerOptions;
 }

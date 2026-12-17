@@ -27,6 +27,8 @@ test("explicit Google and environment defaults use the same backend for dispatch
   await getEmbedding("news");
   const ambient = vi.mocked(getGeminiEmbedding).mock.calls[0][1];
   expect(ambient).not.toHaveProperty("provider");
+  expect(ambient).not.toHaveProperty("verbose");
+  expect(ambient).not.toHaveProperty("logProgress");
   expect(getEmbeddingIdentity({ ...ambient, provider: "gemini" })).toEqual(
     getEmbeddingIdentity(resolveEmbeddingOptions()),
   );
@@ -50,6 +52,8 @@ test("legacy Ollama selection, provider validation and explicit overrides", asyn
   await getEmbedding("news");
   const options = vi.mocked(getOllamaEmbedding).mock.calls[0][1];
   expect(options).not.toHaveProperty("provider");
+  expect(options).not.toHaveProperty("verbose");
+  expect(options).not.toHaveProperty("logProgress");
   expect(options).not.toHaveProperty("apiKey");
   vi.stubEnv("AI_EMBEDDINGS_PROVIDER", "invalid");
   await expect(getEmbedding("news")).rejects.toThrow(/AI_EMBEDDINGS_PROVIDER/);
