@@ -254,6 +254,7 @@ function registerRowProcessingContract(
       try {
         const prompt = "Identify each city's country.";
         const progress = [["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]];
+        let originalDuration: unknown;
         // Keep the prompts identical so changing either flag must reuse both cached batches.
         for (const flags of [
           { verbose: true },
@@ -297,7 +298,11 @@ function registerRowProcessingContract(
             outputTokenCount: 1,
             totalTokens: 2,
           });
-          expect(results[0][0]).toHaveProperty("durationMs", expect.any(Number));
+          const details = results[0][0] as Record<string, unknown>;
+          if (!cached) originalDuration = details.durationMs;
+          expect(details.durationMs).toEqual(expect.any(Number));
+          expect(details.durationMs).toBe(originalDuration);
+          expect(details.cacheDurationMs).toEqual(cached ? expect.any(Number) : null);
           expect(JSON.stringify(log.mock.calls)).not.toContain("fake-key");
         }
       } finally {
