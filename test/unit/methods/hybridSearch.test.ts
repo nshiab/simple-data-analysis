@@ -1381,7 +1381,7 @@ test("hybridSearch reads external lists without changing their type or storing m
   }
 });
 
-test("hybridSearch reuses the selected HNSW index and switches it only when requested", async () => {
+test("hybridSearch keeps and reuses each column's HNSW index when switching vectors", async () => {
   const sdb = new SimpleDB();
   try {
     const client = new FakeOllamaEmbeddingClient("http://indexes.local", [1, 0]);
@@ -1393,11 +1393,14 @@ test("hybridSearch reuses the selected HNSW index and switches it only when requ
       (3, 'missing', NULL, NULL)
     ) t(id, text, firstVector, secondVector)`);
     const run = vi.spyOn(sdb.connection, "run");
-    for (const [embeddingColumn, createIndex, expectedIndex, first] of [
-      ["firstVector", true, "firstVector", 1],
-      ["FIRSTVECTOR", true, "firstVector", 1],
-      ["secondVector", false, "firstVector", 2],
-      ["secondVector", true, "secondVector", 2],
+    const both = ["firstVector", "secondVector"];
+    for (const [embeddingColumn, createIndex, indexedColumns, ranking] of [
+      ["firstVector", true, ["firstVector"], [1, 2]],
+      ["FIRSTVECTOR", true, ["firstVector"], [1, 2]],
+      ["secondVector", false, ["firstVector"], [2, 1]],
+      ["secondVector", true, both, [2, 1]],
+      ["firstVector", true, both, [1, 2]],
+      ["SECONDVECTOR", true, both, [2, 1]],
     ] as const) {
       run.mockClear();
       const result = table.hybridSearch("alpha", "id", "text", 3, {
@@ -1407,11 +1410,12 @@ test("hybridSearch reuses the selected HNSW index and switches it only when requ
         createIndex,
         outputTable: "matches",
       });
-      expect(await result.getValues("id")).toEqual([first, 3 - first]);
-      expect(table.indexes).toMatchObject([{ kind: "vss", column: expectedIndex }]);
+      expect(await result.getValues("id")).toEqual(ranking);
+      expect(table.indexes).toMatchObject(
+        indexedColumns.map((column) => ({ kind: "vss", column })),
+      );
+      expect(run.mock.calls.some(([sql]) => sql.includes("DROP INDEX"))).toBe(false);
       if (createIndex) await expectHnswScan(sdb, run.mock.calls);
-      if (embeddingColumn === "FIRSTVECTOR")
-        expect(run.mock.calls.some(([sql]) => sql.includes("DROP INDEX"))).toBe(false);
       await result.removeTable();
     }
   } finally {

@@ -9,7 +9,6 @@ import {
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
-import embeddingColumnName from "../helpers/embeddingColumnName.ts";
 import { prepareVectorSearch } from "./aiVectorSimilarity.ts";
 
 /**
@@ -206,12 +205,6 @@ async function runHybridSearch(
   const vectorOutput = `_sda_vector_search_results_${searchId}`;
   const search = enableVectorSearch
     ? await prepareVectorSearch(table, types, query, options.embeddingColumn, nbResults, {
-        // Core manages one HNSW index per table. Reuse it only for the selected vector.
-        overwriteIndex: table.indexes.some(
-          (index) =>
-            index.kind === "vss" &&
-            embeddingColumnName([index.column], options.embeddingColumn ?? "") !== index.column,
-        ),
         createIndex: options.createIndex,
         outputTable: vectorOutput,
         embeddings: options.embeddings,
