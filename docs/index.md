@@ -766,9 +766,7 @@ first retrieves relevant rows with
 [`hybridSearch`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#hybridsearch),
 which combines semantic matches from embeddings with
 [`bm25`](https://nshiab.github.io/simple-data-analysis/classes/SimpleTable.html#bm25)
-keyword matches. Specify the existing vector column with `embeddingColumn`.
-Search embeds only the query. The LLM receives the retrieved IDs and text,
-even if the vectors came from a different source such as audio files.
+keyword matches. It then asks the LLM to answer using only those rows.
 
 ```ts
 // Uses both AI provider/model pairs and any required credentials from .env.

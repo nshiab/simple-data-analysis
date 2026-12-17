@@ -35,7 +35,7 @@ The text for which to generate an embedding and find similar content.
 
 `string`
 
-The name of the column containing the embeddings to be used for the similarity search.
+The column of numeric lists or arrays containing the stored embeddings.
 
 ### nbResults
 
@@ -51,7 +51,7 @@ An optional object with configuration options:
 
 `boolean`
 
-If `true`, an HNSW index will be created on the embeddings column. Defaults to `false`.
+If `true`, creates an HNSW index on the embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
 
 #### efConstruction?
 
@@ -87,7 +87,7 @@ A threshold between 0.0 and 1.0 to filter out results that are not similar enoug
 
 `string`
 
-The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
+The name of the table that receives the results. By default, the results replace the source table.
 
 #### overwriteIndex?
 

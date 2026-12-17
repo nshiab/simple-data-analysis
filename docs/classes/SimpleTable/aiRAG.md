@@ -8,13 +8,12 @@
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1150](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1150)
+Defined in: [src/class/SimpleTable.ts:1149](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1149)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
-Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
-
-Retrieval embeds only the query. Use the same embedding model that created the stored vectors. Rows with null vectors remain eligible for BM25 only. Set `vectorSearch: false` to skip query embedding entirely.
+Vector search embeds only the query. Set `embeddingColumn` to an existing vector column and use the same model that created it.
+Use [hybridSearch()](hybridSearch.md) to retrieve the matching rows without generating an answer.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
 
@@ -96,7 +95,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
 
 #### efConstruction?
 
@@ -114,7 +113,7 @@ The number of candidates considered during HNSW search. Higher values can improv
 
 `string`
 
-Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
+Existing vector column. Required unless `vectorSearch` is `false`.
 
 #### embeddings?
 
