@@ -15,7 +15,7 @@ This method is useful for semantic search and text similarity tasks, computing c
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
 
-Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors. SDA checks fixed array lengths before index creation. DuckDB checks variable-length lists during search. Matching dimensions alone do not guarantee compatible models.
+Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors.
 
 The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.
@@ -99,7 +99,7 @@ If `true` and `createIndex` is `true`, drops and recreates the VSS index even if
 
 `string` \| `boolean`
 
-An unused name for cosine similarity scores, or `true` for `similarity`. Omit it or pass `false` to skip scores. Existing names are rejected even with `outputTable`.
+Column name for cosine similarity scores. Pass `true` to use `similarity`. Omit it or pass `false` to skip scores.
 
 #### verbose?
 

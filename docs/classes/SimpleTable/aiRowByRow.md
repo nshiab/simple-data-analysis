@@ -52,7 +52,7 @@ The name of an input column or an array of input column names.
 
 `string` \| `string`[]
 
-One or more new column names for the AI's response. Each name must be unused and distinct from `errorColumn`.
+The name of the new column (or an array of column names) where the AI's response will be stored.
 
 ### prompt
 
@@ -80,7 +80,7 @@ The number of concurrent requests to send. Defaults to `1`.
 
 `string`
 
-A new column for per-row error messages. When omitted, a failed batch throws.
+The optional column where per-row error messages are stored. When omitted, a failed batch throws.
 
 #### extraInstructions?
 

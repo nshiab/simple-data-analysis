@@ -28,7 +28,7 @@ On a cache hit, `durationMs` and `estimatedCost` describe the original request. 
 
 `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table [cache()](cache.md) hit skips processing and leaves metrics unchanged.
 
-To reuse an embedding or error column name, remove the previous column with [removeColumns()](removeColumns.md) first. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
+Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
 Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before adding the new column. Uncaught generation or staging failures leave the original table data unchanged.
 
@@ -86,7 +86,7 @@ Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` 
 
 `string`
 
-A new column for terminal request errors. Failed embeddings are `NULL` and successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
+Column for per-row error messages. Failed rows have a `NULL` embedding. Without this option, a failed request throws.
 
 #### file?
 

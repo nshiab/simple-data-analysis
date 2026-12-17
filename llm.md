@@ -1618,7 +1618,7 @@ On a cache hit, `durationMs` and `estimatedCost` describe the original request. 
 
 `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table [cache()](#cache) hit skips processing and leaves metrics unchanged.
 
-To reuse an embedding or error column name, remove the previous column with [removeColumns()](#removecolumns) first. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
+Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
 
 Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before adding the new column. Uncaught generation or staging failures leave the original table data unchanged.
 
@@ -1676,7 +1676,7 @@ Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` 
 
 `string`
 
-A new column for terminal request errors. Failed embeddings are `NULL` and successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
+Column for per-row error messages. Failed rows have a `NULL` embedding. Without this option, a failed request throws.
 
 ###### file?
 
@@ -2115,7 +2115,7 @@ A threshold to filter BM25 results. Only rows with a BM25 score above this value
 
 `string`
 
-An unused name for BM25 scores in the intermediate search results.
+The name of an optional BM25 score column in the intermediate search results.
 
 ###### conjunctive?
 
@@ -2239,7 +2239,7 @@ If `true`, includes vector similarity search in the hybrid search. Defaults to `
 
 `string`
 
-An unused name for vector similarity scores in the intermediate search results.
+The name of an optional vector similarity score column in the intermediate search results.
 
 ###### verbose?
 
@@ -2353,7 +2353,7 @@ The name of an input column or an array of input column names.
 
 `string` \| `string`[]
 
-One or more new column names for the AI's response. Each name must be unused and distinct from `errorColumn`.
+The name of the new column (or an array of column names) where the AI's response will be stored.
 
 ###### prompt
 
@@ -2381,7 +2381,7 @@ The number of concurrent requests to send. Defaults to `1`.
 
 `string`
 
-A new column for per-row error messages. When omitted, a failed batch throws.
+The optional column where per-row error messages are stored. When omitted, a failed batch throws.
 
 ###### extraInstructions?
 
@@ -2729,7 +2729,7 @@ This method is useful for semantic search and text similarity tasks, computing c
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
 
-Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors. SDA checks fixed array lengths before index creation. DuckDB checks variable-length lists during search. Matching dimensions alone do not guarantee compatible models.
+Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors.
 
 The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](#cache). This stores the table in `.sda-cache`.
@@ -2813,7 +2813,7 @@ If `true` and `createIndex` is `true`, drops and recreates the VSS index even if
 
 `string` \| `boolean`
 
-An unused name for cosine similarity scores, or `true` for `similarity`. Omit it or pass `false` to skip scores. Existing names are rejected even with `outputTable`.
+Column name for cosine similarity scores. Pass `true` to use `similarity`. Omit it or pass `false` to skip scores.
 
 ###### verbose?
 
@@ -2951,7 +2951,7 @@ A threshold to filter BM25 results. Only rows with a BM25 score above this value
 
 `string`
 
-An unused name for BM25 scores. Rows outside the BM25 results receive `NULL`.
+Adds a column with this name containing the BM25 scores. Rows outside the BM25 results receive `NULL`.
 
 ###### conjunctive?
 
@@ -3087,7 +3087,7 @@ If `true`, includes vector similarity search in the hybrid search. Defaults to `
 
 `string`
 
-An unused name for vector similarity scores. Rows outside the vector results receive `NULL`.
+Adds a column with this name containing the vector similarity scores. Rows outside the vector results receive `NULL`.
 
 ###### verbose?
 

@@ -78,7 +78,7 @@ A threshold to filter BM25 results. Only rows with a BM25 score above this value
 
 `string`
 
-An unused name for BM25 scores. Rows outside the BM25 results receive `NULL`.
+Adds a column with this name containing the BM25 scores. Rows outside the BM25 results receive `NULL`.
 
 #### conjunctive?
 
@@ -214,7 +214,7 @@ If `true`, includes vector similarity search in the hybrid search. Defaults to `
 
 `string`
 
-An unused name for vector similarity scores. Rows outside the vector results receive `NULL`.
+Adds a column with this name containing the vector similarity scores. Rows outside the vector results receive `NULL`.
 
 #### verbose?
 
