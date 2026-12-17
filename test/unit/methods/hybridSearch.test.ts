@@ -72,6 +72,65 @@ for (const name of ["ranking_probe", "ranking$probe", "Ranking_Épreuve"]) {
   }
 }
 
+test.each([false, true])(
+  "hybridSearch preserves user tables named like search results (registered %s)",
+  async (registered) => {
+    const sdb = new SimpleDB();
+    try {
+      const names = ["items_vector_search_results", "items_bm25_search_results"];
+      for (const name of names) {
+        await sdb.customQuery(`CREATE TABLE ${name} AS SELECT '${name}' AS marker`);
+        if (registered) await sdb.getTable(name);
+      }
+      const table = sdb.newTable("items").loadArray([{ id: 1, text: "alpha", vector: [1, 0] }], {
+        columnTypes: { vector: "FLOAT[2]" },
+      });
+      const hits = table.hybridSearch("alpha", "id", "text", 1, {
+        embeddingColumn: "vector",
+        embeddings: {
+          ...ollamaEmbeddings,
+          model: "test",
+          ollama: new FakeOllamaEmbeddingClient("http://search.local", [1, 0]),
+        },
+      });
+      expect(await hits.getValues("id")).toEqual([1]);
+      for (const name of names) {
+        const existing = await sdb.getTable(name);
+        expect(await existing.getData()).toEqual([{ marker: name }]);
+      }
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("hybridSearch returns finite and NaN vector scores together", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items").loadArray(
+      [
+        { id: 1, vector: [1, 0] },
+        { id: 2, vector: [0, 0] },
+      ],
+      { columnTypes: { vector: "FLOAT[2]" } },
+    );
+    const hits = table.hybridSearch("alpha", "id", "text", 2, {
+      embeddingColumn: "vector",
+      bm25: false,
+      vectorSimilarityColumn: "similarity",
+      embeddings: {
+        ...ollamaEmbeddings,
+        model: "test",
+        ollama: new FakeOllamaEmbeddingClient("http://search.local", [1, 0]),
+      },
+    });
+    expect(await hits.getValues("similarity")).toEqual([1, "NaN"]);
+    expect((await hits.getTypes()).similarity).toBe("DOUBLE");
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("hybridSearch runs vector-only searches without loading VSS or FTS", async () => {
   const sdb = new SimpleDB();
   try {

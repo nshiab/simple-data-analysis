@@ -193,10 +193,6 @@ async function runAIEmbeddings(
     { batchSize: 1000 },
   );
 
-  // Removing a vector drops its physical index but can leave a cached definition.
-  simpleTable.indexes = simpleTable.indexes.filter(
-    (index) => index.kind !== "vss" || Object.hasOwn(types, index.column),
-  );
   if (options.createIndex) {
     simpleTable.createVssIndex(newColumn, {
       overwrite: options.overwriteIndex,

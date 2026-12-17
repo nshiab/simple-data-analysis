@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
 import {
@@ -202,7 +203,8 @@ async function runHybridSearch(
   }
 
   if (options.verbose && enableVectorSearch) times.embeddingStart = Date.now();
-  const vectorOutput = `${table.name}_vector_search_results`;
+  const searchId = randomUUID().replaceAll("-", "");
+  const vectorOutput = `_sda_vector_search_results_${searchId}`;
   const search = enableVectorSearch
     ? await prepareVectorSearch(table, types, query, options.embeddingColumn, nbResults, {
         // Core manages one HNSW index per table. Reuse it only for the selected vector.
@@ -249,7 +251,7 @@ async function runHybridSearch(
       k: options.k,
       b: options.b,
       conjunctive: options.conjunctive,
-      outputTable: `${table.name}_bm25_search_results`,
+      outputTable: `_sda_bm25_search_results_${searchId}`,
       verbose: options.verbose,
       minScore: options.bm25MinScore,
       scoreColumn: options.bm25ScoreColumn,
@@ -343,7 +345,7 @@ async function runHybridSearch(
     return new Map(rows.map((row) => [row[idColumn], row[name]]));
   });
   const scoreProjection = scoreColumns
-    .map((name, index) => `, round(ranked.score_${index}::DOUBLE, 4) AS ${quoteIdentifier(name)}`)
+    .map((name, index) => `, round(ranked.score_${index}, 4) AS ${quoteIdentifier(name)}`)
     .join("");
   const destination = quoteIdentifier(options.outputTable ?? table.name);
   const source = quoteIdentifier(table.name);
@@ -364,7 +366,8 @@ async function runHybridSearch(
           `(${[
             parseValue(id),
             ordinal,
-            ...scores.map((score) => parseValue(score.get(id) ?? null)),
+            // Type each score before VALUES combines numbers and 'NaN'.
+            ...scores.map((score) => `${parseValue(score.get(id) ?? null)}::DOUBLE`),
           ].join(", ")})`,
       )
       .join(", ");

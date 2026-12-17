@@ -353,6 +353,31 @@ test("a renamed vector uses the selected column even if a legacy metadata table 
   }
 });
 
+test("aiEmbeddings preserves a VSS definition created with different column casing", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("mixed_case_index")
+      .loadArray([{ text: "alpha", vector: [1, 0] }], { columnTypes: { vector: "FLOAT[2]" } })
+      .createVssIndex("VECTOR");
+    await table
+      .aiEmbeddings("text", "other_vector", {
+        embeddings: {
+          provider: "ollama",
+          model: "model-a",
+          ollama: new FakeOllamaEmbeddingClient("http://mixed-case.local:11434", [0, 1]),
+          cache: false,
+        },
+      })
+      .run();
+
+    expect(table.indexes).toMatchObject([{ kind: "vss", column: "VECTOR" }]);
+    expect(await table.getValues("other_vector")).toEqual([[0, 1]]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("stale VSS cleanup preserves unrelated structured index definitions", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("mixed_indexes");
