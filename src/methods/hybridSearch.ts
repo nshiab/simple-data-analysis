@@ -53,7 +53,7 @@ export type HybridSearchOptions = {
   embeddingColumn?: string;
   /** Options used to embed the query. */
   embeddings?: EmbeddingOptions;
-  /** Logs search progress, results, and timing information when enabled. */
+  /** Logs embedding metadata, search result IDs and timing information when enabled. */
   verbose?: boolean;
   /** Creates an HNSW index when vector search is enabled. BM25 manages its FTS index automatically. */
   createIndex?: boolean;
@@ -146,7 +146,7 @@ export default function hybridSearch(
       outputTable: options.outputTable,
     },
     execute: async () => {
-      await runHybridSearch(table, query, idColumn, textColumn, nbResults, options, outputTable);
+      await runHybridSearch(table, query, idColumn, textColumn, nbResults, options);
       if (!options.forRAG) await copyEmbeddingMetadata(table, outputTable);
     },
   });
@@ -160,7 +160,6 @@ async function runHybridSearch(
   textColumn: string,
   nbResults: number,
   options: HybridSearchOptions & { forRAG?: boolean },
-  outputTableInstance: SimpleTable,
 ): Promise<void> {
   const enableVectorSearch = options.vectorSearch !== false;
   const enableBm25 = options.bm25 !== false;
@@ -382,8 +381,6 @@ async function runHybridSearch(
     );
   }
   if (options.verbose) {
-    await outputTableInstance.log("all");
-
     const logParts = [`\nHybrid search times:`];
 
     if (enableVectorSearch) {

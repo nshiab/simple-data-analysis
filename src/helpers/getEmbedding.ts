@@ -10,19 +10,19 @@ export default async function getEmbedding(
   input: string,
   options: {
     embeddings?: EmbeddingOptions;
+    verbose?: boolean;
     metrics?: AIMetrics;
     file?: ReturnType<typeof resolveAIFile>;
     scheduleRequest?: ScheduleAIRequest;
   } = {},
 ) {
-  const { provider, model, cache, verbose, beforeRequest, ...settings } = resolveEmbeddingOptions(
+  const { provider, model, cache, beforeRequest, ...settings } = resolveEmbeddingOptions(
     options.embeddings,
   );
   const { metrics } = options;
   const common = {
     model,
     cache,
-    verbose,
     beforeRequest: beforeAIRequest(metrics, beforeRequest, options.scheduleRequest),
   };
   const file = options.file;
@@ -49,5 +49,9 @@ export default async function getEmbedding(
     });
   }
   if (metrics) recordAIUsage(metrics, result);
+  if (options.verbose) {
+    const { embedding, ...details } = result;
+    console.log({ ...details, dimensions: embedding.length });
+  }
   return result;
 }

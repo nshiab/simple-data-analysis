@@ -34,10 +34,11 @@ const vertex = {
 
 type Credentials = NonNullable<Parameters<typeof askGemini>[1]>["credentials"];
 
-function generationResult(response: unknown): Awaited<ReturnType<typeof askGemini>> {
+function generationResult(response: unknown) {
   return {
     response,
     fromCache: false,
+    cacheDurationMs: null,
     prompt: "",
     systemPrompt: null,
     webSearch: false,
@@ -71,6 +72,7 @@ function mockEmbeddings(): void {
       embedding: text === "query" || text === closer ? [1, 0] : [0, 1],
       model: "mock-model",
       fromCache: false,
+      cacheDurationMs: null,
       durationMs: 1,
       promptTokenCount: 1,
       totalTokens: 1,

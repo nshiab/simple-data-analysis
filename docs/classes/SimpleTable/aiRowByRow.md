@@ -8,7 +8,7 @@
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:286](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L286)
+Defined in: src/class/SimpleTable.ts:287
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -113,7 +113,7 @@ Optional Gemini or Ollama generation configuration. Use `generation.files` for a
 
 `boolean`
 
-If `true`, logs request-pool progress. Defaults to `false`.
+Count completed batches, including cache hits and failures. Retries count once. Defaults to `false`.
 
 #### metrics?
 
@@ -256,7 +256,7 @@ A function that receives an error and returns whether it should be retried. Defa
 
 `boolean`
 
-If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
+Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
 
 ## Returns
 
@@ -304,7 +304,8 @@ await sdb
     errorColumn: "error", // Store failed rows instead of throwing
     retry: 3, // Retry the batch up to 3 times on failure
     rateLimitPerMinute: 15, // Limit requests to 15 per minute
-    verbose: true, // Log detailed information
+    logProgress: true, // Count completed batches
+    verbose: true, // Show the prompts and results
   })
   .log();
 

@@ -6,11 +6,7 @@ import resolveAIFile, { validateAIFile } from "../helpers/resolveAIFile.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 import ensureEmbeddingColumn, { embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
-import {
-  formatNumber,
-  queueAsyncBarrier,
-  updateColumnsWithJS,
-} from "@nshiab/simple-data-analysis-core/helpers";
+import { queueAsyncBarrier, updateColumnsWithJS } from "@nshiab/simple-data-analysis-core/helpers";
 
 /**
  * Options for generating an embedding column.
@@ -68,7 +64,7 @@ export type AIEmbeddingsOptions = {
    * ```
    */
   logProgress?: boolean;
-  /** Logs embedding progress and index creation when enabled. */
+  /** Logs embedding metadata, dimensions and index creation when enabled. */
   verbose?: boolean;
   /** Maximum provider request starts per minute. Cache hits bypass pacing. */
   rateLimitPerMinute?: number;
@@ -151,30 +147,21 @@ async function generateEmbeddingColumn(
   const concurrency = options.concurrency ?? 1;
   const total = await simpleTable.getRowCount();
   const state = { nextRequestStart: 0, completed: 0, total };
-  let processed = 0;
-  if (options.verbose) console.log("\naiEmbeddings()");
   await updateColumnsWithJS(
     simpleTable,
     [column],
     options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn],
     async (rows) => {
-      const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
+      const tasks = rows.map((row) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
         if (typeof text !== "string") {
           throw new Error(
             `The column "${column}" must be a string. Found ${String(text)} instead.`,
           );
         }
-        if (options.verbose) {
-          console.log(
-            `Processing row ${processed + i + 1} of ${total}... (${formatNumber(
-              ((processed + i + 1) / total) * 100,
-              { significantDigits: 3, suffix: "%" },
-            )})`,
-          );
-        }
         const result = await getEmbedding(text, {
           embeddings: options.embeddings,
+          verbose: options.verbose,
           metrics,
           file: options.file ? resolveAIFile(text, options.file) : undefined,
           scheduleRequest,
@@ -193,7 +180,6 @@ async function generateEmbeddingColumn(
             : 60_000 / options.rateLimitPerMinute,
         state,
       });
-      processed += rows.length;
       return results.map((vector, i) => {
         if (vector !== undefined) {
           return {

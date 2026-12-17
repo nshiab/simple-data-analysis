@@ -18,8 +18,6 @@ export type AIQueryOptions = {
   extraInstructions?: string;
   /** Model options; SDA owns the response schema and SQL handling. */
   generation?: NonNullable<Parameters<SimpleTable["aiQuery"]>[1]>["generation"];
-  /** Includes model thoughts in verbose logs when the provider returns them. */
-  includeThoughts?: boolean;
   /** Writes results to a new table instead of replacing the current table. */
   outputTable?: string;
   /** Logs the request and provider response when enabled. */
@@ -61,10 +59,6 @@ async function runAIQuery(
     options.extraInstructions ? `\n${options.extraInstructions}` : ""
   }`;
 
-  if (options.verbose) {
-    console.log("\naiQuery()");
-  }
-
   const [{ object, string, toJSONSchema }, { default: askAI }] = await Promise.all([
     import("zod"),
     import("../helpers/askAI.ts"),
@@ -75,7 +69,6 @@ async function runAIQuery(
   const answer = await askAI<{ query: string }>(p, {
     generation: { ...options.generation, processResponse: undefined },
     verbose: options.verbose,
-    includeThoughts: options.includeThoughts,
     schemaJson,
   });
   const query = answer.query;

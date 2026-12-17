@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1443](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1443)
+Defined in: src/class/SimpleTable.ts:1428
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -47,12 +47,6 @@ Additional instructions to append to the prompt, providing more context or guida
 
 Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
 
-#### includeThoughts?
-
-`boolean`
-
-If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
-
 #### outputTable?
 
 `string`
@@ -63,7 +57,7 @@ The name of a new table where the results will be stored. If not provided, the c
 
 `boolean`
 
-If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
+Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
 
 ## Returns
 

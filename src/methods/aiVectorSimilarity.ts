@@ -159,7 +159,10 @@ export async function prepareVectorSearch(
     );
   }
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
-  const { embedding: textEmbedding } = await getEmbedding(text, { embeddings: options.embeddings });
+  const { embedding: textEmbedding } = await getEmbedding(text, {
+    embeddings: options.embeddings,
+    verbose: options.verbose,
+  });
 
   if (dimensions !== textEmbedding.length) {
     throw new Error(

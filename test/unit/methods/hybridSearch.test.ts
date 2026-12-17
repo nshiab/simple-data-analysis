@@ -72,6 +72,34 @@ for (const name of ["ranking_probe", "ranking$probe", "Ranking_Épreuve"]) {
   }
 }
 
+test("hybridSearch logs row and query dimensions but only counts stored-row requests", async () => {
+  const sdb = new SimpleDB();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const client = new FakeOllamaEmbeddingClient("http://logging.local:11434", [31415, 27182]);
+    const table = sdb.newTable().loadArray([{ id: 1, text: "private document" }]);
+    const embeddings = { ...ollamaEmbeddings, model: "logging-test", ollama: client };
+    const result = table
+      .aiEmbeddings("text", "vector", { embeddings, logProgress: true, verbose: true })
+      .hybridSearch("query", "id", "text", 1, {
+        bm25: false,
+        verbose: true,
+        embeddingColumn: "vector",
+        embeddings,
+      });
+    expect(await result.getValues("id")).toEqual([1]);
+    expect(client.requests).toBe(2);
+    const details = log.mock.calls.filter(([value]) => typeof value === "object");
+    expect(details).toMatchObject([[{ dimensions: 2 }], [{ dimensions: 2 }]]);
+    const progress = log.mock.calls.filter(([value]) => String(value).startsWith("Processed"));
+    expect(progress).toEqual([["Processed 1 of 1 requests."]]);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/31415|27182|private document/);
+  } finally {
+    log.mockRestore();
+    await sdb.close();
+  }
+});
+
 test("hybridSearch runs vector-only searches without loading VSS or FTS", async () => {
   const sdb = new SimpleDB();
   try {

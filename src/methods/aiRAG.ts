@@ -23,8 +23,6 @@ import {
 export type AIRAGOptions = Omit<HybridSearchOptions, "outputTable" | "times"> & {
   /** Generation options excluding `schemaJson`, because `aiRAG` returns text. */
   generation?: UnstructuredGenerationOptions;
-  /** Includes model thoughts in verbose logs when the provider returns them. */
-  includeThoughts?: boolean;
   /** Mutable aggregate request metrics updated after the final provider response. */
   metrics?: AIRequestMetrics;
 };
@@ -37,7 +35,7 @@ export default async function aiRAG(
   nbResults: number,
   options: AIRAGOptions = {},
 ) {
-  const { generation, includeThoughts, metrics, ...searchOptions } = snapshotAIOptions(options);
+  const { generation, metrics, ...searchOptions } = snapshotAIOptions(options);
   const times = {
     start: Date.now(),
     embeddingStart: 0,
@@ -105,7 +103,6 @@ Rules of Engagement:
 - Ambiguity & Contradiction: If sources conflict, present both views clearly. If the data is incomplete, state what is known and explicitly identify what is missing.
 - Groundedness: If the provided data does not contain the answer, your only response must be: "I do not have data to answer this question." Do not use outside knowledge.`,
       verbose: searchOptions.verbose,
-      includeThoughts,
       ragMetrics: metrics,
     },
   )) as string;
