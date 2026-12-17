@@ -1,6 +1,7 @@
 import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
 import type { SimpleTable } from "../index.ts";
 import {
+  assertNewColumns,
   mergeOptions,
   queryDB,
   queueAsyncBarrier,
@@ -8,7 +9,7 @@ import {
 } from "@nshiab/simple-data-analysis-core/helpers";
 import {
   checkEmbeddingIdentity,
-  copyEmbeddingMetadata,
+  retainEmbeddingMetadata,
   embeddingColumnName,
 } from "../helpers/ensureEmbeddingColumn.ts";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
@@ -61,16 +62,27 @@ export default function aiVectorSimilarity(
     method: "aiVectorSimilarity()",
     parameters: { text, column, nbResults, outputTable: options.outputTable },
     execute: async () => {
-      const search = await prepareVectorSearch(
-        simpleTable,
-        await simpleTable.getTypes(),
-        text,
-        column,
-        nbResults,
-        options,
-      );
+      const types = await simpleTable.getTypes();
+      const similarityColumn =
+        options.similarityColumn === true
+          ? "similarity"
+          : options.similarityColumn === false
+            ? undefined
+            : options.similarityColumn;
+      if (similarityColumn !== undefined) {
+        if (typeof similarityColumn !== "string") {
+          throw new Error("aiVectorSimilarity() similarityColumn must be a string or boolean.");
+        }
+        assertNewColumns(types, [similarityColumn], "aiVectorSimilarity()");
+      }
+      const search = await prepareVectorSearch(simpleTable, types, text, column, nbResults, {
+        ...options,
+        similarityColumn,
+      });
       await search();
-      await copyEmbeddingMetadata(simpleTable, outputTable);
+      if (outputTable !== simpleTable || similarityColumn !== undefined) {
+        await retainEmbeddingMetadata(simpleTable, types, outputTable);
+      }
     },
   });
   return outputTable;
@@ -83,7 +95,7 @@ export async function prepareVectorSearch(
   text: string,
   requested: string | undefined,
   nbResults: number,
-  options: AIVectorSimilarityOptions,
+  options: AIVectorSimilarityOptions & { similarityColumn?: string },
 ) {
   if (typeof requested !== "string" || !requested || requested.includes("\0")) {
     throw new Error(
@@ -97,37 +109,6 @@ export async function prepareVectorSearch(
       `Embedding column ${name} does not exist. Create it with aiEmbeddings() before searching.`,
     );
   }
-  const similarityColumn =
-    options.similarityColumn === true
-      ? "similarity"
-      : options.similarityColumn === false
-        ? undefined
-        : options.similarityColumn;
-  if (similarityColumn !== undefined) {
-    if (
-      typeof similarityColumn !== "string" ||
-      similarityColumn.length === 0 ||
-      similarityColumn.includes("\0")
-    ) {
-      throw new Error(
-        "aiVectorSimilarity() output column names must be nonempty strings without null characters.",
-      );
-    }
-    // DuckDB folds ASCII letters only, including in quoted identifiers.
-    const folded = similarityColumn.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-    if (
-      Object.keys(types).some(
-        (name) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) === folded,
-      )
-    ) {
-      throw new Error(
-        `aiVectorSimilarity() cannot create ${quoteIdentifier(
-          similarityColumn,
-        )} because that column already exists. Remove it first or choose a different name.`,
-      );
-    }
-  }
-
   const type = types[column];
   const vectorType =
     /^(?:FLOAT|DOUBLE|U?(?:TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT)|DECIMAL\(\d+,\d+\))\[(\d*)\]$/.exec(
@@ -195,6 +176,7 @@ export async function prepareVectorSearch(
     ${thresholdClause}
     ORDER BY ${distanceFunction} ASC
     LIMIT ${nbResults}`;
+  const { similarityColumn } = options;
   const search =
     similarityColumn === undefined
       ? nearest

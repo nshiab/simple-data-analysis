@@ -994,31 +994,66 @@ test("hybridSearch preserves fusion tie order independently of score columns", a
   }
 });
 
-test("hybridSearch rejects score column collisions", async () => {
-  for (const names of [
-    { vectorSimilarityColumn: "text" },
-    { bm25ScoreColumn: "score", vectorSimilarityColumn: "score" },
-  ]) {
-    const sdb = new SimpleDB();
-    try {
-      const table = sdb.newTable("score_collision");
-      await table.loadArray([{ id: 1, text: "zebra" }]).run();
-      await assertRejects(
-        async () => {
-          await table
-            .hybridSearch("nonexistent", "id", "text", 2, {
-              vectorSearch: false,
-              outputTable: "collision_result",
-              ...names,
-            })
-            .run();
-        },
-        Error,
-        "already exists",
-      );
-    } finally {
-      await sdb.close();
+test("hybridSearch checks both scores before embedding, indexing or writing a named table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const client = new FakeOllamaEmbeddingClient("http://scores.local", [1, 0]);
+    await sdb.customQuery("CREATE TABLE hits AS SELECT 42 AS marker");
+    const table = sdb
+      .newTable("items")
+      .loadArray([{ id: 1, text: "zebra", vector: [1, 0], value: 3 }], {
+        columnTypes: { vector: "FLOAT[2]" },
+      })
+      .renameColumns({ value: "Quality" });
+    for (const [options, error] of [
+      [
+        { bm25ScoreColumn: "QUALITY", outputTable: "hits" },
+        /hybridSearch\(\).*"QUALITY".*removeColumns/,
+      ],
+      [{ bm25ScoreColumn: "vector", bm25: false }, /"vector".*already exists/],
+      [{ vectorSimilarityColumn: "TEXT", vectorSearch: false }, /"TEXT".*already exists/],
+      [
+        { bm25ScoreColumn: "Score", vectorSimilarityColumn: "score" },
+        /"score".*"Score".*same column/,
+      ],
+      [{ bm25ScoreColumn: "" }, /invalid column name/],
+      [{ vectorSimilarityColumn: "bad\0name" }, /invalid column name/],
+    ] as const) {
+      await expect(
+        table
+          .hybridSearch("zebra", "id", "text", 1, {
+            embeddingColumn: "vector",
+            embeddings: { ...ollamaEmbeddings, model: "test", ollama: client },
+            createIndex: true,
+            ...options,
+          })
+          .run(),
+      ).rejects.toThrow(error);
     }
+    expect(client.requests).toBe(0);
+    expect(table.indexes).toEqual([]);
+    expect(await sdb.customQuery("SELECT * FROM hits", { returnData: true })).toEqual([
+      { marker: 42 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("BM25 ranks by relevance while preserving an unrelated score field", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items").loadArray([
+      { id: 1, text: "orange", score: 99 },
+      { id: 2, text: "apple", score: 1 },
+    ]);
+    const hits = table.hybridSearch("apple", "id", "text", 1, {
+      vectorSearch: false,
+      outputTable: "hits",
+    });
+    expect(await hits.getData()).toEqual([{ id: 2, text: "apple", score: 1 }]);
+  } finally {
+    await sdb.close();
   }
 });
 
@@ -1044,6 +1079,7 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
           .run();
       }
       const before = client.requests;
+      if (mode === "regenerated") table.removeColumns("text_embeddings");
       if (mode === "generated" || mode === "regenerated") {
         await table.aiEmbeddings("text", "text_embeddings", { embeddings }).run();
       }

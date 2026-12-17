@@ -176,7 +176,10 @@ test("aiRAG requires explicit re-embedding after a model change and preserves ge
   expect(changedClient.requests).toBe(0);
   expect(chat).not.toHaveBeenCalled();
   expect(sdb.getTables().map(({ name }) => name)).toEqual(["rag_provenance"]);
-  await table.aiEmbeddings("text", "text_embeddings", { embeddings: options.embeddings }).run();
+  await table
+    .removeColumns("text_embeddings")
+    .aiEmbeddings("text", "text_embeddings", { embeddings: options.embeddings })
+    .run();
   expect(changedClient.requests).toBe(2);
   const response = await table.aiRAG("alpha", "id", "text", 1, options);
   expect(changedClient.requests).toEqual(3);
@@ -295,6 +298,7 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
           .run();
       }
       const before = client.requests;
+      if (mode === "regenerated") table.removeColumns("text_embeddings");
       if (mode === "generated" || mode === "regenerated") {
         await table.aiEmbeddings("text", "text_embeddings", { embeddings }).run();
       }
@@ -466,6 +470,38 @@ test("audio vectors and transcript keywords retrieve different clips and ground 
     expect(message?.content).not.toMatch(/\.wav|audioVector|transcript_embeddings/);
     expect(message?.images).toBeUndefined();
     expect(await clips.getValues("audioVector")).toEqual([[1, 0], null]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRAG rejects conflicting scores and missing vectors before retrieval or generation", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("clips").loadArray([{ id: 1, text: "apple", vector: [1, 0] }], {
+      columnTypes: { vector: "FLOAT[2]" },
+    });
+    const client = new FakeOllamaEmbeddingClient("http://scores.local", [1, 0]);
+    const answer = createGenerationClient(() => "unexpected");
+    for (const [options, error] of [
+      [
+        { embeddingColumn: "vector", bm25ScoreColumn: "VECTOR" },
+        /aiRAG\(\).*"VECTOR".*removeColumns/,
+      ],
+      [{ embeddingColumn: "missing" }, /"missing".*aiEmbeddings/],
+    ] as const) {
+      await expect(
+        table.aiRAG("query", "id", "text", 1, {
+          ...options,
+          embeddings: { provider: "ollama", model: "test", ollama: client, cache: false },
+          generation: { provider: "ollama", model: "answer", ollama: answer.ollama, cache: false },
+        }),
+      ).rejects.toThrow(error);
+    }
+    expect(client.requests).toBe(0);
+    expect(answer.requests).toEqual([]);
+    expect(table.indexes).toEqual([]);
+    expect(sdb.getTables().map(({ name }) => name)).toEqual(["clips"]);
   } finally {
     await sdb.close();
   }

@@ -23,14 +23,14 @@ import toGeoDatawrapper from "../methods/toGeoDatawrapper.ts";
 
 /**
  * Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
- * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/docs/classes/SimpleTable.md) class
+ * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/docs/classes/SimpleTable.md) class
  * from [`simple-data-analysis-core`](https://github.com/nshiab/simple-data-analysis-core) to include
  * additional AI, Google Sheets, and charting methods.
  * Integration dependencies load only when their operations execute, and are reused
  * by subsequent calls. Core-only pipelines do not load these dependencies.
  *
  * All core methods are available on this class.
- * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/docs/classes/SimpleTable.md)
+ * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/docs/classes/SimpleTable.md)
  * for inherited methods such as `loadData()`, `filter()`, and `log()`.
  *
  * @example
@@ -266,12 +266,12 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @param columns - The name of an input column or an array of input column names.
-   * @param newColumn - The name of the new column (or an array of column names) where the AI's response will be stored.
+   * @param newColumn - One or more new column names for the AI's response. Each name must be unused and distinct from `errorColumn`.
    * @param prompt - The input string to guide the AI's response.
    * @param options - Configuration options for the AI request.
    * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
-   * @param options.errorColumn - The optional column where per-row error messages are stored. When omitted, a failed batch throws.
+   * @param options.errorColumn - A new column for per-row error messages. When omitted, a failed batch throws.
    * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
@@ -424,9 +424,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
-   * When refreshing an existing embedding column, SDA drops managed VSS indexes on the table. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
+   * To reuse an embedding or error column name, remove the previous column with {@link SimpleTable.removeColumns | removeColumns()} first. Set `createIndex` to `true` to build an HNSW index on the generated column using the [duckdb-vss extension](https://github.com/duckdb/duckdb-vss) and speed up `aiVectorSimilarity`.
    *
-   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before replacing the output column, including when dimensions change. Uncaught generation or staging failures leave the original table data unchanged.
+   * Input text or paths, generated vectors, and any saved errors pass through JavaScript. Unrelated SQL values and types remain in DuckDB. Vectors are staged in bounded batches before adding the new column. Uncaught generation or staging failures leave the original table data unchanged.
    *
    * The work is queued and runs in chain order at the next awaited observer or `run()` call.
    *
@@ -517,7 +517,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Must be positive and finite. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
-   * @param options.errorColumn - Column receiving terminal request errors instead of throwing. Failed embeddings are `NULL`; successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
+   * @param options.errorColumn - A new column for terminal request errors. Failed embeddings are `NULL` and successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - Optional synchronous or asynchronous predicate that decides whether a failed request may be retried while attempts remain. Defaults to `undefined`.
    * @param options.logProgress - If `true`, logs request-task completion counts across transfer batches. Defaults to `false`.
@@ -739,7 +739,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param nbResults - The maximum number of most similar results to return.
    * @param options - An optional object with configuration options:
    * @param options.minSimilarity - A threshold between 0.0 and 1.0 to filter out results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are returned. Defaults to `undefined` (no threshold).
-   * @param options.similarityColumn - A custom name, or true for a new column named "similarity" containing cosine similarity scores; false or omitted adds no score. Names must be nonempty and contain no null characters. Existing column names conflict case-insensitively (ASCII), including when outputTable is set, and are rejected before requesting embeddings or modifying the table.
+   * @param options.similarityColumn - An unused name for cosine similarity scores, or `true` for `similarity`. Omit it or pass `false` to skip scores. Existing names are rejected even with `outputTable`.
    * @param options.createIndex - If `true`, an HNSW index will be created on the embeddings column. Defaults to `false`.
    * @param options.overwriteIndex - If `true` and `createIndex` is `true`, drops and recreates the VSS index even if it already exists. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
@@ -910,10 +910,10 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.conjunctive - If `true`, all terms in the query string must be present in order for a document to be retrieved during the BM25 search. Defaults to `false`.
    * @param options.bm25 - If `true`, includes BM25 text search in the hybrid search. Defaults to `true`.
    * @param options.bm25MinScore - A threshold to filter BM25 results. Only rows with a BM25 score above this value will be included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.bm25ScoreColumn - Adds a column with this name containing the BM25 scores. Rows outside the BM25 results receive `NULL`.
+   * @param options.bm25ScoreColumn - An unused name for BM25 scores. Rows outside the BM25 results receive `NULL`.
    * @param options.vectorSearch - If `true`, includes vector similarity search in the hybrid search. Defaults to `true`.
    * @param options.vectorMinSimilarity - A threshold between 0.0 and 1.0 to filter out vector search results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.vectorSimilarityColumn - Adds a column with this name containing the vector similarity scores. Rows outside the vector results receive `NULL`.
+   * @param options.vectorSimilarityColumn - An unused name for vector similarity scores. Rows outside the vector results receive `NULL`.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the search results.
    * @param options.times - An optional object to track timing information. If provided, it will be updated with detailed timing breakdowns (embeddingStart, embeddingEnd, vectorSearchStart, vectorSearchEnd, bm25Start, bm25End). Useful when calling from aiRAG to get combined timing information.
    * @returns The table that will contain the search results, so methods can be chained.
@@ -1149,10 +1149,10 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.conjunctive - If `true`, all terms in the query string must be present in order for a document to be retrieved during the BM25 search. Defaults to `false`.
    * @param options.bm25 - If `true`, includes BM25 text search in the hybrid search. Defaults to `true`.
    * @param options.bm25MinScore - A threshold to filter BM25 results. Only rows with a BM25 score above this value will be included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.bm25ScoreColumn - The name of an optional BM25 score column in the intermediate search results.
+   * @param options.bm25ScoreColumn - An unused name for BM25 scores in the intermediate search results.
    * @param options.vectorSearch - If `true`, includes vector similarity search in the hybrid search. Defaults to `true`.
    * @param options.vectorMinSimilarity - A threshold between 0.0 and 1.0 to filter out vector search results that are not similar enough. For example, 0.7 ensures only results with a 70% similarity or higher are included in the final results. Defaults to `undefined` (no threshold).
-   * @param options.vectorSimilarityColumn - The name of an optional vector similarity score column in the intermediate search results.
+   * @param options.vectorSimilarityColumn - An unused name for vector similarity scores in the intermediate search results.
    * @returns A promise that resolves to the AI's answer to the query based on the retrieved context.
    * @category AI
    */

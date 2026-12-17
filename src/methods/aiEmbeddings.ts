@@ -5,8 +5,9 @@ import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.t
 import resolveAIFile, { validateAIFile } from "../helpers/resolveAIFile.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
-import ensureEmbeddingColumn, { embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
+import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
 import {
+  assertNewColumns,
   formatNumber,
   queueAsyncBarrier,
   updateColumnsWithJS,
@@ -95,14 +96,11 @@ export default function aiEmbeddings(
   return simpleTable;
 }
 
-function validateEmbeddingOptions(newColumn: string, options: AIEmbeddingsOptions): void {
+function validateEmbeddingOptions(options: AIEmbeddingsOptions): void {
   validateAIRequestOptions(options);
   validateAIFile(options.file);
   if (typeof options.file === "object" && "column" in options.file) {
     throw new Error("aiEmbeddings() uses its first argument as the file column. Omit file.column.");
-  }
-  if (options.errorColumn?.toLowerCase() === newColumn.toLowerCase()) {
-    throw new Error("errorColumn must differ from the embedding column.");
   }
 }
 
@@ -112,37 +110,14 @@ async function runAIEmbeddings(
   newColumn: string,
   options: AIEmbeddingsOptions,
 ): Promise<void> {
-  validateEmbeddingOptions(newColumn, options);
+  validateEmbeddingOptions(options);
+  const types = await simpleTable.getTypes();
+  const outputColumns =
+    options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn];
+  assertNewColumns(types, outputColumns, "aiEmbeddings()");
+
   const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
   const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
-  newColumn = embeddingColumnName(await simpleTable.getColumns(), newColumn);
-  await ensureEmbeddingColumn(
-    simpleTable,
-    column,
-    newColumn,
-    identity,
-    () => generateEmbeddingColumn(simpleTable, column, newColumn, options),
-    Boolean(options.file),
-  );
-
-  if (options.createIndex) {
-    simpleTable.createVssIndex(newColumn, {
-      overwrite: options.overwriteIndex,
-      verbose: options.verbose,
-      efConstruction: options.efConstruction,
-      efSearch: options.efSearch,
-      M: options.M,
-    });
-    await simpleTable.run();
-  }
-}
-
-async function generateEmbeddingColumn(
-  simpleTable: SimpleTable,
-  column: string,
-  newColumn: string,
-  options: AIEmbeddingsOptions,
-): Promise<void> {
   const [{ default: getEmbedding }, { default: runAIRequestPool }] = await Promise.all([
     import("../helpers/getEmbedding.ts"),
     import("../helpers/runAIRequestPool.ts"),
@@ -156,7 +131,7 @@ async function generateEmbeddingColumn(
   await updateColumnsWithJS(
     simpleTable,
     [column],
-    options.errorColumn === undefined ? [newColumn] : [newColumn, options.errorColumn],
+    outputColumns,
     async (rows) => {
       const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
@@ -214,4 +189,28 @@ async function generateEmbeddingColumn(
     },
     { batchSize: 1000 },
   );
+
+  // Removing a vector drops its physical index but can leave a cached definition.
+  simpleTable.indexes = simpleTable.indexes.filter(
+    (index) => index.kind !== "vss" || Object.hasOwn(types, index.column),
+  );
+  await ensureEmbeddingColumn(
+    simpleTable,
+    types,
+    column,
+    newColumn,
+    identity,
+    Boolean(options.file),
+  );
+
+  if (options.createIndex) {
+    simpleTable.createVssIndex(newColumn, {
+      overwrite: options.overwriteIndex,
+      verbose: options.verbose,
+      efConstruction: options.efConstruction,
+      efSearch: options.efSearch,
+      M: options.M,
+    });
+    await simpleTable.run();
+  }
 }

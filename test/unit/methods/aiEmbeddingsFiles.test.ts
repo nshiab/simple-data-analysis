@@ -90,9 +90,15 @@ test("aiEmbeddings supports explicit file types and refreshes a replaced file at
     const table = sdb.newTable().loadArray([{ path }]);
     writeFileSync(path, "first");
     await table.aiEmbeddings("path", "vector", { embeddings: vertex }).run();
-    await table.aiEmbeddings("path", "vector", { file: false, embeddings: vertex }).run();
+    await table
+      .removeColumns("vector")
+      .aiEmbeddings("path", "vector", { file: false, embeddings: vertex })
+      .run();
     await expect(
-      table.aiEmbeddings("path", "vector", { file: true, embeddings: vertex }).run(),
+      table
+        .removeColumns("vector")
+        .aiEmbeddings("path", "vector", { file: true, embeddings: vertex })
+        .run(),
     ).rejects.toThrow(/file\.type/i);
     const embed = () =>
       table
@@ -102,8 +108,12 @@ test("aiEmbeddings supports explicit file types and refreshes a replaced file at
         })
         .getValues("vector");
     expect(await embed()).toEqual([[2, 1]]);
+    await expect(embed()).rejects.toThrow(/"vector".*removeColumns/);
+    table.removeColumns("vector");
     expect(await embed()).toEqual([[2, 1]]);
     writeFileSync(path, "second");
+    await expect(embed()).rejects.toThrow(/"vector".*removeColumns/);
+    table.removeColumns("vector");
     expect(await embed()).toEqual([[3, 1]]);
     expect(parts).toEqual([{ text: path }, { text: "first" }, { text: "second" }]);
   } finally {
@@ -146,9 +156,13 @@ test("aiEmbeddings caches Cloud Storage URIs by clip on Vertex and rejects them 
         })
         .getValues("vector");
     expect(await embed(1)).toEqual([[1, 1]]);
+    table.removeColumns("vector");
     expect(await embed(1)).toEqual([[1, 1]]);
+    table.removeColumns("vector");
     expect(await embed(1, false)).toEqual([[2, 1]]);
+    table.removeColumns("vector");
     expect(await embed(2)).toEqual([[3, 1]]);
+    table.removeColumns("vector");
     await expect(
       table
         .aiEmbeddings("path", "vector", {
@@ -241,13 +255,11 @@ test("search reuses file vectors and never sends paths as text after a model cha
         .getValues("id");
     await index("first");
     expect(await search("first")).toEqual([1]);
-    const failed = settings("second");
-    failed.ollama.embed = async () => {
-      throw new Error("failed refresh");
-    };
     await expect(
-      table.aiEmbeddings("path", "path_embeddings", { file: true, embeddings: failed }).run(),
-    ).rejects.toThrow(/failed refresh/);
+      table
+        .aiEmbeddings("path", "path_embeddings", { file: true, embeddings: settings("second") })
+        .run(),
+    ).rejects.toThrow(/"path_embeddings".*removeColumns/);
     await expect(search("second")).rejects.toThrow(/aiEmbeddings.*file/);
     await expect(
       table
@@ -257,6 +269,7 @@ test("search reuses file vectors and never sends paths as text after a model cha
         .run(),
     ).rejects.toThrow(/aiEmbeddings/);
     expect(inputs).toEqual(["document contents", "query"]);
+    table.removeColumns("path_embeddings");
     await index("second");
     expect(await search("second")).toEqual([1]);
     expect(inputs.slice(2)).toEqual(["document contents", "query"]);
@@ -321,7 +334,7 @@ test.each(["explicit", "environment"])(
       ]);
       for (const type of ["pdf", "video"] as const) {
         await expect(
-          table.aiEmbeddings("path", "vector", { file: { type }, embeddings }).run(),
+          table.aiEmbeddings("path", "other", { file: { type }, embeddings }).run(),
         ).rejects.toThrow(new RegExp(`ollama.*${type}`, "i"));
       }
       expect(embed).not.toHaveBeenCalled();

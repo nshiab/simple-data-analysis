@@ -1,5 +1,6 @@
 import { test, expect, vi } from "vite-plus/test";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
+import { FakeOllamaEmbeddingClient } from "../helpers/fakeEmbeddingClients.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
 import fs, { existsSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
@@ -468,6 +469,7 @@ test("aiRowByRow includes cached batch usage and separates fresh Gemini costs", 
     await generate(true);
     const cost = metrics.totalUncachedCost;
     expect(cost).toBeGreaterThan(0);
+    table.removeColumns("country");
     await generate(true);
     expect(fetch).toHaveBeenCalledOnce();
     expect(metrics).toEqual({
@@ -480,6 +482,7 @@ test("aiRowByRow includes cached batch usage and separates fresh Gemini costs", 
       totalCost: 2 * cost,
       totalUncachedCost: cost,
     });
+    table.removeColumns("country");
     await generate(false);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(metrics).toMatchObject({
@@ -544,6 +547,7 @@ test("aiRowByRow retries malformed batches and lets callbacks repair Ollama colu
         })
         .getValues("country");
     expect(await generate()).toEqual(["Japan", "France"]);
+    table.removeColumns("country");
     expect(await generate()).toEqual(["Japan", "France"]);
     expect(attempts).toBe(2);
     expect(repair).toHaveBeenCalledTimes(4);
@@ -938,10 +942,12 @@ test("aiRowByRow refreshes a cached attachment when the file changes in place", 
 
     writeFileSync(path, "before");
     expect(await generate()).toEqual(["before"]);
+    table.removeColumns("label");
     expect(await generate()).toEqual(["before"]);
     expect(fetch).toHaveBeenCalledOnce();
 
     writeFileSync(path, "after");
+    table.removeColumns("label");
     expect(await generate()).toEqual(["after"]);
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
@@ -974,6 +980,121 @@ test("aiRowByRow caches remote attachments by URL and video metadata", async () 
     expect(fetch).toHaveBeenCalledTimes(3);
   } finally {
     fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test.each([
+  { outputs: "CITY", errorColumn: "error", conflict: '"CITY" already exists' },
+  { outputs: ["country", "COUNTRY"], errorColumn: "error", conflict: '"country" and "COUNTRY"' },
+  { outputs: ["country", "code"], errorColumn: "CODE", conflict: '"code" and "CODE"' },
+  { outputs: "country", errorColumn: "City", conflict: '"City" already exists' },
+])(
+  "aiRowByRow checks all outputs before dispatch for $conflict",
+  async ({ outputs, errorColumn, conflict }) => {
+    const sdb = new SimpleDB();
+    const fixture = createOllamaFixture();
+    try {
+      const table = sdb.newTable().loadArray([{ city: "Kyoto" }]);
+      table.aiRowByRow("city", outputs, "Identify the country.", {
+        generation: { ...fixture.generation, cache: false },
+        errorColumn,
+        retry: 2,
+      });
+      await expect(table.run()).rejects.toThrow(conflict);
+      expect(fixture.requestCount()).toBe(0);
+      expect(await table.getData()).toEqual([{ city: "Kyoto" }]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("aiRowByRow checks the current schema even on an empty table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ city: "Kyoto" }])
+      .filter("false")
+      .addColumn("country", "string", "NULL")
+      .aiRowByRow("city", "country", "Identify the country.");
+    await expect(table.run()).rejects.toThrow(/aiRowByRow\(\).*"country".*removeColumns\(\)/);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow requires explicit removal even when the response is cached", async () => {
+  const sdb = new SimpleDB();
+  const fixture = createOllamaFixture();
+  const options = { generation: fixture.generation, metrics: {} };
+  try {
+    const table = sdb.newTable().loadArray([{ city: "Kyoto" }]);
+    const label = () => table.aiRowByRow("city", "country", "Identify the country.", options).run();
+    await label();
+    await expect(label()).rejects.toThrow(/aiRowByRow\(\).*"country".*removeColumns\(\)/);
+    expect(options.metrics).toMatchObject({ totalRequests: 1, totalCacheHits: 0 });
+    table.removeColumns("country");
+    await label();
+    expect(await table.getValues("country")).toEqual(["Japan"]);
+    expect(options.metrics).toMatchObject({ totalRequests: 1, totalCacheHits: 1 });
+    expect(fixture.requestCount()).toBe(1);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRowByRow does not inherit the identity of a removed vector", async () => {
+  const sdb = new SimpleDB();
+  const client = new FakeOllamaEmbeddingClient("http://unused.local", [1, 2]);
+  try {
+    const table = sdb.newTable().loadArray([{ city: "Kyoto" }]);
+    await table
+      .aiEmbeddings("city", "country", {
+        embeddings: { provider: "ollama", model: "test", ollama: client, cache: false },
+      })
+      .removeColumns("country")
+      .aiRowByRow("city", "country", "Identify the country.", {
+        generation: { ...createOllamaFixture().generation, cache: false },
+      })
+      .run();
+    expect(await table.getValues("country")).toEqual(["Japan"]);
+    expect(
+      await sdb.customQuery("SELECT embedding_column FROM __sda_embedding_column_metadata", {
+        returnData: true,
+      }),
+    ).toEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a chained aiEmbeddings call cannot overwrite aiRowByRow errors", async () => {
+  const sdb = new SimpleDB();
+  const client = createOllamaClient(() => {
+    throw new Error("Could not classify city");
+  });
+  const embeddings = new FakeOllamaEmbeddingClient("http://unused.local", [1, 2]);
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ city: "Kyoto" }])
+      .aiRowByRow("city", "country", "Identify the country.", {
+        generation: { provider: "ollama", model: "test", ollama: client, cache: false },
+        errorColumn: "error",
+      })
+      .aiEmbeddings("city", "vector", {
+        embeddings: { provider: "ollama", model: "test", ollama: embeddings, cache: false },
+        errorColumn: "ERROR",
+        retry: 2,
+      });
+    await expect(table.run()).rejects.toThrow(/aiEmbeddings\(\).*"ERROR".*removeColumns\(\)/);
+    expect(embeddings.requests).toBe(0);
+    expect(await table.getData()).toEqual([
+      { city: "Kyoto", country: null, error: "Could not classify city" },
+    ]);
+  } finally {
     await sdb.close();
   }
 });
@@ -1397,13 +1518,13 @@ for (const failure of ["generation", "staging"]) {
       if (requests > 2 && failure === "generation") {
         throw new Error("late provider failure");
       }
-      return ollamaResponse(extractValues(prompt).map(() => ({ text: "generated" })));
+      return ollamaResponse(extractValues(prompt).map(() => ({ label: "generated" })));
     });
     try {
       await assertRejects(
         () =>
           table
-            .aiRowByRow("text", "text", "Replace the text.", {
+            .aiRowByRow("text", "label", "Label the text.", {
               generation: {
                 provider: "ollama",
                 model: "lossless-test",
@@ -1412,7 +1533,7 @@ for (const failure of ["generation", "staging"]) {
               },
               batchSize: 500,
               processResponse: (response) =>
-                requests > 2 && failure === "staging" ? { text: 42 } : response,
+                requests > 2 && failure === "staging" ? { label: 42 } : response,
             })
             .run(),
         Error,
@@ -1445,7 +1566,7 @@ for (const target of ["input", "output", "errorColumn"] as const) {
             )
             .run(),
         Error,
-        "cannot be an input or output",
+        target === "input" ? "cannot be an input or output" : "already exists",
       );
       expect(fixture.requestCount()).toEqual(0);
       await assertPreserved();

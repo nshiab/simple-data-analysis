@@ -1,13 +1,14 @@
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
 import {
+  assertNewColumns,
   parseValue,
   prettyDuration,
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
-import { copyEmbeddingMetadata, embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
+import { retainEmbeddingMetadata, embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
 import { prepareVectorSearch } from "./aiVectorSimilarity.ts";
 
 /**
@@ -147,7 +148,6 @@ export default function hybridSearch(
     },
     execute: async () => {
       await runHybridSearch(table, query, idColumn, textColumn, nbResults, options, outputTable);
-      if (!options.forRAG) await copyEmbeddingMetadata(table, outputTable);
     },
   });
   return outputTable;
@@ -187,6 +187,18 @@ async function runHybridSearch(
   }
   if ((enableBm25 || options.forRAG) && !Object.hasOwn(types, textColumn)) {
     throw new Error(`Text column ${quoteIdentifier(textColumn)} does not exist.`);
+  }
+
+  // A disabled search still contributes its requested column with null scores.
+  const scoreColumns = [options.vectorSimilarityColumn, options.bm25ScoreColumn].filter(
+    (name) => name !== undefined,
+  );
+  if (scoreColumns.length > 0) {
+    const method = options.forRAG ? "aiRAG()" : "hybridSearch()";
+    if (scoreColumns.some((name) => typeof name !== "string")) {
+      throw new Error(`${method} score column names must be strings.`);
+    }
+    assertNewColumns(types, scoreColumns, method);
   }
 
   if (options.verbose && enableVectorSearch) times.embeddingStart = Date.now();
@@ -320,36 +332,19 @@ async function runHybridSearch(
   }
 
   const finalIdsSliced = finalIds.slice(0, nbResults);
-  const scoreColumns = [
-    { name: options.vectorSimilarityColumn, rows: vectorSearchRows },
-    { name: options.bm25ScoreColumn, rows: bm25SearchRows },
-  ].filter(
-    (column): column is { name: string; rows: Record<string, unknown>[] } =>
-      column.name !== undefined,
-  );
-  if (scoreColumns.length > 0) {
-    const columns = new Set((await table.getColumns()).map((name) => name.toLowerCase()));
-    for (const { name } of scoreColumns) {
-      if (columns.has(name.toLowerCase())) {
-        throw new Error(`hybridSearch(): Column "${name}" already exists.`);
-      }
-      columns.add(name.toLowerCase());
-    }
-  }
-  const scores = scoreColumns.map(
-    ({ name, rows }) => new Map(rows.map((row) => [row[idColumn], row[name]])),
-  );
+  const scores = scoreColumns.map((name) => {
+    const rows = name === options.vectorSimilarityColumn ? vectorSearchRows : bm25SearchRows;
+    return new Map(rows.map((row) => [row[idColumn], row[name]]));
+  });
   const scoreProjection = scoreColumns
-    .map(
-      ({ name }, index) => `, round(ranked.score_${index}::DOUBLE, 4) AS ${quoteIdentifier(name)}`,
-    )
+    .map((name, index) => `, round(ranked.score_${index}::DOUBLE, 4) AS ${quoteIdentifier(name)}`)
     .join("");
   const destination = quoteIdentifier(options.outputTable ?? table.name);
   const source = quoteIdentifier(table.name);
 
   if (finalIdsSliced.length === 0) {
     const emptyScores = scoreColumns
-      .map(({ name }) => `, NULL::DOUBLE AS ${quoteIdentifier(name)}`)
+      .map((name) => `, NULL::DOUBLE AS ${quoteIdentifier(name)}`)
       .join("");
     await table.sdb.customQuery(
       `CREATE OR REPLACE TABLE ${destination} AS SELECT *${emptyScores} FROM ${source} WHERE 1=0`,
@@ -380,6 +375,9 @@ async function runHybridSearch(
          ON source.${quoteIdentifier(idColumn)} = ranked.id
        ORDER BY ranked.ordinal`,
     );
+  }
+  if (!options.forRAG && (outputTableInstance !== table || scoreColumns.length > 0)) {
+    await retainEmbeddingMetadata(table, types, outputTableInstance);
   }
   if (options.verbose) {
     await outputTableInstance.log("all");

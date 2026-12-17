@@ -35,15 +35,32 @@ export function embeddingColumnName(columns: string[], requested: string) {
   return columns.find((name) => fold(name) === folded) ?? requested;
 }
 
-/** Both search methods project every source column into named result tables. */
-export async function copyEmbeddingMetadata(table: SimpleTable, output: SimpleTable) {
-  if (table === output || !(await table.sdb.getTableNames()).includes(METADATA_TABLE)) return;
+// Only names present before the operation can still refer to the old vectors.
+// A new result, error or score column can reuse a previously removed name.
+function pruneMetadata(table: SimpleTable, inputTypes: Record<string, string>) {
+  return `DELETE FROM ${quoteIdentifier(METADATA_TABLE)}
+    WHERE table_name = ${quoteLiteral(table.name)}
+      AND embedding_column NOT IN (${Object.keys(inputTypes).map(quoteLiteral).join(", ")});`;
+}
+
+/** Keep identities for retained columns, including in named search results. */
+export async function retainEmbeddingMetadata(
+  table: SimpleTable,
+  inputTypes: Record<string, string>,
+  output = table,
+) {
+  if (!(await table.sdb.getTableNames()).includes(METADATA_TABLE)) return;
+  if (table === output) {
+    await table.sdb.customQuery(pruneMetadata(table, inputTypes));
+    return;
+  }
   const metadata = quoteIdentifier(METADATA_TABLE);
   await table.sdb.customQuery(
     `DELETE FROM ${metadata} WHERE table_name = ${quoteLiteral(output.name)};
     INSERT INTO ${metadata}
     SELECT ${quoteLiteral(output.name)}, embedding_column, source_column, identity_json, dimensions, schema_version
-    FROM ${metadata} WHERE table_name = ${quoteLiteral(table.name)};`,
+    FROM ${metadata} WHERE table_name = ${quoteLiteral(table.name)}
+      AND embedding_column IN (${Object.keys(inputTypes).map(quoteLiteral).join(", ")});`,
   );
 }
 
@@ -75,7 +92,7 @@ export async function checkEmbeddingIdentity(
         : "";
     const fileHint = file ? " and the original file options" : "";
     throw new Error(
-      `The query and "${embeddingColumn}" use different embedding settings.${modelHint} Use matching settings or rerun aiEmbeddings() with the new settings${fileHint} before searching.`,
+      `The query and "${embeddingColumn}" use different embedding settings.${modelHint} Use matching settings or remove the existing vector column with removeColumns() and rerun aiEmbeddings() with the new settings${fileHint} before searching.`,
     );
   }
   return row.dimensions;
@@ -83,82 +100,46 @@ export async function checkEmbeddingIdentity(
 
 async function getDimensions(table: SimpleTable, embeddingColumn: string): Promise<number> {
   const type = (await table.getTypes())[embeddingColumn];
-  const fixedSize = type?.match(/\[(\d+)\]$/)?.[1];
+  if (typeof type !== "string") {
+    throw new Error(
+      `Embedding generation did not create ${quoteIdentifier(embeddingColumn)} in table ${quoteIdentifier(table.name)}.`,
+    );
+  }
+  const fixedSize = type.match(/\[(\d+)\]$/)?.[1];
   if (fixedSize !== undefined) {
     return Number(fixedSize);
   }
   // An all-null generated column has no vector dimensions. Avoid reading it
   // into JavaScript merely to discover that every request failed.
-  if (!type?.endsWith("[]")) return 0;
+  if (!type.endsWith("[]")) return 0;
   const values = await table.getValues(embeddingColumn);
   const vector = values.find(Array.isArray);
   return vector?.length ?? 0;
 }
 
-async function dropManagedVssIndexes(table: SimpleTable): Promise<void> {
-  const indexes = (await table.sdb.customQuery(
-    `SELECT index_name FROM duckdb_indexes()
-    WHERE table_name = ${quoteLiteral(table.name)};`,
-    { returnData: true },
-  )) as { index_name: string }[];
-  const managedIndexes = indexes.filter(({ index_name }) =>
-    index_name.startsWith("vss_cosine_index_"),
-  );
-  for (const { index_name } of managedIndexes) {
-    await table.sdb.customQuery(`DROP INDEX IF EXISTS ${quoteIdentifier(index_name)};`);
-  }
-  // Table replacement can remove physical indexes while leaving their
-  // registered definitions behind. Clear those definitions as well.
-  const dropped = new Set(managedIndexes.map(({ index_name }) => index_name));
-  table.indexes = table.indexes.filter((index) => !dropped.has(index.name) && index.kind !== "vss");
-}
-
-async function writeMetadata(
+/** Persist the identity only after explicit aiEmbeddings() generation succeeds. */
+export default async function ensureEmbeddingColumn(
   table: SimpleTable,
+  inputTypes: Record<string, string>,
   sourceColumn: string,
   embeddingColumn: string,
-  identityJson: string,
-  dimensions: number,
+  identity: EmbeddingIdentity,
+  file: boolean,
 ): Promise<void> {
+  const stored = file ? { file, identity } : identity;
+  const dimensions = await getDimensions(table, embeddingColumn);
+  await ensureMetadataTable(table);
   await table.sdb.customQuery(
-    `INSERT OR REPLACE INTO ${quoteIdentifier(METADATA_TABLE)}
+    `${pruneMetadata(table, inputTypes)}
+    INSERT OR REPLACE INTO ${quoteIdentifier(METADATA_TABLE)}
       (table_name, embedding_column, source_column, identity_json, dimensions, schema_version)
     VALUES (
       ${quoteLiteral(table.name)},
       ${quoteLiteral(embeddingColumn)},
       ${quoteLiteral(sourceColumn)},
-      ${quoteLiteral(identityJson)},
+      ${quoteLiteral(JSON.stringify(stored))},
       ${dimensions},
       ${METADATA_SCHEMA_VERSION}
     );`,
   );
-}
-
-/** Persist the identity only after explicit aiEmbeddings() generation succeeds. */
-export default async function ensureEmbeddingColumn(
-  table: SimpleTable,
-  sourceColumn: string,
-  embeddingColumn: string,
-  identity: EmbeddingIdentity,
-  generate: () => Promise<void>,
-  file: boolean,
-): Promise<void> {
-  await ensureMetadataTable(table);
-  const columnExists = await table.hasColumn(embeddingColumn);
-  // The replacement is staged. Retain the existing vectors' identity if generation fails.
-  if (columnExists) {
-    await dropManagedVssIndexes(table);
-  }
-
-  await generate();
-  if (!(await table.hasColumn(embeddingColumn))) {
-    throw new Error(
-      `Embedding generation did not create ${quoteIdentifier(
-        embeddingColumn,
-      )} in table ${quoteIdentifier(table.name)}.`,
-    );
-  }
-  const stored = file ? { file, identity } : identity;
-  const dimensions = await getDimensions(table, embeddingColumn);
-  await writeMetadata(table, sourceColumn, embeddingColumn, JSON.stringify(stored), dimensions);
 }
