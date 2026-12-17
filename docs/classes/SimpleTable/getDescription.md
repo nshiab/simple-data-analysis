@@ -8,7 +8,7 @@
 
 > **getDescription**(): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7427](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L7427)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7427](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7427)
 
 Returns descriptive statistical information about the columns, including details like data types, number of null values, and distinct values.
 

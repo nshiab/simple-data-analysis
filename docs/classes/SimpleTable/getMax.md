@@ -8,7 +8,7 @@
 
 > **getMax**(`column`, `options?`): `Promise`\<`unknown`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7712](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L7712)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7712](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7712)
 
 Returns the maximum value from a specific column.
 Temporal values use the same JavaScript representations as `getData()`.

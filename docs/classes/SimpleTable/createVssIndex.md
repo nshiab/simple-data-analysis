@@ -8,12 +8,12 @@
 
 > **createVssIndex**(`column`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1167](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L1167)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1167](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1167)
 
 Creates a vector similarity search (VSS) index on a specified column using DuckDB's [VSS extension](https://duckdb.org/docs/stable/extensions/vss).
 
-If a VSS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-The index definition is recorded in [indexes](../SimpleTable.md#indexes).
+Each vector column can have its own index. Repeated calls for the same column reuse its index and settings.
+The index definitions are recorded in [indexes](../SimpleTable.md#indexes).
 
 ## Parameters
 
@@ -21,7 +21,7 @@ The index definition is recorded in [indexes](../SimpleTable.md#indexes).
 
 `string`
 
-The name of the column containing vector embeddings (must be FLOAT array type).
+A column of fixed-size `FLOAT` arrays containing vector embeddings.
 
 ### options?
 
@@ -49,7 +49,7 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 `boolean`
 
-If `true`, drops and recreates the index even if it already exists. Defaults to `false`.
+If `true`, rebuilds only this column's index with the supplied settings. Defaults to `false`.
 
 #### verbose?
 
@@ -66,10 +66,10 @@ The table, so methods can be chained.
 ## Examples
 
 ```ts
-// Load data that already contains an embedding column
 await table
-  .loadData("data.csv")
-  .createVssIndex("embedding_column").log();
+  .createVssIndex("audioVector")
+  .createVssIndex("textVector")
+  .log();
 ```
 
 ```ts

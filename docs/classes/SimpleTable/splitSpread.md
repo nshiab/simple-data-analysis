@@ -8,7 +8,7 @@
 
 > **splitSpread**(`column`, `separator`, `newColumns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5473](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L5473)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5473](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5473)
 
 Splits strings in a specified column by a separator and spreads the resulting parts into multiple new columns.
 

@@ -8,7 +8,7 @@
 
 > **filter**(`conditions`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2176](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L2176)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2176](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2176)
 
 Filters rows from this table based on SQL conditions. Note that it's often faster to use the `removeRows` method for simple removals.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.

@@ -8,7 +8,7 @@
 
 > **selectTables**(`tables`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L701)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L701)
 
 Selects one or more tables to keep in the database, removing all others.
 

@@ -90,7 +90,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on the selected embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
 
 #### efConstruction?
 
