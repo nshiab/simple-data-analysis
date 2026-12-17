@@ -8,7 +8,7 @@
 
 > **skip**(`count`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1891](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L1891)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1891](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L1891)
 
 Skips the first `n` rows of the table, effectively removing them.
 

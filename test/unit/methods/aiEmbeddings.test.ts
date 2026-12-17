@@ -45,41 +45,82 @@ async function cacheIndexedEmbeddings(
   });
 }
 
-test("aiEmbeddings verbose progress does not add blank lines", async () => {
-  const sdb = new SimpleDB();
-  const table = sdb.newTable("embedding_progress");
-  table.loadArray([{ text: "alpha" }, { text: "beta" }]);
-  const client = new FakeOllamaEmbeddingClient("http://progress.local:11434", [1, 0]);
-  const logs: string[] = [];
-  const originalLog = console.log;
-  console.log = (...values: unknown[]) => logs.push(values.map(String).join(" "));
-
-  try {
-    const returned = table
-      .aiEmbeddings("text", "text_embeddings", {
-        embeddings: {
-          provider: "ollama",
-          model: "model-a",
-          ollama: client,
-          cache: false,
-        },
-        verbose: true,
-      })
-      .selectColumns(["text", "text_embeddings"]);
-    expect(returned === table).toEqual(true);
-    expect(client.requests).toEqual(0);
-    await returned.run();
-  } finally {
-    console.log = originalLog;
-    await sdb.close();
+for (const provider of ["gemini", "ollama"] as const) {
+  for (const flags of [
+    {},
+    { verbose: true },
+    { logProgress: true },
+    { verbose: true, logProgress: true },
+  ]) {
+    const { verbose = false, logProgress = false } = flags;
+    test(`aiEmbeddings ${provider} retries, cache hits and failures (verbose=${verbose}, logProgress=${logProgress})`, async () => {
+      const sdb = new SimpleDB();
+      const model = provider === "gemini" ? "gemini-embedding-2" : "logging-test";
+      const vector = [31415, 27182];
+      // Return an invalid vector once, succeed on retry, then fail all remaining attempts.
+      let attempts = 0;
+      const embed = () => (++attempts === 2 ? vector : []);
+      const text = `private input ${verbose} ${logProgress}`;
+      const table = sdb.newTable().loadArray([{ text }, { text }, { text: "permanent failure" }]);
+      const metrics = {};
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.stubGlobal("fetch", async () =>
+        Response.json({
+          embedding: { values: embed() },
+          usageMetadata: { promptTokenCount: 10, totalTokenCount: 10 },
+        }),
+      );
+      try {
+        const returned = table.aiEmbeddings("text", "vector", {
+          ...flags,
+          retry: 1,
+          errorColumn: "error",
+          metrics,
+          embeddings:
+            provider === "gemini"
+              ? { provider, model, vertex: true, apiKey: "secret-key" }
+              : {
+                  provider,
+                  model,
+                  ollama: {
+                    embeddingEndpoint: "http://logging.local:11434",
+                    embed: async () => ({ embeddings: [embed()], prompt_eval_count: 10 }),
+                  },
+                },
+        });
+        expect(returned).toBe(table);
+        expect(attempts).toBe(0);
+        expect(await returned.getValues("vector")).toEqual([vector, vector, null]);
+        expect(await table.getValues("error")).toEqual([null, null, expect.any(String)]);
+        expect(attempts).toBe(4);
+        expect(metrics).toMatchObject({ totalRequests: 4, totalCacheHits: 1, totalErrors: 1 });
+        const messages = log.mock.calls.filter(([value]) => typeof value === "string");
+        expect(messages).toEqual(
+          logProgress ? [1, 2, 3].map((i) => [`Processed ${i} of 3 requests.`]) : [],
+        );
+        const results = log.mock.calls.filter(([value]) => typeof value !== "string");
+        expect(results).toHaveLength(verbose ? 2 : 0);
+        if (verbose) {
+          const measurement: unknown = expect.any(Number);
+          const usage = {
+            model,
+            dimensions: 2,
+            promptTokenCount: 10,
+            totalTokens: 10,
+            durationMs: measurement,
+            ...(provider === "gemini" && { estimatedCost: measurement }),
+          };
+          expect(results[0][0]).toMatchObject({ ...usage, fromCache: false });
+          expect(results[1][0]).toMatchObject({ ...usage, fromCache: true });
+        }
+        expect(JSON.stringify(log.mock.calls)).not.toMatch(/private input|secret-key|31415,27182/);
+      } finally {
+        vi.unstubAllGlobals();
+        await sdb.close();
+      }
+    });
   }
-
-  expect(logs).toEqual([
-    "\naiEmbeddings()",
-    "Processing row 1 of 2... (50%)",
-    "Processing row 2 of 2... (100%)",
-  ]);
-});
+}
 
 test("aiEmbeddings never overwrites a compatible vector, even on a cache hit or a model change", async () => {
   const sdb = new SimpleDB();

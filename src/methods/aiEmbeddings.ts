@@ -7,7 +7,6 @@ import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
 import {
   assertNewColumns,
-  formatNumber,
   queueAsyncBarrier,
   updateColumnsWithJS,
 } from "@nshiab/simple-data-analysis-core/helpers";
@@ -68,7 +67,7 @@ export type AIEmbeddingsOptions = {
    * ```
    */
   logProgress?: boolean;
-  /** Logs embedding progress and index creation when enabled. */
+  /** Logs embedding metadata, dimensions and index creation when enabled. */
   verbose?: boolean;
   /** Maximum provider request starts per minute. Cache hits bypass pacing. */
   rateLimitPerMinute?: number;
@@ -129,30 +128,21 @@ async function runAIEmbeddings(
     throw new Error("aiEmbeddings() cannot create an embedding column on an empty table.");
   }
   const state = { nextRequestStart: 0, completed: 0, total };
-  let processed = 0;
-  if (options.verbose) console.log("\naiEmbeddings()");
   await updateColumnsWithJS(
     simpleTable,
     [column],
     outputColumns,
     async (rows) => {
-      const tasks = rows.map((row, i) => async (scheduleRequest: ScheduleAIRequest) => {
+      const tasks = rows.map((row) => async (scheduleRequest: ScheduleAIRequest) => {
         const text = row[column];
         if (typeof text !== "string") {
           throw new Error(
             `The column "${column}" must be a string. Found ${String(text)} instead.`,
           );
         }
-        if (options.verbose) {
-          console.log(
-            `Processing row ${processed + i + 1} of ${total}... (${formatNumber(
-              ((processed + i + 1) / total) * 100,
-              { significantDigits: 3, suffix: "%" },
-            )})`,
-          );
-        }
         const result = await getEmbedding(text, {
           embeddings: options.embeddings,
+          verbose: options.verbose,
           metrics,
           file: options.file ? resolveAIFile(text, options.file) : undefined,
           scheduleRequest,
@@ -171,7 +161,6 @@ async function runAIEmbeddings(
             : 60_000 / options.rateLimitPerMinute,
         state,
       });
-      processed += rows.length;
       return results.map((vector, i) => {
         if (vector !== undefined) {
           return {

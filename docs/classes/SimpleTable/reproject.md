@@ -8,7 +8,7 @@
 
 > **reproject**(`crs`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8609](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L8609)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8609](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L8609)
 
 Reprojects the geometries in a specified column to another Spatial Reference System (SRS).
 

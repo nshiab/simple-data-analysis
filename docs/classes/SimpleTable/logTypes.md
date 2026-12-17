@@ -8,7 +8,7 @@
 
 > **logTypes**(): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9759](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L9759)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9759](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L9759)
 
 Logs the types of all columns in the table to the console.
 

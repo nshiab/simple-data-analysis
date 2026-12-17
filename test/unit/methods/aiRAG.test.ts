@@ -11,6 +11,37 @@ import {
   hasGoogleEmbeddingCredentials,
 } from "../helpers/realEmbeddingOptions.ts";
 
+test("aiRAG progress alone logs only stored-row embedding counts", async () => {
+  const sdb = new SimpleDB();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const { ollama, requests } = createGenerationClient(() => "private answer");
+    const client = new FakeOllamaEmbeddingClient("http://logging.local:11434", [1, 0]);
+    const table = sdb.newTable().loadArray([{ id: 1, text: "private document" }]);
+    const embeddings = {
+      provider: "ollama",
+      model: "logging-test",
+      ollama: client,
+      cache: false,
+    } as const;
+    const response = await table
+      .aiEmbeddings("text", "vector", { embeddings, logProgress: true })
+      .aiRAG("private query", "id", "text", 1, {
+        bm25: false,
+        embeddingColumn: "vector",
+        embeddings,
+        generation: { provider: "ollama", model: "generation-test", ollama, cache: false },
+      });
+    expect(response).toBe("private answer");
+    expect(client.requests).toBe(2);
+    expect(requests).toHaveLength(1);
+    expect(log.mock.calls).toEqual([["Processed 1 of 1 requests."]]);
+  } finally {
+    log.mockRestore();
+    await sdb.close();
+  }
+});
+
 for (const mode of ["bm25", "vector", "fused"] as const) {
   for (const withScores of [false, true]) {
     test(`aiRAG sends documents in ${mode} relevance order (scores=${withScores})`, async () => {

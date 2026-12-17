@@ -70,10 +70,6 @@ async function runAIRowByRow(
   prompt: string,
   options: AIRowByRowOptions,
 ): Promise<void> {
-  if (options.verbose) {
-    console.log("\naiRowByRow()");
-  }
-
   const batchSize = options.batchSize ?? 1;
   const concurrency = options.concurrency ?? 1;
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) {
@@ -139,7 +135,7 @@ async function runAIRowByRow(
             systemPrompt: request.systemPrompt,
             schemaJson: request.schemaJson,
             metrics,
-            verbose: options.verbose ? "row" : undefined,
+            verbose: options.verbose,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
             scheduleRequest: options.rateLimitPerMinute === undefined ? undefined : scheduleRequest,

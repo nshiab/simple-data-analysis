@@ -117,7 +117,10 @@ export async function prepareVectorSearch(
     );
   }
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
-  const { embedding: textEmbedding } = await getEmbedding(text, { embeddings: options.embeddings });
+  const { embedding: textEmbedding } = await getEmbedding(text, {
+    embeddings: options.embeddings,
+    verbose: options.verbose,
+  });
 
   // Fixed arrays declare their length. DuckDB checks list lengths during the search.
   const dimensions = vectorType[1];

@@ -23,14 +23,14 @@ import toGeoDatawrapper from "../methods/toGeoDatawrapper.ts";
 
 /**
  * Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
- * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/docs/classes/SimpleTable.md) class
+ * Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md) class
  * from [`simple-data-analysis-core`](https://github.com/nshiab/simple-data-analysis-core) to include
  * additional AI, Google Sheets, and charting methods.
  * Integration dependencies load only when their operations execute, and are reused
  * by subsequent calls. Core-only pipelines do not load these dependencies.
  *
  * All core methods are available on this class.
- * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/docs/classes/SimpleTable.md)
+ * See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md)
  * for inherited methods such as `loadData()`, `filter()`, and `log()`.
  *
  * @example
@@ -146,7 +146,8 @@ export default class SimpleTable extends SimpleTableCore {
    *     errorColumn: "error", // Store failed rows instead of throwing
    *     retry: 3, // Retry the batch up to 3 times on failure
    *     rateLimitPerMinute: 15, // Limit requests to 15 per minute
-   *     verbose: true, // Log detailed information
+   *     logProgress: true, // Count completed batches
+   *     verbose: true, // Show the prompts and results
    *   })
    *   .log();
    *
@@ -272,12 +273,12 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.batchSize - The number of rows to process in each batch. Defaults to `1` and must be `1` when attaching a file per row.
    * @param options.concurrency - The number of concurrent requests to send. Defaults to `1`.
    * @param options.errorColumn - A new column for per-row error messages. When omitted, a failed batch throws.
-   * @param options.logProgress - If `true`, logs request-pool progress. Defaults to `false`.
+   * @param options.logProgress - Count completed batches, including cache hits and failures. Retries count once. Defaults to `false`.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` for attachments included in every request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - A function that receives an error and returns whether it should be retried. Defaults to `undefined`.
    * @param options.rateLimitPerMinute - The maximum number of provider requests started per minute. Request starts are spaced across the worker pool; cached responses bypass the limit. Defaults to `undefined` (no limit).
-   * @param options.verbose - If `true`, logs the user and system prompts and details of provider responses, including attachment settings. Defaults to `false`.
+   * @param options.verbose - Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
    * @param options.processResponse - Transforms or validates one generated row object. Return an object containing every requested column, or a promise of it. Runs on cache hits too. Throwing or rejecting follows the batch retry policy.
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @returns The table, so methods can be chained.
@@ -420,7 +421,9 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * By default, a terminal request failure stops new tasks and settles active work before throwing. Set `errorColumn` to continue instead: failed rows receive a `NULL` embedding and an error message, while successful rows receive `NULL` in the error column. If every request fails, the embedding column is entirely `NULL`. Check errors and handle null embeddings before indexing or searching. Errors in staging or retry-policy callbacks still throw.
    *
-   * Set `logProgress` to log completed request tasks, including failures and cache hits; retries do not increment completion counts. The `verbose` option retains detailed row-processing and index-creation logging.
+   * Use `logProgress` for completion counts and `verbose` for per-request details. Both are off by default and can be combined.
+   *
+   * On a cache hit, `durationMs` and `estimatedCost` describe the original request. When available, `cacheDurationMs` measures the current cache read.
    *
    * `journalism-ai` caches embeddings in `.journalism-cache` by default. Editing a local file triggers a fresh request. Cloud Storage files are cached by URI, so set `embeddings.cache: false` to refresh a file replaced at the same URI. A whole-table {@link SimpleTable.cache | cache()} hit skips processing and leaves metrics unchanged.
    *
@@ -449,6 +452,7 @@ export default class SimpleTable extends SimpleTableCore {
    *   .aiEmbeddings("food", "embeddings", {
    *     rateLimitPerMinute: 15,
    *     createIndex: true,
+   *     logProgress: true,
    *     verbose: true,
    *   })
    *   .log();
@@ -520,8 +524,8 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.errorColumn - A new column for terminal request errors. Failed embeddings are `NULL` and successful rows have a `NULL` error. Must differ from `newColumn`. Defaults to `undefined`.
    * @param options.retry - Number of additional attempts after a request failure. Must be a non-negative safe integer. Defaults to `0`.
    * @param options.retryCheck - Optional synchronous or asynchronous predicate that decides whether a failed request may be retried while attempts remain. Defaults to `undefined`.
-   * @param options.logProgress - If `true`, logs request-task completion counts across transfer batches. Defaults to `false`.
-   * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
+   * @param options.logProgress - Count completed requests across transfer batches, including cache hits and failures. Retries count once. Defaults to `false`.
+   * @param options.verbose - Log dimensions, model, cache status, timing, token counts and estimated cost when available. Defaults to `false`.
    * @returns The table, so methods can be chained.
    * @category AI
    */
@@ -589,7 +593,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider?: never;
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             apiKey?: never;
             vertex?: never;
             project?: never;
@@ -602,7 +605,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex?: false;
             apiKey?: string;
             project?: never;
@@ -615,7 +617,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex: true;
             apiKey?: string;
             project?: string;
@@ -628,7 +629,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "ollama";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             ollama?: {
               embeddingEndpoint?: string;
               embed(request: {
@@ -747,7 +747,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @param options.outputTable - The name of the table that receives the results. By default, the results replace the source table. Exact search can compare numeric lists and arrays without changing the source column. Creating an index requires a fixed-size `FLOAT` array on the source table.
    * @param options.embeddings - Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-   * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
+   * @param options.verbose - Log query embedding dimensions and usage when available. Defaults to `false`.
    * @returns The table that will contain the similarity results, so methods can be chained.
    * @category AI
    */
@@ -761,7 +761,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider?: never;
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             apiKey?: never;
             vertex?: never;
             project?: never;
@@ -774,7 +773,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex?: false;
             apiKey?: string;
             project?: never;
@@ -787,7 +785,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex: true;
             apiKey?: string;
             project?: string;
@@ -800,7 +797,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "ollama";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             ollama?: {
               embeddingEndpoint?: string;
               embed(request: {
@@ -858,7 +854,7 @@ export default class SimpleTable extends SimpleTableCore {
    * const results = await sdb
    *   .newTable("recipes")
    *   .loadData("recipes.parquet")
-   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
+   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5, logProgress: true })
    *   .hybridSearch("buttery pastry for breakfast", "Dish", "Recipe", 10, {
    *     embeddingColumn: "vector",
    *     verbose: true,
@@ -895,7 +891,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options - Configuration options for the hybrid search.
    * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
    * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-   * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
+   * @param options.verbose - Log embedding dimensions, usage, result IDs and search timings. Defaults to `false`.
    * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
@@ -931,7 +927,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider?: never;
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             apiKey?: never;
             vertex?: never;
             project?: never;
@@ -944,7 +939,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex?: false;
             apiKey?: string;
             project?: never;
@@ -957,7 +951,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex: true;
             apiKey?: string;
             project?: string;
@@ -970,7 +963,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "ollama";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             ollama?: {
               embeddingEndpoint?: string;
               embed(request: {
@@ -1084,7 +1076,7 @@ export default class SimpleTable extends SimpleTableCore {
    * const answer = await sdb
    *   .newTable("recipes")
    *   .loadData("recipes.parquet")
-   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5 })
+   *   .aiEmbeddings("Recipe", "vector", { concurrency: 5, logProgress: true })
    *   .aiRAG(
    *     "I want a buttery pastry for breakfast.",
    *     "Dish", // Column with unique IDs
@@ -1132,8 +1124,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`. Index creation requires a fixed-size `FLOAT` array.
    * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-   * @param options.verbose - If `true`, logs additional debugging information. Defaults to `false`.
-   * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
+   * @param options.verbose - Log embedding dimensions, usage, search timings and the generation result, including any thought summaries returned by the model. Defaults to `false`.
    * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
    * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column. This replaces a managed HNSW index on a different column of the same table. BM25 automatically rebuilds its full-text index if you change the ID or text column. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
@@ -1168,7 +1159,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider?: never;
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             apiKey?: never;
             vertex?: never;
             project?: never;
@@ -1181,7 +1171,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex?: false;
             apiKey?: string;
             project?: never;
@@ -1194,7 +1183,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "gemini";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             vertex: true;
             apiKey?: string;
             project?: string;
@@ -1207,7 +1195,6 @@ export default class SimpleTable extends SimpleTableCore {
             provider: "ollama";
             model?: string;
             cache?: boolean;
-            verbose?: boolean;
             ollama?: {
               embeddingEndpoint?: string;
               embed(request: {
@@ -1354,7 +1341,6 @@ export default class SimpleTable extends SimpleTableCore {
             geminiParameters?: never;
           }
       );
-      includeThoughts?: boolean;
       metrics?: {
         totalCost: number;
         totalInputTokens: number;
@@ -1435,8 +1421,7 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.extraInstructions - Additional instructions to append to the prompt, providing more context or guidance for the AI.
    * @param options.generation - Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the query results.
-   * @param options.verbose - If `true`, logs additional debugging information, including the full prompt sent to the AI. Defaults to `false`.
-   * @param options.includeThoughts - If `true`, includes any thought summaries returned by the model in the verbose logs. For Gemini, explicitly set a supported `generation.thinkingLevel` or a supported nonzero `generation.thinkingBudget` to request summaries. Defaults to `false`.
+   * @param options.verbose - Log each result, including the prompts, response and any thought summaries returned by the model. Defaults to `false`.
    * @returns The table that will contain the query results, so methods can be chained.
    * @category AI
    */
@@ -1526,7 +1511,6 @@ export default class SimpleTable extends SimpleTableCore {
             geminiParameters?: never;
           }
       );
-      includeThoughts?: boolean;
       outputTable?: string;
       verbose?: boolean;
     } = {},

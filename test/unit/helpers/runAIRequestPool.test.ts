@@ -189,6 +189,7 @@ test("retry policy failures drain active work before rejecting", async () => {
   const gate = Promise.withResolvers<void>();
   let settled = false;
   const policyError = new Error("retry predicate failed");
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const pending = runAIRequestPool(
     [
       () => Promise.reject(new Error("provider failed")),
@@ -200,6 +201,7 @@ test("retry policy failures drain active work before rejecting", async () => {
     2,
     {
       retry: 1,
+      logProgress: true,
       retryCheck: () => {
         throw policyError;
       },
@@ -221,6 +223,7 @@ test("retry policy failures drain active work before rejecting", async () => {
   await observed;
   await rejection;
   expect(settled).toEqual(true);
+  expect(log.mock.calls).toEqual([["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]]);
 });
 
 test("stopOnError counts each failed in-flight request while preserving the first error", async () => {
@@ -247,6 +250,7 @@ test("stopOnError counts each failed in-flight request while preserving the firs
 
 test("stopOnError cancels pacing waits and does not dispatch queued work or retry", async () => {
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   let requests = 0;
   const metrics = { totalErrors: 0 };
   const pending = runAIRequestPool(
@@ -259,10 +263,11 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
         }),
     ),
     2,
-    { stopOnError: true, minRequestIntervalMs: 60_000, metrics },
+    { stopOnError: true, minRequestIntervalMs: 60_000, metrics, logProgress: true },
   );
   await assertRejects(() => pending, Error, "provider failed");
   expect(requests).toEqual(1);
+  expect(log.mock.calls).toEqual([["Processed 1 of 5 requests."]]);
   expect(metrics.totalErrors).toEqual(1);
   await vi.advanceTimersByTimeAsync(0);
   await vi.runAllTimersAsync();
