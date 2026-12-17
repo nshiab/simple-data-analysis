@@ -66,6 +66,7 @@ function accountLabel(credentials: Credentials): "file" | "inline" | "default" {
 function mockEmbeddings(): void {
   vi.mocked(getGeminiEmbedding).mockImplementation(async (text, options) => {
     await options?.beforeRequest?.();
+    await options?.scheduleRequest?.(async () => new Response());
     const label = accountLabel(options?.credentials);
     const closer = label === "file" ? "first" : label === "inline" ? "second" : "third";
     return {
@@ -291,7 +292,7 @@ test("passes credentials from queued aiQuery, aiEmbeddings, and aiVectorSimilari
       ["second", account],
       ["query", accountFile],
     ]);
-    expect(typeof calls[0][1]?.beforeRequest).toBe("function");
+    expect(typeof calls[0][1]?.scheduleRequest).toBe("function");
   } finally {
     await sdb.close();
   }

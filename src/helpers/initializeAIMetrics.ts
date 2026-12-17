@@ -19,17 +19,32 @@ export function initializeAIMetrics(metrics: Partial<AIMetrics>): AIMetrics {
   });
 }
 
-/** Journalism AI runs this hook only for a cache miss, after preparing the request. */
-export function beforeAIRequest(
+/** Pace uncached calls and count only requests that actually start. */
+export function aiRequestHooks(
+  provider: "gemini" | "ollama",
   metrics?: AIMetrics,
   beforeRequest?: () => void | Promise<void>,
   scheduleRequest?: ScheduleAIRequest,
 ) {
-  if (!metrics && !scheduleRequest) return beforeRequest;
-  return async () => {
-    if (beforeRequest) await beforeRequest();
-    if (scheduleRequest) await scheduleRequest(() => undefined);
-    if (metrics) metrics.totalRequests++;
+  if (provider === "gemini" && scheduleRequest) {
+    // Pace every HTTP attempt after authentication, but count SDK retries
+    // as part of the same provider call. An SDA retry gets fresh hooks.
+    let started = false;
+    const schedule: ScheduleAIRequest = (send) =>
+      scheduleRequest(() => {
+        if (!started && metrics) metrics.totalRequests++;
+        started = true;
+        return send();
+      });
+    return { beforeRequest, scheduleRequest: schedule };
+  }
+  if (!metrics && !scheduleRequest) return { beforeRequest };
+  return {
+    beforeRequest: async () => {
+      if (beforeRequest) await beforeRequest();
+      if (scheduleRequest) await scheduleRequest(() => undefined);
+      if (metrics) metrics.totalRequests++;
+    },
   };
 }
 

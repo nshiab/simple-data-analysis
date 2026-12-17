@@ -3,7 +3,8 @@ import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { FakeOllamaEmbeddingClient } from "../helpers/fakeEmbeddingClients.ts";
 import { assert, assertRejects } from "../../helpers/assertions.ts";
 import fs, { existsSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire, syncBuiltinESMExports } from "node:module";
+import { syncBuiltinESMExports } from "node:module";
+import delayVertexAuthentication from "../helpers/delayVertexAuthentication.ts";
 import { Ollama } from "ollama";
 import type { GenerationOptions } from "../../../src/helpers/aiOptions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -1197,25 +1198,37 @@ test("aiRowByRow stores failed batches and continues", async () => {
   await sdb.close();
 });
 
-test("aiRowByRow throws a failed batch without errorColumn", async () => {
-  const client = createOllamaClient(() => {
-    throw new Error("provider failed");
-  });
-  const sdb = new SimpleDB();
-  const table = sdb.newTable("row_throw");
-  table.loadArray([{ city: "Marrakech" }]);
-  table.aiRowByRow("city", "country", "Give me the country of the city.", {
-    generation: {
-      provider: "ollama",
-      model: "fake-ollama-generation",
-      ollama: client,
-      cache: false,
-    },
-  });
-
-  await assertRejects(() => table.run(), Error, "provider failed");
-  await sdb.close();
-});
+test.each([new Error("provider failed"), undefined])(
+  "aiRowByRow stops queued batches and settles active requests without errorColumn (reason: %s)",
+  async (reason) => {
+    const metrics = {};
+    let calls = 0;
+    const client = createOllamaClient(async (prompt) => {
+      if (++calls === 1) return Promise.reject(reason);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return ollamaResponse(responseForPrompt(prompt));
+    });
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray(Object.keys(places).map((city) => ({ city })));
+      table.aiRowByRow("city", "country", "Give me the country of the city.", {
+        generation: {
+          provider: "ollama",
+          model: "fake-ollama-generation",
+          ollama: client,
+          cache: false,
+        },
+        concurrency: 2,
+        metrics,
+      });
+      await expect(table.run()).rejects.toBe(reason);
+      expect(calls).toBe(2);
+      expect(metrics).toMatchObject({ totalRequests: 2, totalErrors: 1, totalInputTokens: 1 });
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 test("aiRowByRow rejects an invalid AI_PROVIDER before processing rows with an error column", async () => {
   vi.stubEnv("AI_PROVIDER", "invalid");
@@ -1365,21 +1378,7 @@ test("aiRowByRow globally spaces provider request starts", async () => {
 });
 
 test("aiRowByRow spaces Vertex HTTP starts when authentication delays the first request", async () => {
-  // Mock the copy used by the Vertex SDK, even when npm installs it separately.
-  const requireJournalismAI = createRequire(import.meta.resolve("@nshiab/journalism-ai"));
-  const requireVertexSDK = createRequire(requireJournalismAI.resolve("@google/genai"));
-  const { GoogleAuth } = requireVertexSDK("google-auth-library") as {
-    GoogleAuth: { prototype: { getRequestHeaders(): Promise<Headers> } };
-  };
-  const bothAuthenticating = Promise.withResolvers<void>();
-  let authenticationCalls = 0;
-  const authenticate = vi
-    .spyOn(GoogleAuth.prototype, "getRequestHeaders")
-    .mockImplementation(async () => {
-      if (++authenticationCalls === 2) bothAuthenticating.resolve();
-      await bothAuthenticating.promise;
-      return new Headers({ authorization: "Bearer offline-test" });
-    });
+  const authenticate = delayVertexAuthentication();
   const starts: number[] = [];
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
     starts.push(performance.now());

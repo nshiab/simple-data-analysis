@@ -69,7 +69,8 @@ export default async function runAIRequestPool<T>(
     }
   };
 
-  const recordCompletion = () => {
+  const recordCompletion = (failed: boolean) => {
+    if (failed && options.metrics) options.metrics.totalErrors++;
     state.completed++;
     if (options.logProgress) {
       console.log(`Processed ${state.completed} of ${state.total} requests.`);
@@ -81,6 +82,7 @@ export default async function runAIRequestPool<T>(
       while (!failure && nextIndex < tasks.length) {
         const index = nextIndex++;
         let retries = 0;
+        let failed = false;
 
         while (true) {
           try {
@@ -93,8 +95,8 @@ export default async function runAIRequestPool<T>(
               retries < (options.retry ?? 0) &&
               (options.retryCheck ? await options.retryCheck(error) : true);
             if (!shouldRetry || failure) {
-              if (options.metrics) options.metrics.totalErrors++;
               if (options.stopOnError) throw error;
+              failed = true;
               errors[index] = error;
               break;
             }
@@ -102,11 +104,11 @@ export default async function runAIRequestPool<T>(
           }
         }
 
-        recordCompletion();
+        recordCompletion(failed);
       }
     } catch (error) {
       failure ??= { error };
-      recordCompletion();
+      recordCompletion(true);
       for (const finish of pendingWaits) finish();
     }
   };

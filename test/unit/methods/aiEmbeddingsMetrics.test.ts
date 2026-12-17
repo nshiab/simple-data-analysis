@@ -34,7 +34,13 @@ test("aiEmbeddings includes cached usage in totals, separates fresh costs and sk
   vi.mocked(getGeminiEmbedding).mockImplementation(async (input, options) => {
     const row = Number(input);
     const response = responses[row];
-    if (!response.fromCache) await options?.beforeRequest?.();
+    if (!response.fromCache) {
+      await options?.beforeRequest?.();
+      // A retry within the Google SDK is still one SDA provider call.
+      if (row === 1)
+        await options?.scheduleRequest?.(async () => new Response(null, { status: 503 }));
+      await options?.scheduleRequest?.(async () => new Response());
+    }
     return {
       ...response,
       cacheDurationMs: response.fromCache ? 3 : null,

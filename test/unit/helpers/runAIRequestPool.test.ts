@@ -9,6 +9,7 @@ import runAIRequestPool, { type ScheduleAIRequest } from "../../../src/helpers/r
 
 test("retries a failed processed response", async () => {
   let attempts = 0;
+  const metrics = { totalErrors: 0 };
   const { results, errors } = await runAIRequestPool(
     [
       () => {
@@ -20,16 +21,18 @@ test("retries a failed processed response", async () => {
       },
     ],
     1,
-    { retry: 1 },
+    { retry: 1, metrics },
   );
 
   expect(attempts).toEqual(2);
+  expect(metrics.totalErrors).toBe(0);
   expect(results).toEqual(["valid response"]);
   expect(errors).toEqual([undefined]);
 });
 
-test("records an error when retryCheck rejects it", async () => {
+test("records an error when retryCheck returns false", async () => {
   let attempts = 0;
+  const metrics = { totalErrors: 0 };
   const { results, errors } = await runAIRequestPool(
     [
       () => {
@@ -40,11 +43,13 @@ test("records an error when retryCheck rejects it", async () => {
     1,
     {
       retry: 2,
+      metrics,
       retryCheck: () => false,
     },
   );
 
   expect(attempts).toEqual(1);
+  expect(metrics.totalErrors).toBe(1);
   expect(results).toEqual([undefined]);
   assertInstanceOf(errors[0], Error);
 });
@@ -184,11 +189,13 @@ test("paces dispatched retries and sequential batches while cache hits bypass pa
   expect(state.completed).toEqual(4);
 });
 
-test("retry policy failures drain active work before rejecting", async () => {
+test.each(["throws", "rejects"])("drains active work when retryCheck %s", async (mode) => {
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   const gate = Promise.withResolvers<void>();
   let settled = false;
   const policyError = new Error("retry predicate failed");
+  const metrics = { totalErrors: 0 };
+  const queued = vi.fn(async () => "unused");
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const pending = runAIRequestPool(
     [
@@ -197,12 +204,15 @@ test("retry policy failures drain active work before rejecting", async () => {
         await gate.promise;
         return "finished";
       },
+      queued,
     ],
     2,
     {
       retry: 1,
+      metrics,
       logProgress: true,
       retryCheck: () => {
+        if (mode === "rejects") return Promise.reject(policyError);
         throw policyError;
       },
     },
@@ -223,7 +233,9 @@ test("retry policy failures drain active work before rejecting", async () => {
   await observed;
   await rejection;
   expect(settled).toEqual(true);
-  expect(log.mock.calls).toEqual([["Processed 1 of 2 requests."], ["Processed 2 of 2 requests."]]);
+  expect(metrics.totalErrors).toBe(1);
+  expect(queued).not.toHaveBeenCalled();
+  expect(log.mock.calls).toEqual([["Processed 1 of 3 requests."], ["Processed 2 of 3 requests."]]);
 });
 
 test("stopOnError counts each failed in-flight request while preserving the first error", async () => {
