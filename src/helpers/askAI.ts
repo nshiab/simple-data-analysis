@@ -1,6 +1,6 @@
 import { fromJSONSchema } from "zod";
 import { isRemoteAIFile } from "./resolveAIFile.ts";
-import { type AIMetrics, beforeAIRequest, recordAIUsage } from "./initializeAIMetrics.ts";
+import { type AIMetrics, aiRequestHooks, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
   type AIRequestMetrics,
   type AskGeminiOptions,
@@ -51,6 +51,7 @@ export default async function askAI<TResponse = unknown>(
   const schemaJson = options.schemaJson ?? generationOptions.schemaJson;
   const systemPrompt = options.systemPrompt ?? generationOptions.systemPrompt;
   const { metrics, processResponse, scheduleRequest } = options;
+  const hooks = aiRequestHooks(provider, metrics, generationOptions.beforeRequest, scheduleRequest);
   const processGeneration = generationOptions.processResponse;
   // Validate the whole batch before Journalism AI saves the original answer.
   const generation = {
@@ -63,12 +64,7 @@ export default async function askAI<TResponse = unknown>(
       processResponse && processGeneration
         ? async (response: unknown) => processResponse(await processGeneration(response))
         : (processResponse ?? processGeneration),
-    // Gemini paces the actual HTTP sends after authentication, including SDK retries.
-    beforeRequest: beforeAIRequest(
-      metrics,
-      generationOptions.beforeRequest,
-      provider === "ollama" ? scheduleRequest : undefined,
-    ),
+    beforeRequest: hooks.beforeRequest,
   };
   const result =
     provider === "ollama"
@@ -82,7 +78,7 @@ export default async function askAI<TResponse = unknown>(
           generation: generation as AskGeminiOptions,
           systemPrompt,
           schemaJson,
-          scheduleRequest,
+          scheduleRequest: hooks.scheduleRequest,
         });
 
   if (metrics) recordAIUsage(metrics, result);

@@ -11,6 +11,7 @@ afterEach(() => {
 });
 
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
+import delayVertexAuthentication from "../helpers/delayVertexAuthentication.ts";
 import { assertRejects } from "../../helpers/assertions.ts";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import type SimpleTable from "../../../src/class/SimpleTable.ts";
@@ -882,6 +883,78 @@ test("aiEmbeddings validates scheduling before reading rows or changing indexes"
     expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     expect(await indexes()).toEqual(originalIndexes);
   } finally {
+    await sdb.close();
+  }
+});
+
+test("aiEmbeddings spaces Vertex HTTP sends after concurrent authentication", async () => {
+  const authenticate = delayVertexAuthentication();
+  const starts: number[] = [];
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    starts.push(performance.now());
+    return Response.json({ embedding: { values: [1, 2] } });
+  });
+  const sdb = new SimpleDB();
+  try {
+    const metrics = {};
+    const options = {
+      embeddings: {
+        provider: "gemini",
+        vertex: true,
+        model: "gemini-embedding-2",
+        project: "offline-test",
+        location: "global",
+        cache: true,
+      },
+      concurrency: 2,
+      rateLimitPerMinute: 1_200,
+      metrics,
+    } as const;
+    const table = sdb.newTable().loadArray([{ text: "First" }, { text: "Second" }]);
+    await table
+      .aiEmbeddings("text", "vector", options)
+      .aiEmbeddings("text", "cached", options)
+      .run();
+
+    expect(authenticate).toHaveBeenCalledTimes(2);
+    expect(starts).toHaveLength(2);
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(45);
+    expect(metrics).toMatchObject({ totalRequests: 2, totalCacheHits: 2, totalErrors: 0 });
+  } finally {
+    authenticate.mockRestore();
+    fetch.mockRestore();
+    await sdb.close();
+  }
+}, 5_000);
+
+test("aiEmbeddings excludes cancelled Gemini sends from request and error counts", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    throw new Error("provider failed");
+  });
+  const sdb = new SimpleDB();
+  try {
+    const metrics = {};
+    const table = sdb.newTable().loadArray([{ text: "First" }, { text: "Second" }]);
+    await expect(
+      table
+        .aiEmbeddings("text", "vector", {
+          embeddings: {
+            provider: "gemini",
+            apiKey: "fake-key",
+            model: "gemini-embedding-2",
+            cache: false,
+          },
+          concurrency: 2,
+          rateLimitPerMinute: 60,
+          metrics,
+        })
+        .run(),
+    ).rejects.toThrow("provider failed");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 1 });
+  } finally {
+    fetch.mockRestore();
     await sdb.close();
   }
 });
