@@ -525,21 +525,6 @@ run on cache hits; their output is not cached. Keep them lightweight for large
 workloads. This differs from table-level `cache()`, which caches computation
 results in `.sda-cache`.
 
-Use `logProgress: true` on `aiRowByRow()` or `aiEmbeddings()` to see counts such
-as `Processed 12 of 100 requests.` Each row batch or embedding request counts
-once, including cache hits and failures. Retries do not increase the total.
-Progress alone keeps prompts, responses and file contents out of the log.
-In `hybridSearch()` and `aiRAG()`, progress covers the stored row embeddings.
-
-Use `verbose: true` for request details. Both options are off by default and
-can be combined. Move any existing `embeddings.verbose` setting to the
-top-level `verbose` option. Verbose generation logs can include prompts and
-responses. Embedding logs show the number of dimensions and omit vector values.
-
-On cache hits, `originalDurationMs` and `originalEstimatedCost` describe the
-original request when available. `cacheDurationMs` shows the time spent reading
-and validating the cached result when Journalism AI reports it.
-
 #### Enrich rows with AI
 
 The
@@ -605,7 +590,7 @@ await sdb
   .loadData(
     "https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/data/files/recipesClean.parquet",
   )
-  .aiEmbeddings("Recipe", "embedding", { logProgress: true, verbose: true })
+  .aiEmbeddings("Recipe", "embedding")
   .log();
 
 await sdb.close();
