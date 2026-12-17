@@ -61,29 +61,42 @@ export default function aiVectorSimilarity(
     method: "aiVectorSimilarity()",
     parameters: { text, column, nbResults, outputTable: options.outputTable },
     execute: async () => {
-      const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
-      const actualColumn = await embeddingColumnName(simpleTable, column);
-      await checkEmbeddingIdentity(
+      const search = await prepareVectorSearch(
         simpleTable,
-        actualColumn,
-        getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings)),
+        await simpleTable.getTypes(),
+        text,
+        column,
+        nbResults,
+        options,
       );
-      await runAIVectorSimilarity(simpleTable, text, actualColumn, nbResults, options);
+      await search();
       await copyEmbeddingMetadata(simpleTable, outputTable);
     },
   });
   return outputTable;
 }
 
-/** @internal */
-export async function runAIVectorSimilarity(
+// Complete validation and query embedding before either index is touched in hybrid search.
+export async function prepareVectorSearch(
   simpleTable: SimpleTable,
+  types: Record<string, string>,
   text: string,
-  column: string,
+  requested: string | undefined,
   nbResults: number,
   options: AIVectorSimilarityOptions,
-): Promise<void> {
-  const types = await simpleTable.getTypes();
+) {
+  if (typeof requested !== "string" || !requested || requested.includes("\0")) {
+    throw new Error(
+      "Vector search requires an existing embeddingColumn. Create it with aiEmbeddings() or set vectorSearch: false for BM25 only.",
+    );
+  }
+  const column = embeddingColumnName(Object.keys(types), requested);
+  const name = quoteIdentifier(column);
+  if (!Object.hasOwn(types, column)) {
+    throw new Error(
+      `Embedding column ${name} does not exist. Create it with aiEmbeddings() before searching.`,
+    );
+  }
   const similarityColumn =
     options.similarityColumn === true
       ? "similarity"
@@ -115,21 +128,51 @@ export async function runAIVectorSimilarity(
     }
   }
 
+  const type = types[column];
+  const vectorType =
+    /^(?:FLOAT|DOUBLE|U?(?:TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT)|DECIMAL\(\d+,\d+\))\[(\d*)\]$/.exec(
+      type,
+    );
+  if (!vectorType) {
+    throw new Error(
+      `Embedding column ${name} must contain numeric vectors. Found ${type}. Create vectors with aiEmbeddings() before searching.`,
+    );
+  }
+  if (options.createIndex && !/^FLOAT\[\d+\]$/.test(type)) {
+    throw new Error(
+      `An HNSW index requires a fixed-size FLOAT array. Convert ${name} first or omit createIndex.`,
+    );
+  }
+  const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
+  const savedDimensions = await checkEmbeddingIdentity(
+    simpleTable,
+    column,
+    getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings)),
+  );
+  const dimensions =
+    savedDimensions !== undefined && vectorType[1]
+      ? Number(vectorType[1])
+      : await externalVectorDimensions(simpleTable, column);
+  if (savedDimensions !== undefined && savedDimensions !== dimensions) {
+    throw new Error(
+      `Embedding column ${name} has ${dimensions} dimensions but aiEmbeddings() recorded ${savedDimensions}.`,
+    );
+  }
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
   const { embedding: textEmbedding } = await getEmbedding(text, {
     embeddings: options.embeddings,
     verbose: options.verbose,
   });
 
-  if (types[column] !== `FLOAT[${textEmbedding.length}]`) {
-    await simpleTable.sdb.customQuery(
-      `ALTER TABLE "${simpleTable.name}" ADD COLUMN "${column}_fixed_floatType" FLOAT[${textEmbedding.length}];
-      UPDATE "${simpleTable.name}" SET "${column}_fixed_floatType" = "${column}"::FLOAT[${textEmbedding.length}];
-      ALTER TABLE "${simpleTable.name}" DROP COLUMN "${column}";
-      ALTER TABLE "${simpleTable.name}" RENAME COLUMN "${column}_fixed_floatType" TO "${column}";`,
+  if (dimensions !== textEmbedding.length) {
+    throw new Error(
+      `Embedding column ${name} has ${dimensions} dimensions but the query has ${textEmbedding.length}. Use the same embedding model for both.`,
     );
   }
 
+  if (!textEmbedding.every(Number.isFinite) || !textEmbedding.some((value) => value !== 0)) {
+    throw new Error("The query embedding must be a nonzero vector of finite numbers.");
+  }
   if (options.createIndex) {
     simpleTable.createVssIndex(column, {
       overwrite: options.overwriteIndex,
@@ -138,16 +181,17 @@ export async function runAIVectorSimilarity(
       efSearch: options.efSearch,
       M: options.M,
     });
+    await simpleTable.run();
   }
 
   const targetVector = `${JSON.stringify(textEmbedding)}::FLOAT[${textEmbedding.length}]`;
-  const columnVector = `"${column}"::FLOAT[${textEmbedding.length}]`;
+  const columnVector = `${name}::FLOAT[${textEmbedding.length}]`;
   const distanceFunction = `array_cosine_distance(${columnVector}, ${targetVector})`;
 
   const thresholdClause =
     options.minSimilarity !== undefined
       ? `WHERE ${distanceFunction} <= ${1 - options.minSimilarity}`
-      : "";
+      : `WHERE ${name} IS NOT NULL`;
 
   // Projecting the score before LIMIT prevents DuckDB from using an HNSW index.
   const nearest = `SELECT * FROM ${quoteIdentifier(simpleTable.name)}
@@ -160,20 +204,51 @@ export async function runAIVectorSimilarity(
       : `SELECT *, (1 - ${distanceFunction}) AS ${quoteIdentifier(similarityColumn)}
          FROM (${nearest}) AS ranked`;
 
-  await queryDB(
-    simpleTable,
-    `CREATE OR REPLACE TABLE ${quoteIdentifier(options.outputTable ?? simpleTable.name)} AS ${search};`,
-    mergeOptions(simpleTable, {
-      table: simpleTable.name,
-      method: "aiVectorSimilarity()",
-      parameters: {
-        text,
-        column,
-        nbResults,
-        minSimilarity: options.minSimilarity,
-        similarityColumn: options.similarityColumn, // Include in merged options log
-        table: options.outputTable ?? simpleTable.name,
-      },
-    }),
+  return async () => {
+    await queryDB(
+      simpleTable,
+      `CREATE OR REPLACE TABLE ${quoteIdentifier(options.outputTable ?? simpleTable.name)} AS ${search};`,
+      mergeOptions(simpleTable, {
+        table: simpleTable.name,
+        method: "aiVectorSimilarity()",
+        parameters: {
+          text,
+          column,
+          nbResults,
+          minSimilarity: options.minSimilarity,
+          similarityColumn: options.similarityColumn, // Include in merged options log
+          table: options.outputTable ?? simpleTable.name,
+        },
+      }),
+    );
+  };
+}
+
+// Validate untracked vectors in DuckDB in a single pass before sending the query.
+// aiEmbeddings() records dimensions on fixed-size columns, so searches on those
+// columns can use the index without scanning the vectors first.
+async function externalVectorDimensions(table: SimpleTable, column: string): Promise<number> {
+  const name = quoteIdentifier(column);
+  const rows = await table.sdb.customQuery(
+    `SELECT min(size) AS shortest, max(size) AS longest,
+       bool_or(norm IS NULL OR NOT isfinite(norm) OR norm = 0) AS invalid
+     FROM (
+       SELECT len(${name}) AS size,
+         try(list_inner_product(${name}::FLOAT[], ${name}::FLOAT[])) AS norm
+       FROM ${quoteIdentifier(table.name)} WHERE ${name} IS NOT NULL
+     ) AS vectors`,
+    { returnData: true },
   );
+  const summary = rows?.[0];
+  if (!summary?.shortest || summary.shortest !== summary.longest) {
+    throw new Error(
+      `Embedding column ${name} requires nonempty vectors with consistent dimensions.`,
+    );
+  }
+  if (summary.invalid) {
+    throw new Error(
+      `Embedding column ${name} requires nonzero vectors of finite numbers without null elements.`,
+    );
+  }
+  return Number(summary.shortest);
 }

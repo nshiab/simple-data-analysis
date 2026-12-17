@@ -308,14 +308,21 @@ test("credentialed file embeddings allow direct search without exposing or re-em
       returnData: true,
     });
     expectNoCredentials(metadata);
-    await expect(
-      table.hybridSearch("query", "id", "path", 1, { bm25: false, embeddings }).run(),
-    ).rejects.toThrow(/aiVectorSimilarity/);
+    expect(
+      await table
+        .hybridSearch("query", "id", "path", 1, {
+          embeddingColumn: "path_embeddings",
+          bm25: false,
+          embeddings,
+        })
+        .getValues("id"),
+    ).toEqual([1]);
     expect(
       await table.aiVectorSimilarity("query", "path_embeddings", 1, { embeddings }).getValues("id"),
     ).toEqual([1]);
     expect(vi.mocked(getGeminiEmbedding).mock.calls.map(([input]) => input)).toEqual([
       "notes.txt",
+      "query",
       "query",
     ]);
   } finally {
@@ -323,7 +330,7 @@ test("credentialed file embeddings allow direct search without exposing or re-em
   }
 });
 
-test("refreshes hybrid document vectors when switching explicit service accounts or returning to the default", async () => {
+test("hybrid search only embeds the query when switching service accounts", async () => {
   mockEmbeddings();
   const sdb = new SimpleDB({ logSQL: true });
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -343,51 +350,25 @@ test("refreshes hybrid document vectors when switching explicit service accounts
     ] as const) {
       const results = source.hybridSearch("query", "id", "text", 1, {
         outputTable: `results_${id}`,
+        embeddingColumn: "text_embeddings",
         embeddings: { ...vertex, credentials },
         bm25: false,
       });
       expectNoCredentials(results.pendingOps);
-      expect(await results.getValues("id")).toEqual([id]);
-      if (credentials !== undefined) {
-        expect(existsSync(".sda-cache")).toBe(false);
-        const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
-          returnData: true,
-        });
-        expectNoCredentials(metadata);
-        await expect(
-          source
-            .hybridSearch("query", "id", "text", 1, {
-              embeddings: { ...vertex, credentials, model: "different" },
-              bm25: false,
-            })
-            .run(),
-        ).rejects.toThrow(/different embedding settings.*aiEmbeddings/);
-      }
+      expect(await results.getValues("id")).toEqual([3]);
     }
-
     expect(
-      vi.mocked(getGeminiEmbedding).mock.calls.map(([, options]) => options?.credentials),
+      vi
+        .mocked(getGeminiEmbedding)
+        .mock.calls.map(([input, options]) => [input, options?.credentials]),
     ).toEqual([
-      accountFile,
-      accountFile,
-      accountFile,
-      accountFile,
-      account,
-      account,
-      account,
-      account,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
+      ["query", accountFile],
+      ["query", account],
+      ["query", undefined],
     ]);
-    expect(existsSync(".sda-cache")).toBe(true);
+    expect(existsSync(".sda-cache")).toBe(false);
     expectNoCredentials(logs.mock.calls);
-    expectNoCredentials(
-      await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
-        returnData: true,
-      }),
-    );
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
   } finally {
     await sdb.close();
   }
@@ -405,13 +386,19 @@ test("runs concurrent RAG requests on one table with separate retrieval and gene
       { id: 1, text: "first" },
       { id: 2, text: "second" },
     ]);
+    await source
+      .aiEmbeddings("text", "first_vector", { embeddings: { ...vertex, credentials: accountFile } })
+      .aiEmbeddings("text", "second_vector", { embeddings: { ...vertex, credentials: account } })
+      .run();
     const inlineGeneration = { ...account };
     const first = source.aiRAG("query", "id", "text", 1, {
+      embeddingColumn: "first_vector",
       generation: { ...vertex, credentials: inlineGeneration },
       embeddings: { ...vertex, credentials: accountFile },
       bm25: false,
     });
     const second = source.aiRAG("query", "id", "text", 1, {
+      embeddingColumn: "second_vector",
       generation: { ...vertex, credentials: accountFile },
       embeddings: { ...vertex, credentials: account },
       bm25: false,
@@ -432,9 +419,14 @@ test("cleans up a RAG result handle when the embedding provider fails before cre
   vi.mocked(getGeminiEmbedding).mockRejectedValueOnce(new Error("mock embedding failure"));
   const sdb = new SimpleDB();
   try {
-    const source = sdb.newTable("rag_source").loadArray([{ id: 1, text: "first" }]);
+    const source = sdb
+      .newTable("rag_source")
+      .loadArray([{ id: 1, text: "first", vector: [1, 0] }], {
+        columnTypes: { vector: "FLOAT[2]" },
+      });
     await expect(
       source.aiRAG("query", "id", "text", 1, {
+        embeddingColumn: "vector",
         embeddings: { ...vertex, credentials: account },
         bm25: false,
       }),

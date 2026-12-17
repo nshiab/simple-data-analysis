@@ -776,7 +776,9 @@ const answer = await sdb
   .loadData(
     "https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/data/files/recipesClean.parquet",
   )
+  .aiEmbeddings("Recipe", "embedding", { concurrency: 5 })
   .aiRAG("I am vegan. What can I eat for lunch that is spicy?", "Dish", "Recipe", 10, {
+    embeddingColumn: "embedding",
     verbose: true,
   });
 

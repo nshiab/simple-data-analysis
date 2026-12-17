@@ -15,6 +15,7 @@ import {
  * ```ts
  * const options: AIRAGOptions = {
  *   generation: { provider: "gemini" },
+ *   embeddingColumn: "vector",
  *   embeddings: { provider: "ollama" },
  * };
  * ```
@@ -49,14 +50,15 @@ export default async function aiRAG(
 
   const searchResultsTable = hybridSearch(table, query, idColumn, textColumn, nbResults, {
     ...searchOptions,
-    temporaryOutput: true,
+    forRAG: true,
     outputTable: `_sda_rag_search_results_${randomUUID().replaceAll("-", "")}`,
     times,
   });
 
   let retrievedData: { [key: string]: string }[];
   try {
-    retrievedData = (await searchResultsTable.selectColumns([idColumn, textColumn]).getData()) as {
+    const columns = idColumn === textColumn ? [idColumn] : [idColumn, textColumn];
+    retrievedData = (await searchResultsTable.selectColumns(columns).getData()) as {
       [key: string]: string;
     }[];
   } catch (error) {

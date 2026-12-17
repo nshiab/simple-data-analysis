@@ -234,6 +234,7 @@ test("search reuses file vectors and never sends paths as text after a model cha
     const search = (model: string) =>
       table
         .hybridSearch("query", "id", "path", 1, {
+          embeddingColumn: "path_embeddings",
           bm25: false,
           embeddings: settings(model),
         })
@@ -277,12 +278,17 @@ test.each(["hybridSearch", "aiVectorSimilarity"])(
       const options = { embeddings, outputTable: "result" };
       const result =
         method === "hybridSearch"
-          ? source.hybridSearch("query", "id", "path", 1, { ...options, bm25: false })
+          ? source.hybridSearch("query", "id", "path", 1, {
+              embeddingColumn: "path_embeddings",
+              ...options,
+              bm25: false,
+            })
           : source.aiVectorSimilarity("query", "path_embeddings", 1, options);
       await result.run();
       await expect(
         result
           .hybridSearch("query", "id", "path", 1, {
+            embeddingColumn: "path_embeddings",
             bm25: false,
             embeddings: { ...vertex, model: "changed" },
           })

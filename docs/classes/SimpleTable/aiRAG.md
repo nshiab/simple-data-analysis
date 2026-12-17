@@ -6,19 +6,20 @@
 
 # Method: aiRAG()
 
-> **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options?`): `Promise`\<`string`\>
+> **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1148](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1148)
+Defined in: [src/class/SimpleTable.ts:1149](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L1149)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
-Call `hybridSearch` directly to get the table of search results. If the embedding settings differ from those stored for the column, retrieval stops before any embedding or generation request. Call `aiEmbeddings()` with the new settings first, including the original `file` options for files.
+Vector search embeds only the query. Set `embeddingColumn` to an existing vector column and use the same model that created it.
+Use [hybridSearch()](hybridSearch.md) to retrieve the matching rows without generating an answer.
 
-When vector search is enabled, retrieval caches embedding responses in `.journalism-cache` and the table with its generated embedding column in `.sda-cache`. Set `embeddings.cache: false` to disable these retrieval caches.
+Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
 
 **Generation caching**: model calls can be slow and costly, so original responses are cached in `.journalism-cache` by default. `generation.processResponse` reruns on every call, including cache hits, and its output is never cached. Keep it lightweight and optimize heavier processing, especially for large workloads. Set `generation.cache: false` to disable generation caching.
 
-Remove `.journalism-cache` and `.sda-cache` to clear existing cache entries. Remember to add both directories to your `.gitignore`.
+Remove `.journalism-cache` to clear cached requests. Remember to add it to your `.gitignore`.
 
 Generation and embeddings are independently configurable.
 
@@ -56,7 +57,7 @@ The name of the column containing the text content to search through and use as 
 
 The maximum number of retrieved rows to use as context for the AI.
 
-### options?
+### options
 
 Configuration options for the RAG process.
 
@@ -94,7 +95,7 @@ If `true`, all terms in the query string must be present in order for a document
 
 `boolean`
 
-If `true`, creates an HNSW index when vector search is enabled. The BM25 FTS index is managed automatically whenever BM25 search is enabled. Defaults to `false`.
+If `true`, creates or reuses an HNSW index on a fixed-size `FLOAT` array. This replaces any managed HNSW index on another column of the same table. Defaults to `false`.
 
 #### efConstruction?
 
@@ -108,21 +109,21 @@ The number of candidate vertices to consider during index construction. Higher v
 
 The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
+#### embeddingColumn?
+
+`string`
+
+Existing vector column. Required unless `vectorSearch` is `false`.
+
 #### embeddings?
 
 \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider?`: `undefined`; `vertex?`: `undefined`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `undefined`; `provider`: `"gemini"`; `vertex?`: `false`; \} \| \{ `apiKey?`: `string`; `cache?`: `boolean`; `contextWindow?`: `undefined`; `credentials?`: `string` \| \{ `email`: `string`; `privateKey`: `string`; \}; `location?`: `string`; `model?`: `string`; `ollama?`: `undefined`; `project?`: `string`; `provider`: `"gemini"`; `vertex`: `true`; \} \| \{ `apiKey?`: `undefined`; `cache?`: `boolean`; `contextWindow?`: `number`; `credentials?`: `undefined`; `location?`: `undefined`; `model?`: `string`; `ollama?`: \{ `embeddingEndpoint?`: `string`; `embed`(`request`): `Promise`\<\{ `embeddings`: `number`[][]; \}\>; \}; `project?`: `undefined`; `provider`: `"ollama"`; `vertex?`: `undefined`; \}
 
-Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
-
-#### embeddingsConcurrency?
-
-`number`
-
-The number of concurrent requests to send to the embeddings service. Defaults to `1`.
+Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
 
 #### generation?
 
-\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; processResponse?: ((response: unknown) =\> unknown) \| undefined; temperature?: number \| undefined; \} & (\{ ...; \} \| ... 2 more ... \| \{ ...; \})
+(\{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; processResponse?: ((response: unknown) =\> unknown) \| undefined; temperature?: number \| undefined; \} & (\{ ...; \} \| ... 2 more ... \| \{ ...; \})) \| undefined
 
 Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the final answer request. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
 
@@ -137,12 +138,6 @@ The regular expression of patterns to be ignored for the BM25 FTS index. Default
 `number`
 
 The BM25 k parameter controlling term frequency saturation. Defaults to `1.2`.
-
-#### logProgress?
-
-`boolean`
-
-Count completed requests when generating stored row embeddings. Defaults to `false`.
 
 #### lower?
 
@@ -240,12 +235,13 @@ const sdb = new SimpleDB();
 const answer = await sdb
   .newTable("recipes")
   .loadData("recipes.parquet")
+  .aiEmbeddings("Recipe", "vector", { concurrency: 5, logProgress: true })
   .aiRAG(
     "I want a buttery pastry for breakfast.",
     "Dish", // Column with unique IDs
     "Recipe", // Column with text to search
     10, // The 10 most relevant recipes passed to the LLM
-    { logProgress: true, verbose: true },
+    { embeddingColumn: "vector", verbose: true },
   );
 
 console.log(answer);
@@ -254,13 +250,14 @@ console.log(answer);
 ```
 
 ```ts
-// Use Ollama for both retrieval embeddings and answer generation.
+// Search recipe vectors already created with nomic-embed-text.
 const answer = await table.aiRAG(
   "I want a buttery pastry for breakfast.",
   "Dish",
   "Recipe",
   10,
   {
+    embeddingColumn: "vector",
     generation: { provider: "ollama", model: "gemma3:4b" },
     embeddings: { provider: "ollama", model: "nomic-embed-text" },
   },
@@ -269,6 +266,7 @@ const answer = await table.aiRAG(
 
 ```ts
 const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Recipe", 5, {
+  embeddingColumn: "vector",
   embeddings: { provider: "gemini", vertex: true, credentials: "./embedding-service-account.json" },
   generation: { credentials: "./generation-service-account.json" },
 });

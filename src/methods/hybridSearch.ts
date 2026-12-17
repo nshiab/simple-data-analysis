@@ -1,5 +1,3 @@
-import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
-import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
 import {
@@ -9,12 +7,8 @@ import {
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
-import ensureEmbeddingColumn, {
-  embeddingColumnName,
-  copyEmbeddingMetadata,
-} from "../helpers/ensureEmbeddingColumn.ts";
-import { generateEmbeddingColumn } from "./aiEmbeddings.ts";
-import { runAIVectorSimilarity } from "./aiVectorSimilarity.ts";
+import { copyEmbeddingMetadata, embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
+import { prepareVectorSearch } from "./aiVectorSimilarity.ts";
 
 /**
  * Timing checkpoints populated by `hybridSearch` when verbose logging is enabled.
@@ -47,6 +41,7 @@ export type HybridSearchTimes = {
  * @example
  * ```ts
  * const options: HybridSearchOptions = {
+ *   embeddingColumn: "vector",
  *   embeddings: { provider: "ollama" },
  *   vectorSearch: true,
  *   bm25: true,
@@ -54,16 +49,14 @@ export type HybridSearchTimes = {
  * ```
  */
 export type HybridSearchOptions = {
-  /** Options used for both stored row embeddings and the query embedding. */
+  /** Existing vector column, required unless vectorSearch is false. */
+  embeddingColumn?: string;
+  /** Options used to embed the query. */
   embeddings?: EmbeddingOptions;
-  /** Logs completed stored-row embedding requests, including cache hits. */
-  logProgress?: boolean;
   /** Logs embedding metadata, search result IDs and timing information when enabled. */
   verbose?: boolean;
   /** Creates an HNSW index when vector search is enabled. BM25 manages its FTS index automatically. */
   createIndex?: boolean;
-  /** Maximum number of stored-row embedding requests processed concurrently. */
-  embeddingsConcurrency?: number;
   /** Language stemmer used by the BM25 full-text index. */
   stemmer?:
     | "arabic"
@@ -138,7 +131,7 @@ export default function hybridSearch(
   idColumn: string,
   textColumn: string,
   nbResults: number,
-  options: HybridSearchOptions & { temporaryOutput?: boolean } = {},
+  options: HybridSearchOptions & { forRAG?: boolean } = {},
 ): SimpleTable {
   options = snapshotAIOptions(options);
   const outputTable =
@@ -154,7 +147,7 @@ export default function hybridSearch(
     },
     execute: async () => {
       await runHybridSearch(table, query, idColumn, textColumn, nbResults, options);
-      if (!options.temporaryOutput) await copyEmbeddingMetadata(table, outputTable);
+      if (!options.forRAG) await copyEmbeddingMetadata(table, outputTable);
     },
   });
   return outputTable;
@@ -166,7 +159,7 @@ async function runHybridSearch(
   idColumn: string,
   textColumn: string,
   nbResults: number,
-  options: HybridSearchOptions,
+  options: HybridSearchOptions & { forRAG?: boolean },
 ): Promise<void> {
   const enableVectorSearch = options.vectorSearch !== false;
   const enableBm25 = options.bm25 !== false;
@@ -187,105 +180,42 @@ async function runHybridSearch(
     bm25End: 0,
   };
 
-  const embeddingColumn = await embeddingColumnName(table, `${textColumn}_embeddings`);
-
-  // Resolve compatible embeddings only for vector search.
-  if (enableVectorSearch) {
-    validateAIRequestOptions({ concurrency: options.embeddingsConcurrency });
-    const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
-    if (options.verbose) {
-      times.embeddingStart = Date.now();
-    }
-
-    const previousCacheVerbose = table.sdb.cacheVerbose;
-    try {
-      if (options.verbose) {
-        table.sdb.cacheVerbose = true;
-      }
-
-      const embeddingOptions = {
-        logProgress: options.logProgress,
-        verbose: options.verbose,
-        embeddings: options.embeddings,
-        concurrency: options.embeddingsConcurrency,
-      };
-      const computeEmbeddings = async () => {
-        await generateEmbeddingColumn(table, textColumn, embeddingColumn, embeddingOptions);
-      };
-      const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
-      const hasCredentials = options.embeddings?.credentials !== undefined;
-      const embeddingStatus = await ensureEmbeddingColumn(
-        table,
-        textColumn,
-        embeddingColumn,
-        identity,
-        async () => {
-          if (hasCredentials || options.embeddings?.cache === false) {
-            await computeEmbeddings();
-            return;
-          }
-
-          const computeSource = Function.prototype.toString.call(computeEmbeddings);
-          const cacheProvenance = {
-            identity,
-            sourceColumn: textColumn,
-            embeddingColumn,
-          };
-          Object.defineProperty(computeEmbeddings, "toString", {
-            value: (): string => `${computeSource}\n${JSON.stringify(cacheProvenance)}`,
-          });
-          await table.cache(computeEmbeddings);
-        },
-        { hasCredentials },
-      );
-
-      if (options.verbose) {
-        console.log(
-          embeddingStatus === "reused"
-            ? `"${embeddingColumn}" in table "${table.name}" has compatible provenance. Reusing embeddings...`
-            : `Generated compatible embeddings in "${embeddingColumn}" for table "${table.name}".`,
-        );
-      }
-
-      if (options.createIndex) {
-        table.createVssIndex(embeddingColumn, {
-          overwrite: false,
-          verbose: options.verbose,
-          efConstruction: options.efConstruction,
-          efSearch: options.efSearch,
-          M: options.M,
-        });
-        await table.run();
-      }
-    } finally {
-      table.sdb.cacheVerbose = previousCacheVerbose;
-    }
-
-    if (options.verbose) {
-      times.embeddingEnd = Date.now();
-    }
+  const types = await table.getTypes();
+  if (!Object.hasOwn(types, idColumn)) {
+    throw new Error(`ID column ${quoteIdentifier(idColumn)} does not exist.`);
+  }
+  if ((enableBm25 || options.forRAG) && !Object.hasOwn(types, textColumn)) {
+    throw new Error(`Text column ${quoteIdentifier(textColumn)} does not exist.`);
   }
 
-  // Run searches based on enabled methods
-  async function vectorSearch() {
-    if (options.verbose) {
-      times.vectorSearchStart = Date.now();
-    }
-    const vectorSearchResult = table.sdb.newTable(`${table.name}_vector_search_results`);
-    await runAIVectorSimilarity(table, query, embeddingColumn, nbResults, {
-      createIndex: options.createIndex ?? false,
-      outputTable: `${table.name}_vector_search_results`,
-      embeddings: options.embeddings,
-      verbose: options.verbose,
-      efConstruction: options.efConstruction,
-      efSearch: options.efSearch,
-      M: options.M,
-      minSimilarity: options.vectorMinSimilarity,
-      similarityColumn: options.vectorSimilarityColumn,
-    });
-    if (options.verbose) {
-      times.vectorSearchEnd = Date.now();
-    }
+  if (options.verbose && enableVectorSearch) times.embeddingStart = Date.now();
+  const vectorOutput = `${table.name}_vector_search_results`;
+  const search = enableVectorSearch
+    ? await prepareVectorSearch(table, types, query, options.embeddingColumn, nbResults, {
+        // Core manages one HNSW index per table. Reuse it only for the selected vector.
+        overwriteIndex: table.indexes.some(
+          (index) =>
+            index.kind === "vss" &&
+            embeddingColumnName([index.column], options.embeddingColumn ?? "") !== index.column,
+        ),
+        createIndex: options.createIndex,
+        outputTable: vectorOutput,
+        embeddings: options.embeddings,
+        verbose: options.verbose,
+        efConstruction: options.efConstruction,
+        efSearch: options.efSearch,
+        M: options.M,
+        minSimilarity: options.vectorMinSimilarity,
+        similarityColumn: options.vectorSimilarityColumn,
+      })
+    : undefined;
+  if (options.verbose && enableVectorSearch) times.embeddingEnd = Date.now();
+
+  async function vectorSearch(run: () => Promise<void>) {
+    if (options.verbose) times.vectorSearchStart = Date.now();
+    const vectorSearchResult = table.sdb.newTable(vectorOutput);
+    await run();
+    if (options.verbose) times.vectorSearchEnd = Date.now();
     return vectorSearchResult;
   }
 
@@ -294,6 +224,11 @@ async function runHybridSearch(
       times.bm25Start = Date.now();
     }
     const bm25SearchResult = table.bm25(query, idColumn, textColumn, nbResults, {
+      // Core keeps a single full-text index per table, keyed by row ID.
+      overwriteIndex: table.indexes.some(
+        (index) =>
+          index.kind === "fts" && (index.idColumn !== idColumn || index.textColumn !== textColumn),
+      ),
       stemmer: options.stemmer,
       stopwords: options.stopwords,
       ignore: options.ignore,
@@ -322,10 +257,10 @@ async function runHybridSearch(
     [key: string]: unknown;
   }[] = [];
 
-  if (enableVectorSearch && enableBm25) {
+  if (search && enableBm25) {
     // Both methods enabled: run in parallel and fuse results
     const [vectorSearchResult, bm25SearchResult] = await Promise.all([
-      vectorSearch(),
+      vectorSearch(search),
       bm25Search(),
     ]);
 
@@ -354,9 +289,9 @@ async function runHybridSearch(
     if (options.verbose) {
       console.log(`Fused results IDs:`, finalIds);
     }
-  } else if (enableVectorSearch) {
+  } else if (search) {
     // Only vector search enabled
-    const vectorSearchResult = await vectorSearch();
+    const vectorSearchResult = await vectorSearch(search);
     vectorSearchRows = await vectorSearchResult.getData({
       columns: [
         idColumn,

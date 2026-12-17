@@ -597,13 +597,12 @@ test("failed initial generation can be retried and restores cache logging", asyn
   await assertRejects(
     () =>
       table
-        .hybridSearch("alpha", "id", "text", 1, {
+        .aiEmbeddings("text", "text_embeddings", {
           embeddings: {
             provider: "ollama",
             model: "model-b",
             ollama: failingClient,
           },
-          bm25: false,
           verbose: true,
         })
         .run(),

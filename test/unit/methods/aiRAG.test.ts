@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { test, expect, vi } from "vite-plus/test";
 import createAIEnrichmentFixture from "../helpers/createAIEnrichmentFixture.ts";
 import { assertRejects } from "../../helpers/assertions.ts";
@@ -17,12 +18,20 @@ test("aiRAG progress alone logs only stored-row embedding counts", async () => {
     const { ollama, requests } = createGenerationClient(() => "private answer");
     const client = new FakeOllamaEmbeddingClient("http://logging.local:11434", [1, 0]);
     const table = sdb.newTable().loadArray([{ id: 1, text: "private document" }]);
-    const response = await table.aiRAG("private query", "id", "text", 1, {
-      bm25: false,
-      logProgress: true,
-      embeddings: { provider: "ollama", model: "logging-test", ollama: client, cache: false },
-      generation: { provider: "ollama", model: "generation-test", ollama, cache: false },
-    });
+    const embeddings = {
+      provider: "ollama",
+      model: "logging-test",
+      ollama: client,
+      cache: false,
+    } as const;
+    const response = await table
+      .aiEmbeddings("text", "vector", { embeddings, logProgress: true })
+      .aiRAG("private query", "id", "text", 1, {
+        bm25: false,
+        embeddingColumn: "vector",
+        embeddings,
+        generation: { provider: "ollama", model: "generation-test", ollama, cache: false },
+      });
     expect(response).toBe("private answer");
     expect(client.requests).toBe(2);
     expect(requests).toHaveLength(1);
@@ -71,29 +80,33 @@ for (const mode of ["bm25", "vector", "fused"] as const) {
           },
         });
 
+        const embeddings = {
+          provider: "ollama",
+          model: "ranking-test",
+          cache: false,
+          ollama: {
+            embeddingEndpoint: "http://ranking.local:11434",
+            embed({ input }: { input: unknown }) {
+              if (typeof input !== "string") throw new Error("Expected text");
+              const vector =
+                input === "zebra"
+                  ? [1, 0]
+                  : input === "semantic match"
+                    ? [0.9, 0.1]
+                    : input === lowText
+                      ? [0.8, 0.2]
+                      : [0, 1];
+              return Promise.resolve({ embeddings: [vector] });
+            },
+          },
+        } as const;
+        if (mode !== "bm25") await table.aiEmbeddings("text", "vector", { embeddings }).run();
         const response = await table.aiRAG("zebra", "id", "text", 3, {
           vectorSearch: mode !== "bm25",
           bm25: mode !== "vector",
           vectorMinSimilarity: 0.5,
-          embeddings: {
-            provider: "ollama",
-            model: "ranking-test",
-            cache: false,
-            ollama: {
-              embeddingEndpoint: "http://ranking.local:11434",
-              embed({ input }: { input: string }) {
-                const vector =
-                  input === "zebra"
-                    ? [1, 0]
-                    : input === "semantic match"
-                      ? [0.9, 0.1]
-                      : input === lowText
-                        ? [0.8, 0.2]
-                        : [0, 1];
-                return Promise.resolve({ embeddings: [vector] });
-              },
-            },
-          },
+          embeddingColumn: "vector",
+          embeddings,
           generation: {
             provider: "ollama",
             model: "fake-generation",
@@ -172,6 +185,7 @@ test("aiRAG requires explicit re-embedding after a model change and preserves ge
   Object.defineProperty(generationClient, "chat", { value: chat });
 
   const options = {
+    embeddingColumn: "text_embeddings",
     embeddings: {
       provider: "ollama",
       model: "rag-model-b",
@@ -223,9 +237,12 @@ for (const provider of ["gemini", "ollama"] as const) {
     async () => {
       const sdb = new SimpleDB();
       try {
+        const embeddings =
+          provider === "gemini" ? geminiEmbeddingOptions : ({ provider, cache: false } as const);
         const answer = await sdb
           .newTable("recipes")
           .loadArray(documents)
+          .aiEmbeddings("text", "vector", { embeddings, concurrency: 2 })
           .aiRAG(
             "Which dish is a buttery pastry for breakfast? Respond with only its name.",
             "id",
@@ -236,9 +253,8 @@ for (const provider of ["gemini", "ollama"] as const) {
                 provider === "gemini"
                   ? { provider, model: "gemini-3-flash-preview", cache: false }
                   : { provider, thinkingLevel: false, cache: false },
-              embeddings:
-                provider === "gemini" ? geminiEmbeddingOptions : { provider, cache: false },
-              embeddingsConcurrency: 2,
+              embeddings,
+              embeddingColumn: "vector",
             },
           );
         expect(answer).toMatch(/croissant/i);
@@ -310,7 +326,7 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
           .run();
       }
       const before = client.requests;
-      if (mode === "regenerated") {
+      if (mode === "generated" || mode === "regenerated") {
         await table.aiEmbeddings("text", "text_embeddings", { embeddings }).run();
       }
 
@@ -337,6 +353,7 @@ for (const mode of ["disabled", "reused", "generated", "regenerated"] as const) 
 
       expect(
         await table.aiRAG("row", "i", "text", 3, {
+          embeddingColumn: "text_embeddings",
           embeddings,
           generation,
           vectorSearch: mode !== "disabled",
@@ -387,14 +404,140 @@ test("aiRAG rejects a geometry embedding-column collision before provider reques
     } as const;
 
     await assertRejects(
-      () => table.aiRAG("row", "i", "text", 3, { embeddings, generation }),
+      () =>
+        table.aiRAG("row", "i", "text", 3, {
+          embeddingColumn: "text_embeddings",
+          embeddings,
+          generation,
+        }),
       Error,
-      "cannot be an input or output",
+      "must contain numeric vectors",
     );
     expect(client.requests).toEqual(0);
     expect(generations).toEqual(0);
     expect((await table.getTypes()).text_embeddings).toEqual("GEOMETRY('EPSG:3857')");
     await assertPreserved(["text_embeddings"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("audio vectors and transcript keywords retrieve different clips and ground the answer in text alone", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const inputs: unknown[] = [];
+    const embeddings = {
+      provider: "ollama",
+      model: "audio-test",
+      cache: false,
+      ollama: {
+        embeddingEndpoint: "http://audio.local",
+        async embed({ input }: { input: unknown }) {
+          inputs.push(input);
+          return { embeddings: [[1, 0]] };
+        },
+      },
+    } as const;
+    writeFileSync("recording.wav", "audio bytes");
+    const clips = sdb.newTable("clips").loadArray(
+      [
+        {
+          clipId: "semantic",
+          path: "recording.wav",
+          transcript: "A local energy project",
+          transcript_embeddings: [0, 1],
+        },
+        {
+          clipId: "keyword",
+          path: "missing.wav",
+          transcript: "A subsidy for the project",
+          transcript_embeddings: [1, 0],
+        },
+      ],
+      { columnTypes: { transcript_embeddings: "FLOAT[2]" } },
+    );
+    await clips
+      .aiEmbeddings("path", "audioVector", { file: true, embeddings, errorColumn: "error" })
+      .run();
+    expect(inputs).toEqual([{ audio: Buffer.from("audio bytes").toString("base64") }]);
+    expect(await clips.getValues("audioVector")).toEqual([[1, 0], null]);
+    inputs.length = 0;
+
+    const options = { embeddingColumn: "audioVector", embeddings };
+    const matches = clips.hybridSearch("subsidy", "clipId", "transcript", 2, {
+      ...options,
+      outputTable: "matches",
+      vectorSimilarityColumn: "similarity",
+      bm25ScoreColumn: "keywordScore",
+    });
+    const rows = await matches.getData({ columns: ["clipId", "similarity", "keywordScore"] });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual({ clipId: "semantic", similarity: 1, keywordScore: null });
+    expect(rows[1]).toMatchObject({ clipId: "keyword", similarity: null });
+    expect(rows[1].keywordScore).toBeGreaterThan(0);
+    const textMatches = clips.hybridSearch("subsidy", "clipId", "transcript", 1, {
+      embeddings,
+      embeddingColumn: "transcript_embeddings",
+      bm25: false,
+      outputTable: "text_matches",
+    });
+    expect(await textMatches.getValues("clipId")).toEqual(["keyword"]);
+    const client = createGenerationClient(() => "answer");
+    await clips.aiRAG("subsidy", "clipId", "transcript", 2, {
+      ...options,
+      generation: { provider: "ollama", model: "generation", ollama: client.ollama, cache: false },
+    });
+    expect(inputs).toEqual(["subsidy", "subsidy", "subsidy"]);
+    expect(client.requests).toHaveLength(1);
+    const message = client.requests[0].messages?.find(({ role }) => role === "user");
+    expect(message?.content).toContain("clipId: semantic\n\ntranscript:\n\nA local energy project");
+    expect(message?.content).toContain(
+      "clipId: keyword\n\ntranscript:\n\nA subsidy for the project",
+    );
+    expect(message?.content).not.toMatch(/\.wav|audioVector|transcript_embeddings/);
+    expect(message?.images).toBeUndefined();
+    expect(await clips.getValues("audioVector")).toEqual([[1, 0], null]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("vector-only RAG requires the selected text before making any model request", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 1, vector: [1, 0] }], { columnTypes: { vector: "FLOAT[2]" } });
+    const client = new FakeOllamaEmbeddingClient("http://missing-text.local", [1, 0]);
+    const answer = createGenerationClient(() => "unexpected");
+    await expect(
+      table.aiRAG("query", "id", "transcript", 1, {
+        bm25: false,
+        embeddingColumn: "vector",
+        embeddings: { provider: "ollama", model: "test", ollama: client, cache: false },
+        generation: { provider: "ollama", model: "answer", ollama: answer.ollama, cache: false },
+      }),
+    ).rejects.toThrow(/Text column "transcript" does not exist/);
+    expect(client.requests).toBe(0);
+    expect(answer.requests).toEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRAG accepts unique text as the row identifier", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const client = createGenerationClient(() => "answer");
+    const table = sdb.newTable().loadArray(documents);
+    const response = await table.aiRAG("croissant", "text", "text", 1, {
+      vectorSearch: false,
+      generation: { provider: "ollama", model: "generation", ollama: client.ollama, cache: false },
+    });
+    expect(response).toBe("answer");
+    expect(client.requests[0].messages?.find(({ role }) => role === "user")?.content).toContain(
+      documents[0].text,
+    );
   } finally {
     await sdb.close();
   }
