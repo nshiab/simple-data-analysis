@@ -110,8 +110,13 @@ for (const provider of ["gemini", "ollama"] as const) {
             durationMs: measurement,
             ...(provider === "gemini" && { estimatedCost: measurement }),
           };
-          expect(results[0][0]).toMatchObject({ ...usage, fromCache: false });
-          expect(results[1][0]).toMatchObject({ ...usage, fromCache: true });
+          const fresh = results[0][0] as Record<string, unknown>;
+          expect(fresh).toMatchObject({ ...usage, fromCache: false, cacheDurationMs: null });
+          expect(results[1][0]).toMatchObject({
+            ...fresh,
+            fromCache: true,
+            cacheDurationMs: measurement,
+          });
         }
         expect(JSON.stringify(log.mock.calls)).not.toMatch(/private input|secret-key|31415,27182/);
       } finally {
