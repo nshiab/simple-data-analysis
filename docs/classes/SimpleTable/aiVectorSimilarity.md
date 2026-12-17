@@ -10,12 +10,12 @@
 
 Defined in: [src/class/SimpleTable.ts:754](https://github.com/nshiab/simple-data-analysis/blob/v6.0.38/src/class/SimpleTable.ts#L754)
 
-Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. The column must contain at least one vector. Each vector must be nonzero with finite numeric elements.
+Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. Zero or non-finite vectors can produce `NaN` similarity scores.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values.
 
-Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors. SDA checks dimensions but cannot detect different models that produce vectors of the same size.
+Gemini, Vertex AI, and Ollama are supported. Use the same embedding model for the query and stored vectors. SDA checks fixed array lengths before index creation. DuckDB checks variable-length lists during search. Matching dimensions alone do not guarantee compatible models.
 
 The query embedding is cached in `.journalism-cache` by default. Set `embeddings.cache` to `false` to disable this request cache, and remember to add `.journalism-cache` to your `.gitignore`.
 To cache the resulting table and skip the entire operation, including processing, wrap it in [cache()](cache.md). This stores the table in `.sda-cache`.

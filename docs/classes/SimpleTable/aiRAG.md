@@ -14,7 +14,7 @@ Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve r
 
 Pass an existing `embeddingColumn` for vector search. For example, vectors from audio clips can retrieve rows whose transcripts provide the answer. The answer model receives the selected IDs and text. Source files are only attached if you explicitly supply `generation.files`.
 
-Retrieval embeds only the query. Use the same embedding model that created the stored vectors. SDA checks dimensions but cannot detect a model change. Vector search requires at least one valid vector. Rows with null vectors remain eligible for BM25 only. Set `vectorSearch: false` to skip query embedding entirely.
+Retrieval embeds only the query. Use the same embedding model that created the stored vectors. Rows with null vectors remain eligible for BM25 only. Set `vectorSearch: false` to skip query embedding entirely.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache.
 

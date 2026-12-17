@@ -14,7 +14,7 @@ Searches text using vector similarity, BM25, or both. When both searches are ena
 
 Pass an existing `embeddingColumn` for vector search. Use [aiEmbeddings()](aiEmbeddings.md) to create it first. For example, you can search recordings by their audio vectors and use transcripts for BM25. Only the query is embedded during search. Set `vectorSearch: false` for BM25 alone without embedding credentials.
 
-Use the same embedding model for the query and stored vectors. SDA checks dimensions but cannot detect a model change. Vector search requires at least one valid vector. Rows with null vectors remain eligible for BM25 only.
+Use the same embedding model for the query and stored vectors. Rows with null vectors remain eligible for BM25 only.
 
 Query embeddings are cached in `.journalism-cache` by default. Set `embeddings.cache: false` to disable this cache. Use [cache()](cache.md) to cache a whole table explicitly.
 
