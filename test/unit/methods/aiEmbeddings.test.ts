@@ -93,14 +93,11 @@ test("aiEmbeddings never overwrites a compatible vector, even on a cache hit or 
     const table = sdb.newTable("indexed_embeddings").loadArray([{ text: "alpha", other: "beta" }]);
     await table.aiEmbeddings("text", "vector", { embeddings, createIndex: true }).run();
     expect(client.requests).toBe(1);
-    const metadata = () =>
-      sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", { returnData: true });
     const indexes = () =>
       sdb.customQuery(
         "SELECT index_name FROM duckdb_indexes() WHERE table_name = 'indexed_embeddings'",
         { returnData: true },
       );
-    const originalMetadata = await metadata();
     const originalIndexes = await indexes();
     expect(originalIndexes).toHaveLength(1);
 
@@ -125,7 +122,7 @@ test("aiEmbeddings never overwrites a compatible vector, even on a cache hit or 
       expect(metrics).toEqual({});
     }
     expect(client.requests).toBe(1);
-    expect(await metadata()).toEqual(originalMetadata);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     expect(await indexes()).toEqual(originalIndexes);
     expect(table.indexes).toMatchObject([{ kind: "vss", column: "vector" }]);
     expect(await table.getData()).toEqual([{ text: "alpha", other: "beta", vector: [1, 0] }]);
@@ -134,7 +131,7 @@ test("aiEmbeddings never overwrites a compatible vector, even on a cache hit or 
   }
 });
 
-test("aiEmbeddings checks both output names against the current schema before creating metadata", async () => {
+test("aiEmbeddings checks both output names against the current schema before dispatch", async () => {
   const sdb = new SimpleDB();
   const client = new FakeOllamaEmbeddingClient("http://names.local:11434", [1, 0]);
   const embeddings = { provider: "ollama", model: "names", ollama: client, cache: false } as const;
@@ -259,8 +256,8 @@ test("aiEmbeddings preserves geometry columns when generating and refreshing", a
   }
 });
 
-test("aiEmbeddings recreates removed vectors, identity and physical index after reopening", async () => {
-  const file = "embedding-provenance.db";
+test("aiEmbeddings recreates removed vectors and the physical index after reopening", async () => {
+  const file = "vectors.db";
   const first = new SimpleDB({ file });
   const firstClient = new FakeOllamaEmbeddingClient("http://reopened.local:11434", [1, 0]);
   try {
@@ -302,19 +299,14 @@ test("aiEmbeddings recreates removed vectors, identity and physical index after 
         { returnData: true },
       ),
     ).toEqual([{ index_name: table.indexes[0].name }]);
-    expect(
-      await sdb.customQuery(
-        "SELECT embedding_column, dimensions FROM __sda_embedding_column_metadata",
-        { returnData: true },
-      ),
-    ).toEqual([{ embedding_column: "VEC", dimensions: 3 }]);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     await expect(
       table
         .aiVectorSimilarity("query", "vec", 1, {
-          embeddings: { ...embeddings, model: "model-a" },
+          embeddings: { ...embeddings, model: "model-a", ollama: firstClient },
         })
         .run(),
-    ).rejects.toThrow(/removeColumns.*aiEmbeddings/);
+    ).rejects.toThrow(/3 dimensions.*query.*2/);
     expect(secondClient.requests).toBe(1);
     expect(
       await table.aiVectorSimilarity("query", "vec", 1, { embeddings }).getValues("text"),
@@ -325,41 +317,37 @@ test("aiEmbeddings recreates removed vectors, identity and physical index after 
   }
 });
 
-test("reusing a removed embedding name for errors or scores discards its model settings", async () => {
+test("a renamed vector uses the selected column even if a legacy metadata table exists", async () => {
   const sdb = new SimpleDB();
-  const embeddings = {
-    provider: "ollama",
-    model: "test",
-    ollama: new FakeOllamaEmbeddingClient("http://metadata.local", [1, 0]),
+  const settings = (model: string, vector: number[]) => ({
+    provider: "ollama" as const,
+    model,
+    ollama: new FakeOllamaEmbeddingClient("http://rename.local", vector),
     cache: false,
-  } as const;
+  });
+  const first = settings("first-model", [1, 0]);
+  const second = settings("second-model", [0, 1]);
   try {
+    await sdb.customQuery(
+      "CREATE TABLE __sda_embedding_column_metadata AS SELECT 'untouched' AS marker",
+    );
     const table = sdb.newTable("items").loadArray([{ text: "alpha" }]);
-    await table
-      .aiEmbeddings("text", "error", { embeddings })
-      .removeColumns("error")
-      .aiEmbeddings("text", "score", { embeddings, errorColumn: "error" })
-      .run();
-    expect(
-      await sdb.customQuery("SELECT embedding_column FROM __sda_embedding_column_metadata", {
-        returnData: true,
-      }),
-    ).toEqual([{ embedding_column: "score" }]);
-    await table
-      .aiEmbeddings("text", "vector", { embeddings })
-      .removeColumns("score")
-      .aiVectorSimilarity("query", "vector", 1, {
-        embeddings,
-        similarityColumn: "score",
+    const results = table
+      .aiEmbeddings("text", "first", { embeddings: first })
+      .aiEmbeddings("text", "second", { embeddings: second })
+      .removeColumns("first")
+      .renameColumns({ second: "first" })
+      .aiVectorSimilarity("query", "first", 1, {
+        embeddings: second,
+        similarityColumn: true,
         outputTable: "matches",
-      })
-      .run();
+      });
+    expect(await results.getData()).toEqual([{ text: "alpha", first: [0, 1], similarity: 1 }]);
+    expect(first.ollama.requests).toBe(1);
+    expect(second.ollama.requests).toBe(2);
     expect(
-      await sdb.customQuery(
-        "SELECT embedding_column FROM __sda_embedding_column_metadata WHERE table_name = 'matches'",
-        { returnData: true },
-      ),
-    ).toEqual([{ embedding_column: "vector" }]);
+      await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", { returnData: true }),
+    ).toEqual([{ marker: "untouched" }]);
   } finally {
     await sdb.close();
   }
@@ -771,7 +759,7 @@ test("aiEmbeddings drains failures without retries or new tasks and cleans stagi
   }
 });
 
-test("aiEmbeddings validates scheduling before reading rows or invalidating provenance and indexes", async () => {
+test("aiEmbeddings validates scheduling before reading rows or changing indexes", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("validation");
   const client = new FakeOllamaEmbeddingClient("http://validation.local:11434", [1, 0]);
@@ -789,16 +777,10 @@ test("aiEmbeddings validates scheduling before reading rows or invalidating prov
         createIndex: true,
       })
       .run();
-    const metadata = () =>
-      sdb.customQuery(
-        "SELECT * FROM __sda_embedding_column_metadata WHERE table_name = 'validation'",
-        { returnData: true },
-      );
     const indexes = () =>
       sdb.customQuery("SELECT index_name FROM duckdb_indexes() WHERE table_name = 'validation'", {
         returnData: true,
       });
-    const originalMetadata = await metadata();
     const originalIndexes = await indexes();
     const noReads = vi.spyOn(table, "getRowCount").mockImplementation(() => {
       throw new Error("must not read rows");
@@ -824,7 +806,7 @@ test("aiEmbeddings validates scheduling before reading rows or invalidating prov
     }
     expect(noReads.mock.calls.length).toEqual(0);
     expect(client.requests).toEqual(1);
-    expect(await metadata()).toEqual(originalMetadata);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     expect(await indexes()).toEqual(originalIndexes);
   } finally {
     await sdb.close();
@@ -903,6 +885,28 @@ test("aiEmbeddings bypasses cached requests and paces misses across transfer bat
   }
 });
 
+test("aiEmbeddings rejects a missing model before handling row errors", async () => {
+  const sdb = new SimpleDB();
+  const client = new FakeOllamaEmbeddingClient("http://model.local", [1, 0]);
+  vi.stubEnv("AI_EMBEDDINGS_MODEL", undefined);
+  try {
+    const table = sdb.newTable().loadArray([{ text: "alpha" }]);
+    await expect(
+      table
+        .aiEmbeddings("text", "vector", {
+          embeddings: { provider: "ollama", ollama: client },
+          errorColumn: "error",
+        })
+        .run(),
+    ).rejects.toThrow(/AI_EMBEDDINGS_MODEL/);
+    expect(client.requests).toBe(0);
+    expect(await table.getColumns()).toEqual(["text"]);
+  } finally {
+    vi.unstubAllEnvs();
+    await sdb.close();
+  }
+});
+
 test("aiEmbeddings preserves empty-input behavior and validates options without dispatch", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("empty_input");
@@ -938,7 +942,7 @@ test("aiEmbeddings preserves empty-input behavior and validates options without 
     await assertRejects(
       () => table.aiEmbeddings("text", "vector", { embeddings }).run(),
       Error,
-      "Embedding generation did not create",
+      "aiEmbeddings() cannot create an embedding column on an empty table",
     );
     expect(client.requests).toEqual(0);
   } finally {
@@ -1053,12 +1057,6 @@ for (const failures of ["first-batch", "last-batch", "all"] as const) {
       expect(noFullReads.mock.calls.length).toEqual(0);
       await assertPreserved(["vector", "error"]);
       if (failures === "all") {
-        expect(
-          await sdb.customQuery(
-            "SELECT dimensions FROM __sda_embedding_column_metadata WHERE embedding_column = 'vector'",
-            { returnData: true },
-          ),
-        ).toEqual([{ dimensions: 0 }]);
         fail = false;
         await expect(table.aiEmbeddings("text", "vector", { embeddings }).run()).rejects.toThrow(
           /"vector".*removeColumns/,

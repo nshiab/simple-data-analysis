@@ -1,5 +1,4 @@
 import { initializeAIMetrics } from "../helpers/initializeAIMetrics.ts";
-import { retainEmbeddingMetadata } from "../helpers/ensureEmbeddingColumn.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import {
   assertNewColumns,
@@ -96,8 +95,7 @@ async function runAIRowByRow(
   }
   const outputColumns =
     options.errorColumn === undefined ? newColumns : [...newColumns, options.errorColumn];
-  const types = await table.getTypes();
-  assertNewColumns(types, outputColumns, "aiRowByRow()");
+  assertNewColumns(await table.getTypes(), outputColumns, "aiRowByRow()");
 
   const generation = {
     ...options.generation,
@@ -199,5 +197,4 @@ async function runAIRowByRow(
       batchSize: Math.max(batchSize, Math.floor(1000 / batchSize) * batchSize),
     },
   );
-  await retainEmbeddingMetadata(table, types);
 }

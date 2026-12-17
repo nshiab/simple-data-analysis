@@ -5,7 +5,6 @@ import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.t
 import resolveAIFile, { validateAIFile } from "../helpers/resolveAIFile.ts";
 import validateAIRequestOptions from "../helpers/validateAIRequestOptions.ts";
 import type { ScheduleAIRequest } from "../helpers/runAIRequestPool.ts";
-import ensureEmbeddingColumn from "../helpers/ensureEmbeddingColumn.ts";
 import {
   assertNewColumns,
   formatNumber,
@@ -117,7 +116,8 @@ async function runAIEmbeddings(
   assertNewColumns(types, outputColumns, "aiEmbeddings()");
 
   const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
-  const identity = getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
+  // Check configuration once so errorColumn cannot turn a missing model into row errors.
+  getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings));
   const [{ default: getEmbedding }, { default: runAIRequestPool }] = await Promise.all([
     import("../helpers/getEmbedding.ts"),
     import("../helpers/runAIRequestPool.ts"),
@@ -125,6 +125,9 @@ async function runAIEmbeddings(
   const metrics = options.metrics && initializeAIMetrics(options.metrics);
   const concurrency = options.concurrency ?? 1;
   const total = await simpleTable.getRowCount();
+  if (total === 0) {
+    throw new Error("aiEmbeddings() cannot create an embedding column on an empty table.");
+  }
   const state = { nextRequestStart: 0, completed: 0, total };
   let processed = 0;
   if (options.verbose) console.log("\naiEmbeddings()");
@@ -194,15 +197,6 @@ async function runAIEmbeddings(
   simpleTable.indexes = simpleTable.indexes.filter(
     (index) => index.kind !== "vss" || Object.hasOwn(types, index.column),
   );
-  await ensureEmbeddingColumn(
-    simpleTable,
-    types,
-    column,
-    newColumn,
-    identity,
-    Boolean(options.file),
-  );
-
   if (options.createIndex) {
     simpleTable.createVssIndex(newColumn, {
       overwrite: options.overwriteIndex,

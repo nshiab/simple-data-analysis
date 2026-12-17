@@ -1045,7 +1045,7 @@ test("aiRowByRow requires explicit removal even when the response is cached", as
   }
 });
 
-test("aiRowByRow does not inherit the identity of a removed vector", async () => {
+test("aiRowByRow can reuse a removed embedding column name", async () => {
   const sdb = new SimpleDB();
   const client = new FakeOllamaEmbeddingClient("http://unused.local", [1, 2]);
   try {
@@ -1060,11 +1060,7 @@ test("aiRowByRow does not inherit the identity of a removed vector", async () =>
       })
       .run();
     expect(await table.getValues("country")).toEqual(["Japan"]);
-    expect(
-      await sdb.customQuery("SELECT embedding_column FROM __sda_embedding_column_metadata", {
-        returnData: true,
-      }),
-    ).toEqual([]);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
   } finally {
     await sdb.close();
   }

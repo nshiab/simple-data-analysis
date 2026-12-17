@@ -1,4 +1,3 @@
-import resolveEmbeddingOptions from "../helpers/resolveEmbeddingOptions.ts";
 import type { SimpleTable } from "../index.ts";
 import {
   assertNewColumns,
@@ -7,11 +6,7 @@ import {
   queueAsyncBarrier,
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
-import {
-  checkEmbeddingIdentity,
-  retainEmbeddingMetadata,
-  embeddingColumnName,
-} from "../helpers/ensureEmbeddingColumn.ts";
+import embeddingColumnName from "../helpers/embeddingColumnName.ts";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
 
 /**
@@ -80,9 +75,6 @@ export default function aiVectorSimilarity(
         similarityColumn,
       });
       await search();
-      if (outputTable !== simpleTable || similarityColumn !== undefined) {
-        await retainEmbeddingMetadata(simpleTable, types, outputTable);
-      }
     },
   });
   return outputTable;
@@ -124,21 +116,7 @@ export async function prepareVectorSearch(
       `An HNSW index requires a fixed-size FLOAT array. Convert ${name} first or omit createIndex.`,
     );
   }
-  const { getEmbeddingIdentity } = await import("@nshiab/journalism-ai");
-  const savedDimensions = await checkEmbeddingIdentity(
-    simpleTable,
-    column,
-    getEmbeddingIdentity(resolveEmbeddingOptions(options.embeddings)),
-  );
-  const dimensions =
-    savedDimensions !== undefined && vectorType[1]
-      ? Number(vectorType[1])
-      : await externalVectorDimensions(simpleTable, column);
-  if (savedDimensions !== undefined && savedDimensions !== dimensions) {
-    throw new Error(
-      `Embedding column ${name} has ${dimensions} dimensions but aiEmbeddings() recorded ${savedDimensions}.`,
-    );
-  }
+  const dimensions = await vectorDimensions(simpleTable, column);
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
   const { embedding: textEmbedding } = await getEmbedding(text, { embeddings: options.embeddings });
 
@@ -203,10 +181,8 @@ export async function prepareVectorSearch(
   };
 }
 
-// Validate untracked vectors in DuckDB in a single pass before sending the query.
-// aiEmbeddings() records dimensions on fixed-size columns, so searches on those
-// columns can use the index without scanning the vectors first.
-async function externalVectorDimensions(table: SimpleTable, column: string): Promise<number> {
+// Validate all non-null vectors in DuckDB before requesting the query embedding.
+async function vectorDimensions(table: SimpleTable, column: string): Promise<number> {
   const name = quoteIdentifier(column);
   const rows = await table.sdb.customQuery(
     `SELECT min(size) AS shortest, max(size) AS longest,

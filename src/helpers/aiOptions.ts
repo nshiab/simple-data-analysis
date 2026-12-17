@@ -1,9 +1,6 @@
-import type { askGemini, askOllama, getEmbeddingIdentity } from "@nshiab/journalism-ai";
+import type { askGemini, askOllama } from "@nshiab/journalism-ai";
 import type SimpleTable from "../class/SimpleTable.ts";
 import resolveAIProvider, { type AIProvider } from "./resolveAIProvider.ts";
-
-/** Canonical embedding identity returned by the installed provider library. */
-export type EmbeddingIdentity = ReturnType<typeof getEmbeddingIdentity>;
 
 /**
  * Gemini options with SDA's untyped SDK parameter passthrough.

@@ -8,7 +8,7 @@ import {
   quoteIdentifier,
 } from "@nshiab/simple-data-analysis-core/helpers";
 import { type EmbeddingOptions, snapshotAIOptions } from "../helpers/aiOptions.ts";
-import { retainEmbeddingMetadata, embeddingColumnName } from "../helpers/ensureEmbeddingColumn.ts";
+import embeddingColumnName from "../helpers/embeddingColumnName.ts";
 import { prepareVectorSearch } from "./aiVectorSimilarity.ts";
 
 /**
@@ -375,9 +375,6 @@ async function runHybridSearch(
          ON source.${quoteIdentifier(idColumn)} = ranked.id
        ORDER BY ranked.ordinal`,
     );
-  }
-  if (!options.forRAG && (outputTableInstance !== table || scoreColumns.length > 0)) {
-    await retainEmbeddingMetadata(table, types, outputTableInstance);
   }
   if (options.verbose) {
     await outputTableInstance.log("all");

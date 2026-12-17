@@ -114,9 +114,9 @@ for (const mode of ["bm25", "vector", "fused"] as const) {
   }
 }
 
-test("aiRAG requires explicit re-embedding after a model change and preserves geometries", async () => {
+test("aiRAG embeds only the query with the selected model and preserves geometries", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable("rag_provenance");
+  const table = sdb.newTable("rag_documents");
   table.loadArray(
     [
       {
@@ -170,19 +170,12 @@ test("aiRAG requires explicit re-embedding after a model change and preserves ge
     bm25: false,
   } as const;
 
-  await expect(table.aiRAG("alpha", "id", "text", 1, options)).rejects.toThrow(
-    /different embedding settings.*aiEmbeddings/,
-  );
-  expect(changedClient.requests).toBe(0);
-  expect(chat).not.toHaveBeenCalled();
-  expect(sdb.getTables().map(({ name }) => name)).toEqual(["rag_provenance"]);
-  await table
-    .removeColumns("text_embeddings")
-    .aiEmbeddings("text", "text_embeddings", { embeddings: options.embeddings })
-    .run();
-  expect(changedClient.requests).toBe(2);
   const response = await table.aiRAG("alpha", "id", "text", 1, options);
-  expect(changedClient.requests).toEqual(3);
+  expect(firstClient.requests).toBe(2);
+  expect(changedClient.requests).toBe(1);
+  expect(chat).toHaveBeenCalledOnce();
+  expect(sdb.getTables().map(({ name }) => name)).toEqual(["rag_documents"]);
+  expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
   expect(response).toEqual("grounded answer");
   expect((await table.getTypes()).geometry).toEqual("GEOMETRY('EPSG:4326')");
   expect(

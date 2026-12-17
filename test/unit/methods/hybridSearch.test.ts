@@ -217,22 +217,11 @@ test("hybridSearch trusts existing embeddings after text changes and reopening",
         table = await sdb.getTable("texts");
       }
       const before = client.requests;
-      if (reopen) {
-        await expect(
-          table
-            .hybridSearch("query", "id", "text", 1, {
-              embeddingColumn: "text_embeddings",
-              embeddings: { ...embeddings, model: "other-model" },
-              bm25: false,
-            })
-            .run(),
-        ).rejects.toThrow(/trust-model.*other-model.*aiEmbeddings/);
-        expect(client.requests).toBe(before);
-      }
+      expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
       await table
         .hybridSearch("query", "id", "text", 1, {
           embeddingColumn: "text_embeddings",
-          embeddings,
+          embeddings: reopen ? { ...embeddings, model: "other-model" } : embeddings,
           bm25: false,
           outputTable: reopen ? "reopened_results" : "results",
         })
@@ -253,7 +242,7 @@ test("hybridSearch trusts existing embeddings after text changes and reopening",
   }
 });
 
-test("hybridSearch leaves the vector index intact on a model mismatch", async () => {
+test("hybridSearch leaves the vector index intact on a dimension mismatch", async () => {
   const sdb = new SimpleDB();
   try {
     const client = new FakeOllamaEmbeddingClient("http://indexed.local:11434", [1, 0]);
@@ -273,10 +262,14 @@ test("hybridSearch leaves the vector index intact on a model mismatch", async ()
       table
         .hybridSearch("bridge", "id", "text", 1, {
           embeddingColumn: "text_embeddings",
-          embeddings: { ...embeddings, model: "second" },
+          embeddings: {
+            ...embeddings,
+            model: "second",
+            ollama: new FakeOllamaEmbeddingClient("http://indexed.local:11434", [1, 0, 0]),
+          },
         })
         .run(),
-    ).rejects.toThrow(/first.*second.*aiEmbeddings/);
+    ).rejects.toThrow(/2 dimensions.*query.*3/);
     expect(client.requests).toBe(1);
     expect(
       await sdb.customQuery("SELECT index_name FROM duckdb_indexes()", { returnData: true }),
@@ -286,7 +279,7 @@ test("hybridSearch leaves the vector index intact on a model mismatch", async ()
   }
 });
 
-test("hybridSearch blocks a provider change before sending any data even at equal dimensions", async () => {
+test("hybridSearch embeds only the query when the selected provider changes", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("provider_change");
   table.loadArray([
@@ -323,25 +316,22 @@ test("hybridSearch blocks a provider change before sending any data even at equa
   const geminiFetch = new FakeGeminiEmbeddingFetch([0, 1]);
   globalThis.fetch = geminiFetch.fetch;
   try {
-    await expect(
-      table
-        .hybridSearch("alpha", "id", "text", 1, {
-          embeddingColumn: "text_embeddings",
-          embeddings: {
-            provider: "gemini",
-            model: "same-model-label",
-            apiKey: "fake-key",
-            cache: false,
-          },
-          bm25: false,
-          outputTable: "gemini_results",
-        })
-        .run(),
-    ).rejects.toThrow(/different embedding settings.*aiEmbeddings/);
+    const matches = table.hybridSearch("alpha", "id", "text", 1, {
+      embeddingColumn: "text_embeddings",
+      embeddings: {
+        provider: "gemini",
+        model: "same-model-label",
+        apiKey: "fake-key",
+        cache: false,
+      },
+      bm25: false,
+      outputTable: "gemini_results",
+    });
+    expect(await matches.getRowCount()).toBe(1);
   } finally {
     globalThis.fetch = originalFetch;
   }
-  expect(geminiFetch.requests).toEqual(0);
+  expect(geminiFetch.requests).toEqual(1);
   expect(await table.getValues("text_embeddings")).toEqual([
     [1, 0],
     [1, 0],

@@ -260,26 +260,26 @@ test("search reuses file vectors and never sends paths as text after a model cha
         .aiEmbeddings("path", "path_embeddings", { file: true, embeddings: settings("second") })
         .run(),
     ).rejects.toThrow(/"path_embeddings".*removeColumns/);
-    await expect(search("second")).rejects.toThrow(/aiEmbeddings.*file/);
-    await expect(
-      table
+    expect(await search("second")).toEqual([1]);
+    expect(
+      await table
         .aiVectorSimilarity("query", "path_embeddings", 1, {
           embeddings: settings("second"),
         })
-        .run(),
-    ).rejects.toThrow(/aiEmbeddings/);
-    expect(inputs).toEqual(["document contents", "query"]);
+        .getValues("id"),
+    ).toEqual([1]);
+    expect(inputs).toEqual(["document contents", "query", "query", "query"]);
     table.removeColumns("path_embeddings");
     await index("second");
     expect(await search("second")).toEqual([1]);
-    expect(inputs.slice(2)).toEqual(["document contents", "query"]);
+    expect(inputs.slice(4)).toEqual(["document contents", "query"]);
   } finally {
     await sdb.close();
   }
 });
 
 test.each(["hybridSearch", "aiVectorSimilarity"])(
-  "%s keeps file provenance on a named result",
+  "%s can search a named result without re-embedding its files",
   async (method) => {
     const parts = recordVertexParts();
     const sdb = new SimpleDB();
@@ -298,16 +298,17 @@ test.each(["hybridSearch", "aiVectorSimilarity"])(
             })
           : source.aiVectorSimilarity("query", "path_embeddings", 1, options);
       await result.run();
-      await expect(
-        result
-          .hybridSearch("query", "id", "path", 1, {
+      expect(
+        await result
+          .hybridSearch("follow-up", "id", "path", 1, {
             embeddingColumn: "path_embeddings",
             bm25: false,
-            embeddings: { ...vertex, model: "changed" },
+            embeddings,
           })
-          .run(),
-      ).rejects.toThrow(/aiEmbeddings.*file/);
-      expect(parts).toEqual([{ text: "contents" }, { text: "query" }]);
+          .getValues("id"),
+      ).toEqual([1]);
+      expect(parts).toEqual([{ text: "contents" }, { text: "query" }, { text: "follow-up" }]);
+      expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     } finally {
       await sdb.close();
     }

@@ -311,10 +311,7 @@ test("credentialed file embeddings allow direct search without exposing or re-em
         .run(),
     ).rejects.toThrow(/aiEmbeddings\(\).*"PATH_EMBEDDINGS".*removeColumns/);
     expect(getGeminiEmbedding).toHaveBeenCalledTimes(1);
-    const metadata = await sdb.customQuery("SELECT * FROM __sda_embedding_column_metadata", {
-      returnData: true,
-    });
-    expectNoCredentials(metadata);
+    expect(await sdb.getTableNames()).not.toContain("__sda_embedding_column_metadata");
     expect(
       await table
         .hybridSearch("query", "id", "path", 1, {
