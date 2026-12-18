@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:532](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L532)
+Defined in: [src/class/SimpleTable.ts:549](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L549)
 
 Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
@@ -119,12 +119,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 #### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+An invalid input can add an error without starting a provider request.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -174,12 +175,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Rows that failed after retries.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+#### metrics.totalFailures?
+
+`number`
+
+Rows that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 #### metrics.totalInputTokens?
@@ -216,6 +229,18 @@ Uncached provider calls, including SDA retries.
 
 ```ts
 92
+```
+
+#### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 #### metrics.totalUncachedCost?
@@ -332,9 +357,14 @@ await table
   .log();
 ```
 
-Track new requests and their estimated cost in USD.
+If SDA calls the provider three times for one row, it counts three requests and two retries.
+Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
 ```ts
-const metrics = { totalRequests: 0, totalUncachedCost: 0 };
-await table.aiEmbeddings("text", "embedding", { metrics }).log();
-console.log(metrics.totalRequests, metrics.totalUncachedCost);
+const metrics = {};
+await table.aiEmbeddings("text", "embedding", {
+  retry: 2,
+  errorColumn: "error",
+  metrics,
+}).log();
+console.table(metrics);
 ```

@@ -645,9 +645,13 @@ test("aiRAG shares embedding and generation usage across fresh, mixed and cached
   }
 });
 
-test("aiRAG counts a failed answer once and keeps the completed embedding", async () => {
+test.each(["embedding", "answer"])("aiRAG counts a failed %s once", async (stage) => {
   const sdb = new SimpleDB();
-  const { ollama } = createGenerationClient(() => {
+  const embeddingClient = new FakeOllamaEmbeddingClient("http://rag.local:11434", [1, 0]);
+  if (stage === "embedding") {
+    vi.spyOn(embeddingClient, "embed").mockRejectedValue(new Error("Embedding failed"));
+  }
+  const { ollama, requests } = createGenerationClient(() => {
     throw new Error("Generation failed");
   });
   try {
@@ -662,14 +666,21 @@ test("aiRAG counts a failed answer once and keeps the completed embedding", asyn
           provider: "ollama",
           cache: false,
           model: "test-embed",
-          ollama: new FakeOllamaEmbeddingClient("http://rag.local:11434", [1, 0]),
+          ollama: embeddingClient,
         },
         generation: { provider: "ollama", model: "test-gen", ollama, cache: false },
         bm25: false,
         metrics,
       }),
-    ).rejects.toThrow("Generation failed");
-    expect(metrics).toMatchObject({ totalRequests: 2, totalCacheHits: 0, totalErrors: 1 });
+    ).rejects.toThrow(stage === "embedding" ? "Embedding failed" : "Generation failed");
+    expect(requests).toHaveLength(stage === "embedding" ? 0 : 1);
+    expect(metrics).toMatchObject({
+      totalRequests: stage === "embedding" ? 1 : 2,
+      totalCacheHits: 0,
+      totalRetries: 0,
+      totalErrors: 1,
+      totalFailures: 1,
+    });
   } finally {
     await sdb.close();
   }

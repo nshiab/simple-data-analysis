@@ -259,11 +259,16 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @example
-   * Track requests and estimated cost for fresh responses in USD.
+   * If SDA calls the provider three times for one batch, it counts three requests and two retries.
+   * Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
    * ```ts
-   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
-   * await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
-   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
+   * const metrics = {};
+   * await table.aiRowByRow("city", "country", "Return the country name.", {
+   *   retry: 2,
+   *   errorColumn: "error",
+   *   metrics,
+   * }).log();
+   * console.table(metrics);
    * ```
    *
    * @param columns - The name of an input column or an array of input column names.
@@ -374,9 +379,10 @@ export default class SimpleTable extends SimpleTableCore {
       extraInstructions?: string;
       /**
        * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * An invalid input can add an error without starting a provider request.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -389,8 +395,12 @@ export default class SimpleTable extends SimpleTableCore {
         totalRequests?: number;
         /** Successfully reused responses, counted once per batch. @example 10 */
         totalCacheHits?: number;
-        /** Batches that failed after retries. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** Batches that ultimately failed, counted once per batch even when several rows are affected. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Reported output tokens, including cached results. @example 750 */
@@ -505,11 +515,16 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @example
-   * Track new requests and their estimated cost in USD.
+   * If SDA calls the provider three times for one row, it counts three requests and two retries.
+   * Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
    * ```ts
-   * const metrics = { totalRequests: 0, totalUncachedCost: 0 };
-   * await table.aiEmbeddings("text", "embedding", { metrics }).log();
-   * console.log(metrics.totalRequests, metrics.totalUncachedCost);
+   * const metrics = {};
+   * await table.aiEmbeddings("text", "embedding", {
+   *   retry: 2,
+   *   errorColumn: "error",
+   *   metrics,
+   * }).log();
+   * console.table(metrics);
    * ```
    *
    * @param column - The name of the column to be used as input for generating embeddings.
@@ -562,9 +577,10 @@ export default class SimpleTable extends SimpleTableCore {
           };
       /**
        * Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+       * An invalid input can add an error without starting a provider request.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -577,8 +593,12 @@ export default class SimpleTable extends SimpleTableCore {
         totalRequests?: number;
         /** Successfully reused responses, counted once per row. @example 10 */
         totalCacheHits?: number;
-        /** Rows that failed after retries. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** Rows that ultimately failed. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Embeddings contribute zero output tokens. @example 0 */
@@ -768,8 +788,8 @@ export default class SimpleTable extends SimpleTableCore {
        * Accumulate usage for the query embedding.
        * Reuse this object across AI methods. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -778,12 +798,16 @@ export default class SimpleTable extends SimpleTableCore {
        * ```
        */
       metrics?: {
-        /** Uncached provider calls. @example 92 */
+        /** Uncached provider calls, including SDA retries. @example 92 */
         totalRequests?: number;
         /** Successfully reused responses. @example 10 */
         totalCacheHits?: number;
-        /** Failed AI requests. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** AI requests that ultimately failed. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Embeddings contribute zero output tokens. @example 0 */
@@ -964,8 +988,8 @@ export default class SimpleTable extends SimpleTableCore {
        * Accumulate usage for the query embedding. Keyword-only search leaves the totals unchanged.
        * Reuse this object across AI methods. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -974,12 +998,16 @@ export default class SimpleTable extends SimpleTableCore {
        * ```
        */
       metrics?: {
-        /** Uncached provider calls. @example 92 */
+        /** Uncached provider calls, including SDA retries. @example 92 */
         totalRequests?: number;
         /** Successfully reused responses. @example 10 */
         totalCacheHits?: number;
-        /** Failed AI requests. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** AI requests that ultimately failed. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Embeddings contribute zero output tokens. @example 0 */
@@ -1239,8 +1267,8 @@ export default class SimpleTable extends SimpleTableCore {
        * Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
        * Reuse this object across AI methods. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -1249,12 +1277,16 @@ export default class SimpleTable extends SimpleTableCore {
        * ```
        */
       metrics?: {
-        /** Uncached provider calls. @example 92 */
+        /** Uncached provider calls, including SDA retries. @example 92 */
         totalRequests?: number;
         /** Successfully reused responses. @example 10 */
         totalCacheHits?: number;
-        /** Failed AI requests. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** AI requests that ultimately failed. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Reported output tokens, including cached results. @example 750 */
@@ -1539,8 +1571,8 @@ export default class SimpleTable extends SimpleTableCore {
        * Accumulate usage for generating the SQL query.
        * Reuse this object across AI methods. Omitted counters start at zero.
        * Tokens, cost and duration include cached results. Only fresh results add to
-       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-       * and failed attempts, which may still incur charges.
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+       * attempts when the provider omits usage data or response processing fails.
        * @example
        * ```ts
        * const metrics = {};
@@ -1549,12 +1581,16 @@ export default class SimpleTable extends SimpleTableCore {
        * ```
        */
       metrics?: {
-        /** Uncached provider calls. @example 92 */
+        /** Uncached provider calls, including SDA retries. @example 92 */
         totalRequests?: number;
         /** Successfully reused responses. @example 10 */
         totalCacheHits?: number;
-        /** Failed AI requests. @example 2 */
+        /** SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call. @example 3 */
+        totalRetries?: number;
+        /** Failed attempts, including those followed by a successful retry. @example 4 */
         totalErrors?: number;
+        /** AI requests that ultimately failed. @example 1 */
+        totalFailures?: number;
         /** Reported input tokens, including cached results. @example 3500 */
         totalInputTokens?: number;
         /** Reported output tokens, including cached results. @example 750 */

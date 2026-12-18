@@ -14,13 +14,14 @@ export default async function getEmbedding(
     metrics?: AIMetrics;
     file?: ReturnType<typeof resolveAIFile>;
     scheduleRequest?: ScheduleAIRequest;
+    isRetry?: boolean;
   } = {},
 ) {
   const { provider, model, cache, beforeRequest, ...settings } = resolveEmbeddingOptions(
     options.embeddings,
   );
   const { metrics } = options;
-  const hooks = aiRequestHooks(provider, metrics, beforeRequest, options.scheduleRequest);
+  const hooks = aiRequestHooks(provider, beforeRequest, options);
   const file = options.file;
   let result;
   if (provider === "ollama") {

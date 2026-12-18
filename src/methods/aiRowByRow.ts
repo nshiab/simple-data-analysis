@@ -128,7 +128,7 @@ async function runAIRowByRow(
           hasAttachment: rowFile !== undefined,
         });
 
-        return (scheduleRequest: ScheduleAIRequest) => {
+        return (scheduleRequest: ScheduleAIRequest, isRetry: boolean) => {
           return askAI<AIRow[]>(request.prompt, {
             generation: rowFile ? addRowFile(generation, rowFile, batch[0]) : generation,
             systemPrompt: request.systemPrompt,
@@ -137,7 +137,9 @@ async function runAIRowByRow(
             verbose: options.verbose,
             processResponse: (response) =>
               processAIRowsResponse(response, batch.length, newColumns, options),
-            scheduleRequest: options.rateLimitPerMinute === undefined ? undefined : scheduleRequest,
+            isRetry,
+            scheduleRequest:
+              metrics || options.rateLimitPerMinute !== undefined ? scheduleRequest : undefined,
           });
         };
       });

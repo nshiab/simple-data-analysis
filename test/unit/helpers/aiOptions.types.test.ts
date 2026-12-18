@@ -248,7 +248,9 @@ test("all AI methods accept the same optional metrics", () => {
     | {
         totalRequests?: number;
         totalCacheHits?: number;
+        totalRetries?: number;
         totalErrors?: number;
+        totalFailures?: number;
         totalInputTokens?: number;
         totalOutputTokens?: number;
         totalCost?: number;

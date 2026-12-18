@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1533](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1533)
+Defined in: [src/class/SimpleTable.ts:1567](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1567)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -49,13 +49,13 @@ Optional Gemini or Ollama generation configuration. Use `generation.files` to at
 
 #### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for generating the SQL query.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -105,12 +105,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+#### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 #### metrics.totalInputTokens?
@@ -141,12 +153,24 @@ Reported output tokens, including cached results.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+#### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 #### metrics.totalUncachedCost?

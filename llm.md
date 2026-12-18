@@ -1598,7 +1598,7 @@ A boolean indicating whether to include data types when logging a table.
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:532](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L532)
+Defined in: [src/class/SimpleTable.ts:549](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L549)
 
 Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
@@ -1709,12 +1709,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+An invalid input can add an error without starting a provider request.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -1764,12 +1765,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Rows that failed after retries.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+Rows that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -1806,6 +1819,18 @@ Uncached provider calls, including SDA retries.
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -1922,18 +1947,23 @@ await table
   .log();
 ```
 
-Track new requests and their estimated cost in USD.
+If SDA calls the provider three times for one row, it counts three requests and two retries.
+Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
 ```ts
-const metrics = { totalRequests: 0, totalUncachedCost: 0 };
-await table.aiEmbeddings("text", "embedding", { metrics }).log();
-console.log(metrics.totalRequests, metrics.totalUncachedCost);
+const metrics = {};
+await table.aiEmbeddings("text", "embedding", {
+  retry: 2,
+  errorColumn: "error",
+  metrics,
+}).log();
+console.table(metrics);
 ```
 
 ##### aiQuery()
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1533](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1533)
+Defined in: [src/class/SimpleTable.ts:1567](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1567)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1974,13 +2004,13 @@ Optional Gemini or Ollama generation configuration. Use `generation.files` to at
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for generating the SQL query.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -2030,12 +2060,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -2066,12 +2108,24 @@ Reported output tokens, including cached results.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -2156,7 +2210,7 @@ await table.aiQuery("Give me the top 10 employees by salary", {
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1230](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1230)
+Defined in: [src/class/SimpleTable.ts:1260](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1260)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
@@ -2301,13 +2355,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -2357,12 +2411,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -2393,12 +2459,24 @@ Reported output tokens, including cached results.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -2530,7 +2608,7 @@ console.table(metrics);
 
 > **aiRowByRow**(`columns`, `newColumn`, `prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:287](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L287)
+Defined in: [src/class/SimpleTable.ts:292](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L292)
 
 Applies a prompt to each row using the selected input columns and stores the AI's response in one or more columns. A worker pool controls batching and concurrency.
 
@@ -2639,12 +2717,13 @@ Count completed batches, including cache hits and failures. Retries count once. 
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Reuse this object to accumulate usage across calls. Omitted counters start at zero.
+An invalid input can add an error without starting a provider request.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -2694,12 +2773,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Batches that failed after retries.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+Batches that ultimately failed, counted once per batch even when several rows are affected.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -2736,6 +2827,18 @@ Uncached provider calls, including SDA retries.
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -2932,18 +3035,23 @@ await table.aiRowByRow("city", "country", "Return the country name.", {
 }).log();
 ```
 
-Track requests and estimated cost for fresh responses in USD.
+If SDA calls the provider three times for one batch, it counts three requests and two retries.
+Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
 ```ts
-const metrics = { totalRequests: 0, totalUncachedCost: 0 };
-await table.aiRowByRow("city", "country", "Return the country name.", { metrics }).log();
-console.log(metrics.totalRequests, metrics.totalUncachedCost);
+const metrics = {};
+await table.aiRowByRow("city", "country", "Return the country name.", {
+  retry: 2,
+  errorColumn: "error",
+  metrics,
+}).log();
+console.table(metrics);
 ```
 
 ##### aiVectorSimilarity()
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:760](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L760)
+Defined in: [src/class/SimpleTable.ts:782](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L782)
 
 Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. Zero or non-finite vectors can produce `NaN` similarity scores.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -3014,13 +3122,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for the query embedding.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -3070,12 +3178,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -3106,12 +3226,24 @@ Embeddings contribute zero output tokens.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -3216,7 +3348,7 @@ await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `this`
 
-Defined in: [src/class/SimpleTable.ts:955](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L955)
+Defined in: [src/class/SimpleTable.ts:981](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L981)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
@@ -3350,13 +3482,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 ###### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for the query embedding. Keyword-only search leaves the totals unchanged.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -3406,12 +3538,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+###### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 ###### metrics.totalInputTokens?
@@ -3442,12 +3586,24 @@ Embeddings contribute zero output tokens.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+###### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 ###### metrics.totalUncachedCost?
@@ -5912,7 +6068,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2428](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2428)
+Defined in: [src/class/SimpleTable.ts:2466](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2466)
 
 Generates and logs a bar chart to the console.
 
@@ -6000,7 +6156,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2382](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2382)
+Defined in: [src/class/SimpleTable.ts:2420](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2420)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -6117,7 +6273,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2477](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2477)
+Defined in: [src/class/SimpleTable.ts:2515](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2515)
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.
@@ -6187,7 +6343,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2306](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2306)
+Defined in: [src/class/SimpleTable.ts:2344](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2344)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -6304,7 +6460,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2178](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2178)
+Defined in: [src/class/SimpleTable.ts:2216](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2216)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -6375,7 +6531,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2229)
+Defined in: [src/class/SimpleTable.ts:2267](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2267)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -6463,7 +6619,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1707](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1707)
+Defined in: [src/class/SimpleTable.ts:1745](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1745)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -6559,7 +6715,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2002](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2002)
+Defined in: [src/class/SimpleTable.ts:2040](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2040)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -6643,7 +6799,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2090](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2090)
+Defined in: [src/class/SimpleTable.ts:2128](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2128)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -6733,7 +6889,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1875](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1875)
+Defined in: [src/class/SimpleTable.ts:1913](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1913)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
@@ -13640,7 +13796,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1773](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1773)
+Defined in: [src/class/SimpleTable.ts:1811](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1811)
 
 Loads a file from Google Cloud Storage into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -13735,7 +13891,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2038](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2038)
+Defined in: [src/class/SimpleTable.ts:2076](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2076)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -13781,7 +13937,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2129](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2129)
+Defined in: [src/class/SimpleTable.ts:2167](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2167)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13829,7 +13985,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1946](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1946)
+Defined in: [src/class/SimpleTable.ts:1984](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1984)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.4/docs/functions/getSheetData.md). Refer to its documentation for more details.

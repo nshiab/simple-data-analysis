@@ -401,7 +401,9 @@ function registerRowProcessingContract(
         expect(metrics).toMatchObject({
           totalRequests: 2,
           totalCacheHits: 1,
-          totalErrors: 0,
+          totalRetries: 1,
+          totalErrors: 1,
+          totalFailures: 0,
           totalInputTokens: 3,
           totalOutputTokens: 3,
         });
@@ -443,7 +445,9 @@ function registerRowProcessingContract(
         expect(metrics).toEqual({
           totalRequests: 2,
           totalCacheHits: 0,
-          totalErrors: 1,
+          totalRetries: 1,
+          totalErrors: 2,
+          totalFailures: 1,
           totalInputTokens: 0,
           totalOutputTokens: 0,
           totalDurationMs: 0,
@@ -554,7 +558,9 @@ test("aiRowByRow includes cached batch usage and separates fresh Gemini costs", 
     expect(metrics).toEqual({
       totalRequests: 1,
       totalCacheHits: 1,
+      totalRetries: 0,
       totalErrors: 0,
+      totalFailures: 0,
       totalInputTokens: 14,
       totalOutputTokens: 6,
       totalDurationMs: 20,
@@ -630,7 +636,13 @@ test("aiRowByRow retries malformed batches and lets callbacks repair Ollama colu
     expect(await generate()).toEqual(["Japan", "France"]);
     expect(attempts).toBe(2);
     expect(repair).toHaveBeenCalledTimes(4);
-    expect(metrics).toMatchObject({ totalRequests: 2, totalCacheHits: 1, totalErrors: 0 });
+    expect(metrics).toMatchObject({
+      totalRequests: 2,
+      totalCacheHits: 1,
+      totalRetries: 1,
+      totalErrors: 1,
+      totalFailures: 0,
+    });
   } finally {
     await sdb.close();
   }
@@ -1343,7 +1355,13 @@ test("aiRowByRow retries when retryCheck accepts the error", async () => {
     .run();
 
   expect(attempts).toEqual(2);
-  expect(metrics).toMatchObject({ totalRequests: 2, totalErrors: 0, totalInputTokens: 1 });
+  expect(metrics).toMatchObject({
+    totalRequests: 2,
+    totalRetries: 1,
+    totalErrors: 1,
+    totalFailures: 0,
+    totalInputTokens: 1,
+  });
   assert(checkedError instanceof Error);
   expect(await table.getValues("country")).toEqual(["Morocco"]);
   await sdb.close();

@@ -96,7 +96,13 @@ for (const provider of ["gemini", "ollama"] as const) {
         expect(await returned.getValues("vector")).toEqual([vector, vector, null]);
         expect(await table.getValues("error")).toEqual([null, null, expect.any(String)]);
         expect(attempts).toBe(4);
-        expect(metrics).toMatchObject({ totalRequests: 4, totalCacheHits: 1, totalErrors: 1 });
+        expect(metrics).toMatchObject({
+          totalRequests: 4,
+          totalCacheHits: 1,
+          totalRetries: 2,
+          totalErrors: 3,
+          totalFailures: 1,
+        });
         const messages = log.mock.calls.filter(([value]) => typeof value === "string");
         expect(messages).toEqual(
           logProgress ? [1, 2, 3].map((i) => [`Processed ${i} of 3 requests.`]) : [],
@@ -952,7 +958,12 @@ test("aiEmbeddings excludes cancelled Gemini sends from request and error counts
         .run(),
     ).rejects.toThrow("provider failed");
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 1 });
+    expect(metrics).toMatchObject({
+      totalRequests: 1,
+      totalRetries: 0,
+      totalErrors: 1,
+      totalFailures: 1,
+    });
   } finally {
     fetch.mockRestore();
     await sdb.close();
@@ -1300,6 +1311,7 @@ for (const errorColumn of [undefined, "error"]) {
   test(`aiEmbeddings exhausts retries with errorColumn=${errorColumn}`, async () => {
     const sdb = new SimpleDB();
     const table = sdb.newTable("retry_exhaustion");
+    const metrics = {};
     await table.loadArray([{ text: "a" }, { text: "b" }]).run();
     let requests = 0;
     try {
@@ -1307,6 +1319,7 @@ for (const errorColumn of [undefined, "error"]) {
         table
           .aiEmbeddings("text", "vector", {
             retry: 2,
+            metrics,
             errorColumn,
             embeddings: {
               provider: "ollama",
@@ -1325,11 +1338,23 @@ for (const errorColumn of [undefined, "error"]) {
       if (errorColumn === undefined) {
         await assertRejects(pending, Error, "unavailable");
         expect(requests).toEqual(3);
+        expect(metrics).toMatchObject({
+          totalRequests: 3,
+          totalRetries: 2,
+          totalErrors: 3,
+          totalFailures: 1,
+        });
         expect(await table.hasColumn("vector")).toEqual(false);
         expect(await table.getValues("text")).toEqual(["a", "b"]);
       } else {
         await pending();
         expect(requests).toEqual(6);
+        expect(metrics).toMatchObject({
+          totalRequests: 6,
+          totalRetries: 4,
+          totalErrors: 6,
+          totalFailures: 2,
+        });
         expect(await table.getValues("vector")).toEqual([null, null]);
         expect(await table.getValues("error")).toEqual(["unavailable", "unavailable"]);
       }

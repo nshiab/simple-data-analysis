@@ -84,12 +84,14 @@ for (const invalid of [
   test(`aiQuery rejects malformed response ${invalid}`, async () => {
     const sdb = new SimpleDB();
     const client = createGenerationClient(() => invalid);
+    const metrics = {};
     try {
       const table = sdb.newTable("weather").loadArray(source);
       await table.run();
       await expect(
         table
           .aiQuery(prompt, {
+            metrics,
             generation: {
               provider: "ollama",
               model: "invalid-query",
@@ -99,6 +101,12 @@ for (const invalid of [
           })
           .run(),
       ).rejects.toThrow();
+      expect(metrics).toMatchObject({
+        totalRequests: 1,
+        totalRetries: 0,
+        totalErrors: 1,
+        totalFailures: 1,
+      });
       expect(await sdb.customQuery("SELECT * FROM weather", { returnData: true })).toEqual(source);
       expect(client.requests).toHaveLength(1);
     } finally {

@@ -38,6 +38,7 @@ type AskAIOptions<TResponse = unknown> = {
   metrics?: AIMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
   scheduleRequest?: ScheduleAIRequest;
+  isRetry?: boolean;
 };
 
 export default async function askAI<TResponse = unknown>(
@@ -48,8 +49,8 @@ export default async function askAI<TResponse = unknown>(
   const generationOptions = options.generation ? withoutProvider(options.generation) : {};
   const schemaJson = options.schemaJson ?? generationOptions.schemaJson;
   const systemPrompt = options.systemPrompt ?? generationOptions.systemPrompt;
-  const { metrics, processResponse, scheduleRequest } = options;
-  const hooks = aiRequestHooks(provider, metrics, generationOptions.beforeRequest, scheduleRequest);
+  const { metrics, processResponse } = options;
+  const hooks = aiRequestHooks(provider, generationOptions.beforeRequest, options);
   const processGeneration = generationOptions.processResponse;
   // Validate the whole batch before Journalism AI saves the original answer.
   const generation = {
