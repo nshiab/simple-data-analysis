@@ -2,7 +2,7 @@
 export type ScheduleAIRequest = <T>(start: () => T) => Promise<Awaited<T>>;
 
 type PoolOptions = {
-  metrics?: { totalErrors: number };
+  metrics?: { totalErrors: number; totalFailures: number };
   retry?: number;
   retryCheck?: (error: unknown) => Promise<boolean> | boolean;
   minRequestIntervalMs?: number;
@@ -15,7 +15,7 @@ type PoolOptions = {
 
 /** Runs indexed AI request tasks with bounded concurrency and retry handling. */
 export default async function runAIRequestPool<T>(
-  tasks: ((scheduleRequest: ScheduleAIRequest) => Promise<T>)[],
+  tasks: ((scheduleRequest: ScheduleAIRequest, isRetry: boolean) => Promise<T>)[],
   poolSize: number,
   options: PoolOptions = {},
 ): Promise<{
@@ -70,7 +70,7 @@ export default async function runAIRequestPool<T>(
   };
 
   const recordCompletion = (failed: boolean) => {
-    if (failed && options.metrics) options.metrics.totalErrors++;
+    if (failed && options.metrics) options.metrics.totalFailures++;
     state.completed++;
     if (options.logProgress) {
       console.log(`Processed ${state.completed} of ${state.total} requests.`);
@@ -86,10 +86,16 @@ export default async function runAIRequestPool<T>(
 
         while (true) {
           try {
-            results[index] = await tasks[index](scheduleRequest);
+            results[index] = await tasks[index](scheduleRequest, retries > 0);
             break;
           } catch (error) {
-            if (error === cancelled) return;
+            if (error === cancelled) {
+              // A task waiting for a retry already failed once. A task waiting
+              // for its first dispatch has no outcome to record.
+              if (retries > 0) recordCompletion(true);
+              return;
+            }
+            if (options.metrics) options.metrics.totalErrors++;
             const shouldRetry =
               !failure &&
               retries < (options.retry ?? 0) &&

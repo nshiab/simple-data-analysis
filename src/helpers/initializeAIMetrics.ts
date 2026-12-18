@@ -10,7 +10,9 @@ export function initializeAIMetrics(metrics: Partial<AIMetrics>): AIMetrics {
   return Object.assign(metrics, {
     totalRequests: metrics.totalRequests ?? 0,
     totalCacheHits: metrics.totalCacheHits ?? 0,
+    totalRetries: metrics.totalRetries ?? 0,
     totalErrors: metrics.totalErrors ?? 0,
+    totalFailures: metrics.totalFailures ?? 0,
     totalInputTokens: metrics.totalInputTokens ?? 0,
     totalOutputTokens: metrics.totalOutputTokens ?? 0,
     totalCost: metrics.totalCost ?? 0,
@@ -35,7 +37,10 @@ export async function runSingleAIRequest<T>(
   try {
     return await request({ metrics: totals, scheduleRequest });
   } catch (error) {
-    if (dispatched) totals.totalErrors++;
+    if (dispatched) {
+      totals.totalErrors++;
+      totals.totalFailures++;
+    }
     throw error;
   }
 }
@@ -43,18 +48,23 @@ export async function runSingleAIRequest<T>(
 /** Pace uncached calls and count only requests that actually start. */
 export function aiRequestHooks(
   provider: "gemini" | "ollama",
-  metrics?: AIMetrics,
-  beforeRequest?: () => void | Promise<void>,
-  scheduleRequest?: ScheduleAIRequest,
+  beforeRequest: (() => void | Promise<void>) | undefined,
+  options: { metrics?: AIMetrics; scheduleRequest?: ScheduleAIRequest; isRetry?: boolean },
 ) {
+  const { metrics, scheduleRequest, isRetry } = options;
+  // Each SDA attempt gets fresh hooks. Gemini can send several HTTP requests
+  // for one SDK call, so only count the first dispatch.
+  let started = false;
+  const recordStart = () => {
+    if (!metrics || started) return;
+    started = true;
+    metrics.totalRequests++;
+    if (isRetry) metrics.totalRetries++;
+  };
   if (provider === "gemini" && scheduleRequest) {
-    // Pace every HTTP attempt after authentication, but count SDK retries
-    // as part of the same provider call. An SDA retry gets fresh hooks.
-    let started = false;
     const schedule: ScheduleAIRequest = (send) =>
       scheduleRequest(() => {
-        if (!started && metrics) metrics.totalRequests++;
-        started = true;
+        recordStart();
         return send();
       });
     return { beforeRequest, scheduleRequest: schedule };
@@ -63,8 +73,8 @@ export function aiRequestHooks(
   return {
     beforeRequest: async () => {
       if (beforeRequest) await beforeRequest();
-      if (scheduleRequest) await scheduleRequest(() => undefined);
-      if (metrics) metrics.totalRequests++;
+      if (scheduleRequest) await scheduleRequest(recordStart);
+      else recordStart();
     },
   };
 }

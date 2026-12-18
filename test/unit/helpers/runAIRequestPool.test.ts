@@ -9,7 +9,7 @@ import runAIRequestPool, { type ScheduleAIRequest } from "../../../src/helpers/r
 
 test("retries a failed processed response", async () => {
   let attempts = 0;
-  const metrics = { totalErrors: 0 };
+  const metrics = { totalErrors: 0, totalFailures: 0 };
   const { results, errors } = await runAIRequestPool(
     [
       () => {
@@ -25,14 +25,14 @@ test("retries a failed processed response", async () => {
   );
 
   expect(attempts).toEqual(2);
-  expect(metrics.totalErrors).toBe(0);
+  expect(metrics).toEqual({ totalErrors: 1, totalFailures: 0 });
   expect(results).toEqual(["valid response"]);
   expect(errors).toEqual([undefined]);
 });
 
 test("records an error when retryCheck returns false", async () => {
   let attempts = 0;
-  const metrics = { totalErrors: 0 };
+  const metrics = { totalErrors: 0, totalFailures: 0 };
   const { results, errors } = await runAIRequestPool(
     [
       () => {
@@ -49,7 +49,7 @@ test("records an error when retryCheck returns false", async () => {
   );
 
   expect(attempts).toEqual(1);
-  expect(metrics.totalErrors).toBe(1);
+  expect(metrics).toEqual({ totalErrors: 1, totalFailures: 1 });
   expect(results).toEqual([undefined]);
   assertInstanceOf(errors[0], Error);
 });
@@ -194,7 +194,7 @@ test.each(["throws", "rejects"])("drains active work when retryCheck %s", async 
   const gate = Promise.withResolvers<void>();
   let settled = false;
   const policyError = new Error("retry predicate failed");
-  const metrics = { totalErrors: 0 };
+  const metrics = { totalErrors: 0, totalFailures: 0 };
   const queued = vi.fn(async () => "unused");
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const pending = runAIRequestPool(
@@ -233,13 +233,13 @@ test.each(["throws", "rejects"])("drains active work when retryCheck %s", async 
   await observed;
   await rejection;
   expect(settled).toEqual(true);
-  expect(metrics.totalErrors).toBe(1);
+  expect(metrics).toEqual({ totalErrors: 1, totalFailures: 1 });
   expect(queued).not.toHaveBeenCalled();
   expect(log.mock.calls).toEqual([["Processed 1 of 3 requests."], ["Processed 2 of 3 requests."]]);
 });
 
 test("stopOnError counts each failed in-flight request while preserving the first error", async () => {
-  const metrics = { totalErrors: 0 };
+  const metrics = { totalErrors: 0, totalFailures: 0 };
   const first = new Error("first failure");
   const queued = vi.fn(async () => "unused");
   const pending = runAIRequestPool(
@@ -256,7 +256,7 @@ test("stopOnError counts each failed in-flight request while preserving the firs
     { stopOnError: true, metrics },
   );
   await expect(pending).rejects.toBe(first);
-  expect(metrics.totalErrors).toBe(2);
+  expect(metrics).toEqual({ totalErrors: 2, totalFailures: 2 });
   expect(queued).not.toHaveBeenCalled();
 });
 
@@ -264,7 +264,7 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
   vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   let requests = 0;
-  const metrics = { totalErrors: 0 };
+  const metrics = { totalErrors: 0, totalFailures: 0 };
   const pending = runAIRequestPool(
     Array.from(
       { length: 5 },
@@ -280,7 +280,7 @@ test("stopOnError cancels pacing waits and does not dispatch queued work or retr
   await assertRejects(() => pending, Error, "provider failed");
   expect(requests).toEqual(1);
   expect(log.mock.calls).toEqual([["Processed 1 of 5 requests."]]);
-  expect(metrics.totalErrors).toEqual(1);
+  expect(metrics).toEqual({ totalErrors: 1, totalFailures: 1 });
   await vi.advanceTimersByTimeAsync(0);
   await vi.runAllTimersAsync();
   expect(Date.now()).toEqual(0);
@@ -298,4 +298,31 @@ test("validates pool options even for empty input", async () => {
     );
   }
   expect(await runAIRequestPool([], 1)).toEqual({ results: [], errors: [] });
+});
+
+test("a cancelled retry leaves the first failure unresolved without adding another error", async () => {
+  vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const metrics = { totalErrors: 0, totalFailures: 0 };
+  const first = Promise.withResolvers<void>();
+  const transient = new Error("retry");
+  const send = vi.fn(() => {
+    throw transient;
+  });
+  const pending = runAIRequestPool(
+    [(schedule) => schedule(() => first.promise), (schedule) => schedule(send)],
+    2,
+    {
+      metrics,
+      minRequestIntervalMs: 100,
+      retry: 1,
+      retryCheck: (error) => error === transient,
+      stopOnError: true,
+    },
+  );
+  await vi.advanceTimersByTimeAsync(100);
+  expect(metrics).toEqual({ totalErrors: 1, totalFailures: 0 });
+  first.reject(new Error("stop"));
+  await expect(pending).rejects.toThrow("stop");
+  expect(send).toHaveBeenCalledOnce();
+  expect(metrics).toEqual({ totalErrors: 2, totalFailures: 2 });
 });

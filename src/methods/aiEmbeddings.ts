@@ -133,22 +133,25 @@ async function runAIEmbeddings(
     [column],
     outputColumns,
     async (rows) => {
-      const tasks = rows.map((row) => async (scheduleRequest: ScheduleAIRequest) => {
-        const text = row[column];
-        if (typeof text !== "string") {
-          throw new Error(
-            `The column "${column}" must be a string. Found ${String(text)} instead.`,
-          );
-        }
-        const result = await getEmbedding(text, {
-          embeddings: options.embeddings,
-          verbose: options.verbose,
-          metrics,
-          file: options.file ? resolveAIFile(text, options.file) : undefined,
-          scheduleRequest,
-        });
-        return result.embedding;
-      });
+      const tasks = rows.map(
+        (row) => async (scheduleRequest: ScheduleAIRequest, isRetry: boolean) => {
+          const text = row[column];
+          if (typeof text !== "string") {
+            throw new Error(
+              `The column "${column}" must be a string. Found ${String(text)} instead.`,
+            );
+          }
+          const result = await getEmbedding(text, {
+            embeddings: options.embeddings,
+            verbose: options.verbose,
+            metrics,
+            file: options.file ? resolveAIFile(text, options.file) : undefined,
+            isRetry,
+            scheduleRequest,
+          });
+          return result.embedding;
+        },
+      );
       const { results, errors } = await runAIRequestPool(tasks, concurrency, {
         metrics,
         stopOnError: options.errorColumn === undefined,

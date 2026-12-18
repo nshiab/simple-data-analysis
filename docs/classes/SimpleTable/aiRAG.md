@@ -8,7 +8,7 @@
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1230](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1230)
+Defined in: [src/class/SimpleTable.ts:1260](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1260)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
@@ -153,13 +153,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 #### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. A failed attempt can still
+incur charges even when the provider returns no usage data.
 
 **Example**
 
@@ -209,12 +209,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+#### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 #### metrics.totalInputTokens?
@@ -245,12 +257,24 @@ Reported output tokens, including cached results.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+#### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 #### metrics.totalUncachedCost?

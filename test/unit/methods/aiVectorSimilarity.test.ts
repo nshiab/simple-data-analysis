@@ -758,7 +758,13 @@ test("aiVectorSimilarity counts failed embedding requests and excludes column va
     await expect(
       table.aiVectorSimilarity("zebra", "vector", 1, { embeddings, metrics }).run(),
     ).rejects.toThrow("Embedding failed");
-    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 1, totalCost: 0 });
+    expect(metrics).toMatchObject({
+      totalRequests: 1,
+      totalRetries: 0,
+      totalErrors: 1,
+      totalFailures: 1,
+      totalCost: 0,
+    });
   } finally {
     await sdb.close();
   }

@@ -8,7 +8,7 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:760](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L760)
+Defined in: [src/class/SimpleTable.ts:782](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L782)
 
 Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. Zero or non-finite vectors can produce `NaN` similarity scores.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
@@ -79,13 +79,13 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 #### metrics?
 
-\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalFailures?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalRetries?`: `number`; `totalUncachedCost?`: `number`; \}
 
 Accumulate usage for the query embedding.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
-and failed attempts, which may still incur charges.
+`totalUncachedCost`. Ollama adds no API cost. A failed attempt can still
+incur charges even when the provider returns no usage data.
 
 **Example**
 
@@ -135,12 +135,24 @@ Sum of original durations in milliseconds, including cached results. Concurrent 
 
 `number`
 
-Failed AI requests.
+Failed attempts, including those followed by a successful retry.
 
 **Example**
 
 ```ts
-2
+4
+```
+
+#### metrics.totalFailures?
+
+`number`
+
+AI requests that ultimately failed.
+
+**Example**
+
+```ts
+1
 ```
 
 #### metrics.totalInputTokens?
@@ -171,12 +183,24 @@ Embeddings contribute zero output tokens.
 
 `number`
 
-Uncached provider calls.
+Uncached provider calls, including SDA retries.
 
 **Example**
 
 ```ts
 92
+```
+
+#### metrics.totalRetries?
+
+`number`
+
+SDA retries that started a provider call, included in `totalRequests`. SDK retries stay within the original call.
+
+**Example**
+
+```ts
+3
 ```
 
 #### metrics.totalUncachedCost?
