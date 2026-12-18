@@ -714,6 +714,25 @@ test("aiVectorSimilarity snapshots boolean score options and uses ASCII identifi
   }
 });
 
+createEnvironmentTest({ AI_EMBEDDINGS_PROVIDER: "invalid" })(
+  "aiVectorSimilarity excludes provider configuration errors from request totals",
+  async () => {
+    const sdb = new SimpleDB();
+    const metrics = { totalRequests: 3, totalErrors: 1 };
+    try {
+      const table = sdb
+        .newTable()
+        .loadArray([{ vector: [1, 0] }], { columnTypes: { vector: "FLOAT[2]" } });
+      await expect(
+        table.aiVectorSimilarity("zebra", "vector", 1, { metrics }).run(),
+      ).rejects.toThrow("AI_EMBEDDINGS_PROVIDER must be");
+      expect(metrics).toMatchObject({ totalRequests: 3, totalErrors: 1 });
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
 test("aiVectorSimilarity counts failed embedding requests and excludes column validation", async () => {
   const sdb = new SimpleDB();
   const metrics = {};

@@ -26,11 +26,16 @@ export async function runSingleAIRequest<T>(
 ): Promise<T> {
   if (!metrics) return request({});
   const totals = initializeAIMetrics(metrics);
+  // Other operations can update the same totals while this request is pending.
+  let dispatched = false;
+  const scheduleRequest: ScheduleAIRequest = (start) => {
+    dispatched = true;
+    return Promise.resolve(start());
+  };
   try {
-    // Dispatch immediately, keeping the same post-authentication counting as pooled requests.
-    return await request({ metrics: totals, scheduleRequest: (start) => Promise.resolve(start()) });
+    return await request({ metrics: totals, scheduleRequest });
   } catch (error) {
-    totals.totalErrors++;
+    if (dispatched) totals.totalErrors++;
     throw error;
   }
 }

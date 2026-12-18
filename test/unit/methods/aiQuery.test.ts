@@ -1,6 +1,7 @@
 import { test, expect } from "vite-plus/test";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import createGenerationClient from "../helpers/createGenerationClient.ts";
+import createEnvironmentTest from "../helpers/createEnvironmentTest.ts";
 
 const source = [
   { city: "Paris", temperature: 10 },
@@ -13,6 +14,21 @@ const expected = [
 ];
 const prompt =
   "Calculate the average temperature per city. Name the columns city and average, and sort by city.";
+
+createEnvironmentTest({ AI_PROVIDER: "invalid" })(
+  "aiQuery excludes provider configuration errors from request totals",
+  async () => {
+    const sdb = new SimpleDB();
+    const metrics = { totalRequests: 3, totalErrors: 1 };
+    try {
+      const table = sdb.newTable().loadArray(source);
+      await expect(table.aiQuery(prompt, { metrics }).run()).rejects.toThrow("AI_PROVIDER must be");
+      expect(metrics).toMatchObject({ totalRequests: 3, totalErrors: 1 });
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 for (const outputTable of [undefined, "averages"]) {
   test(`aiQuery executes queued changes with outputTable=${outputTable}`, async () => {
