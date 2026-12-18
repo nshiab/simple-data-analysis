@@ -1474,3 +1474,39 @@ test("BM25 follows the selected text and ID across searches on the same source",
     await sdb.close();
   }
 });
+
+test("vector and hybrid search share query metrics and BM25 alone adds no usage", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1, text: "zebra", vector: [1, 0] }], {
+      columnTypes: { vector: "FLOAT[2]" },
+    });
+    const ollama = new FakeOllamaEmbeddingClient("http://metrics.local:11434", [1, 0]);
+    const embeddings = {
+      provider: "ollama",
+      model: "shared-metrics",
+      ollama,
+      cache: true,
+    } as const;
+    const metrics = {};
+    await table
+      .aiVectorSimilarity("zebra", "vector", 1, { embeddings, metrics, outputTable: "similar" })
+      .run();
+    expect(metrics).toMatchObject({ totalRequests: 1, totalCacheHits: 0, totalErrors: 0 });
+    await table
+      .hybridSearch("zebra", "id", "text", 1, {
+        embeddingColumn: "vector",
+        embeddings,
+        metrics,
+        outputTable: "combined",
+      })
+      .run();
+    expect(ollama.requests).toBe(1);
+    expect(metrics).toMatchObject({ totalRequests: 1, totalCacheHits: 1, totalErrors: 0 });
+    const totals = { ...metrics };
+    await table.hybridSearch("zebra", "id", "text", 1, { vectorSearch: false, metrics }).run();
+    expect(metrics).toEqual(totals);
+  } finally {
+    await sdb.close();
+  }
+});

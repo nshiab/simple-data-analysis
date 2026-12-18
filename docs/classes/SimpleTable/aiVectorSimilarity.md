@@ -77,6 +77,120 @@ Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` 
 
 The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
 
+#### metrics?
+
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+
+Accumulate usage for the query embedding.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.aiVectorSimilarity("zebra", "vector", 5, { metrics }).log();
+console.log(metrics);
+```
+
+#### metrics.totalCacheHits?
+
+`number`
+
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+#### metrics.totalCost?
+
+`number`
+
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+#### metrics.totalDurationMs?
+
+`number`
+
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+#### metrics.totalErrors?
+
+`number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+#### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+#### metrics.totalOutputTokens?
+
+`number`
+
+Embeddings contribute zero output tokens.
+
+**Example**
+
+```ts
+0
+```
+
+#### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+#### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
+
 #### minSimilarity?
 
 `number`

@@ -8,7 +8,7 @@
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1433](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1433)
+Defined in: [src/class/SimpleTable.ts:1533](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1533)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -46,6 +46,120 @@ Additional instructions to append to the prompt, providing more context or guida
 \{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 12 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
 
 Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
+
+#### metrics?
+
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+
+Accumulate usage for generating the SQL query.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.aiQuery("Count the rows", { metrics }).log();
+console.log(metrics);
+```
+
+#### metrics.totalCacheHits?
+
+`number`
+
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+#### metrics.totalCost?
+
+`number`
+
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+#### metrics.totalDurationMs?
+
+`number`
+
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+#### metrics.totalErrors?
+
+`number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+#### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+#### metrics.totalOutputTokens?
+
+`number`
+
+Reported output tokens, including cached results.
+
+**Example**
+
+```ts
+750
+```
+
+#### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+#### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 #### outputTable?
 

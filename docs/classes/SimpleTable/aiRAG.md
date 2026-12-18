@@ -8,7 +8,7 @@
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1155](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1155)
+Defined in: [src/class/SimpleTable.ts:1230](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1230)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
@@ -153,25 +153,117 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 #### metrics?
 
-\{ `totalCost`: `number`; `totalInputTokens`: `number`; `totalOutputTokens`: `number`; `totalRequests`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
 
-An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
+Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
 
-#### metrics.totalCost
+**Example**
+
+```ts
+const metrics = {};
+const answer = await table.aiRAG("Who approved it?", "id", "text", 5, { embeddingColumn: "vector", metrics });
+console.log(metrics);
+```
+
+#### metrics.totalCacheHits?
 
 `number`
 
-#### metrics.totalInputTokens
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+#### metrics.totalCost?
 
 `number`
 
-#### metrics.totalOutputTokens
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+#### metrics.totalDurationMs?
 
 `number`
 
-#### metrics.totalRequests
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+#### metrics.totalErrors?
 
 `number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+#### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+#### metrics.totalOutputTokens?
+
+`number`
+
+Reported output tokens, including cached results.
+
+**Example**
+
+```ts
+750
+```
+
+#### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+#### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 #### stemmer?
 
@@ -271,4 +363,17 @@ const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Reci
   generation: { credentials: "./generation-service-account.json" },
 });
 console.log(answer);
+```
+
+```ts
+// Share usage totals across document embeddings, retrieval and the answer.
+const metrics = {};
+const answer = await documents
+  .aiEmbeddings("text", "vector", { metrics })
+  .aiRAG("Who approved the project?", "id", "text", 5, {
+    embeddingColumn: "vector",
+    metrics,
+  });
+console.log(answer);
+console.table(metrics);
 ```

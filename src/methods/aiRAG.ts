@@ -1,12 +1,9 @@
+import { runSingleAIRequest } from "../helpers/initializeAIMetrics.ts";
 import { randomUUID } from "node:crypto";
 import { prettyDuration, quoteIdentifier } from "@nshiab/simple-data-analysis-core/helpers";
 import type SimpleTable from "../class/SimpleTable.ts";
 import hybridSearch, { type HybridSearchOptions } from "./hybridSearch.ts";
-import {
-  type AIRequestMetrics,
-  snapshotAIOptions,
-  type UnstructuredGenerationOptions,
-} from "../helpers/aiOptions.ts";
+import { snapshotAIOptions, type UnstructuredGenerationOptions } from "../helpers/aiOptions.ts";
 
 /**
  * Options for retrieval and the final generation request in `aiRAG`.
@@ -23,8 +20,6 @@ import {
 export type AIRAGOptions = Omit<HybridSearchOptions, "outputTable" | "times"> & {
   /** Generation options excluding `schemaJson`, because `aiRAG` returns text. */
   generation?: UnstructuredGenerationOptions;
-  /** Mutable aggregate request metrics updated after the final provider response. */
-  metrics?: AIRequestMetrics;
 };
 
 export default async function aiRAG(
@@ -35,7 +30,7 @@ export default async function aiRAG(
   nbResults: number,
   options: AIRAGOptions = {},
 ) {
-  const { generation, metrics, ...searchOptions } = snapshotAIOptions(options);
+  const { generation, ...searchOptions } = snapshotAIOptions(options);
   const times = {
     start: Date.now(),
     embeddingStart: 0,
@@ -83,15 +78,16 @@ export default async function aiRAG(
   }
 
   const { default: askAI } = await import("../helpers/askAI.ts");
-  const response = (await askAI(
-    `Answer the following:
+  const prompt = `Answer the following:
 - ${query}
 
 Base your answer only on the following data:\n
 ${retrievedData
   .map((entry) => `${idColumn}: ${entry[idColumn]}\n\n${textColumn}:\n\n${entry[textColumn]}`)
-  .join("\n\n-----\n\n")}`,
-    {
+  .join("\n\n-----\n\n")}`;
+  const response = await runSingleAIRequest(searchOptions.metrics, (tracking) =>
+    askAI<string>(prompt, {
+      ...tracking,
       generation,
       systemPrompt:
         generation?.systemPrompt ??
@@ -103,9 +99,8 @@ Rules of Engagement:
 - Ambiguity & Contradiction: If sources conflict, present both views clearly. If the data is incomplete, state what is known and explicitly identify what is missing.
 - Groundedness: If the provided data does not contain the answer, your only response must be: "I do not have data to answer this question." Do not use outside knowledge.`,
       verbose: searchOptions.verbose,
-      ragMetrics: metrics,
-    },
-  )) as string;
+    }),
+  );
 
   if (searchOptions.verbose) {
     times.llmEnd = Date.now();

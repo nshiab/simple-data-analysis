@@ -107,30 +107,6 @@ export type EmbeddingOptions = NonNullable<
   NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>["embeddings"]
 > & { beforeRequest?: () => void | Promise<void> };
 
-/**
- * Mutable aggregate metrics populated by SDA generation methods.
- *
- * @example
- * ```ts
- * const metrics: AIRequestMetrics = {
- *   totalCost: 0,
- *   totalInputTokens: 0,
- *   totalOutputTokens: 0,
- *   totalRequests: 0,
- * };
- * ```
- */
-export type AIRequestMetrics = {
-  /** Estimated cumulative cost in US dollars when supplied by the provider. */
-  totalCost: number;
-  /** Cumulative number of input tokens. */
-  totalInputTokens: number;
-  /** Cumulative number of output tokens. */
-  totalOutputTokens: number;
-  /** Number of generation responses included in the totals. */
-  totalRequests: number;
-};
-
 const preservedOptionReferences = new Set(["metrics", "ollama", "times"]);
 
 function cloneAIOptionValue(

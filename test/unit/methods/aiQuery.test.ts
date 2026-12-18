@@ -1,6 +1,7 @@
 import { test, expect } from "vite-plus/test";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 import createGenerationClient from "../helpers/createGenerationClient.ts";
+import createEnvironmentTest from "../helpers/createEnvironmentTest.ts";
 
 const source = [
   { city: "Paris", temperature: 10 },
@@ -13,6 +14,21 @@ const expected = [
 ];
 const prompt =
   "Calculate the average temperature per city. Name the columns city and average, and sort by city.";
+
+createEnvironmentTest({ AI_PROVIDER: "invalid" })(
+  "aiQuery excludes provider configuration errors from request totals",
+  async () => {
+    const sdb = new SimpleDB();
+    const metrics = { totalRequests: 3, totalErrors: 1 };
+    try {
+      const table = sdb.newTable().loadArray(source);
+      await expect(table.aiQuery(prompt, { metrics }).run()).rejects.toThrow("AI_PROVIDER must be");
+      expect(metrics).toMatchObject({ totalRequests: 3, totalErrors: 1 });
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 for (const outputTable of [undefined, "averages"]) {
   test(`aiQuery executes queued changes with outputTable=${outputTable}`, async () => {
@@ -27,7 +43,9 @@ for (const outputTable of [undefined, "averages"]) {
         .newTable("weather")
         .loadArray(source.map(({ city, temperature }) => ({ city, t: temperature })))
         .renameColumns({ t: "temperature" });
+      const metrics = { totalRequests: 3 };
       const result = table.aiQuery(prompt, {
+        metrics,
         generation: {
           provider: "ollama",
           model: "query-test",
@@ -38,8 +56,16 @@ for (const outputTable of [undefined, "averages"]) {
         extraInstructions: "Only use the supplied table.",
       });
       expect(client.requests).toHaveLength(0);
+      expect(metrics).toEqual({ totalRequests: 3 });
       expect(await result.getData()).toEqual(expected);
       expect(client.requests).toHaveLength(1);
+      expect(metrics).toMatchObject({
+        totalRequests: 4,
+        totalCacheHits: 0,
+        totalErrors: 0,
+        totalInputTokens: 1,
+        totalOutputTokens: 1,
+      });
       const sent = client.requests[0].messages?.map((message) => message.content).join("\n");
       expect(sent).toContain('"temperature"');
       expect(sent).toContain("Only use the supplied table.");
