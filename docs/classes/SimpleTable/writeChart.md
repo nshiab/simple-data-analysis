@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.41**](../../index.md)
+[**Simple Data Analysis v6.0.42**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2216](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2216)
+Defined in: [src/class/SimpleTable.ts:2216](https://github.com/nshiab/simple-data-analysis/blob/v6.0.42/src/class/SimpleTable.ts#L2216)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.

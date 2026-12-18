@@ -1,4 +1,4 @@
-[**Simple Data Analysis v6.0.41**](../../index.md)
+[**Simple Data Analysis v6.0.42**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2466](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2466)
+Defined in: [src/class/SimpleTable.ts:2466](https://github.com/nshiab/simple-data-analysis/blob/v6.0.42/src/class/SimpleTable.ts#L2466)
 
 Generates and logs a bar chart to the console.
 
