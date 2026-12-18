@@ -8,7 +8,7 @@
 
 > **aiEmbeddings**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:532](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L532)
+Defined in: [src/class/SimpleTable.ts:549](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L549)
 
 Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one embedding per row from text or files and stores the vectors in a new column.
 
@@ -329,6 +329,22 @@ await table
   })
   .log();
 ```
+
+If a recording or document exceeds your model's input limit, use [`splitMedia()`](https://nshiab.github.io/journalism-media/functions/splitMedia.html) from the optional `@nshiab/journalism-media` package to split it into smaller parts.
+Choose a model that supports your files. Embedding each clip can capture sights and sounds.
+Keep `source` and the time range (`start`, `end`) or PDF pages (`pageStart`, `pageEnd`) to trace search results back to the original.
+```ts
+import { splitMedia } from "@nshiab/journalism-media";
+
+const parts = await splitMedia("data/recordings", "data/clips");
+
+await sdb
+  .newTable("clips")
+  .loadArray(parts)
+  .aiEmbeddings("path", "embedding", { file: true })
+  .log();
+```
+To search spoken words, enable `transcription: true` in `splitMedia()` and embed the nonempty plain-text `transcription` values (version 0.1.2) without `file: true`.
 
 Track new requests and their estimated cost in USD.
 ```ts

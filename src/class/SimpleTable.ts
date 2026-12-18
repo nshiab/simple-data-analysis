@@ -503,6 +503,23 @@ export default class SimpleTable extends SimpleTableCore {
    * ```
    *
    * @example
+   * If a recording or document exceeds your model's input limit, use [`splitMedia()`](https://nshiab.github.io/journalism-media/functions/splitMedia.html) from the optional `@nshiab/journalism-media` package to split it into smaller parts.
+   * Choose a model that supports your files. Embedding each clip can capture sights and sounds.
+   * Keep `source` and the time range (`start`, `end`) or PDF pages (`pageStart`, `pageEnd`) to trace search results back to the original.
+   * ```ts
+   * import { splitMedia } from "@nshiab/journalism-media";
+   *
+   * const parts = await splitMedia("data/recordings", "data/clips");
+   *
+   * await sdb
+   *   .newTable("clips")
+   *   .loadArray(parts)
+   *   .aiEmbeddings("path", "embedding", { file: true })
+   *   .log();
+   * ```
+   * To search spoken words, enable `transcription: true` in `splitMedia()` and embed the nonempty plain-text `transcription` values (version 0.1.2) without `file: true`.
+   *
+   * @example
    * Track new requests and their estimated cost in USD.
    * ```ts
    * const metrics = { totalRequests: 0, totalUncachedCost: 0 };

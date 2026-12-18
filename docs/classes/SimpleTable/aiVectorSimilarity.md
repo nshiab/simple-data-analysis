@@ -8,7 +8,7 @@
 
 > **aiVectorSimilarity**(`text`, `column`, `nbResults`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:760](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L760)
+Defined in: [src/class/SimpleTable.ts:777](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L777)
 
 Embeds a text query and returns the rows with the most similar vectors. Rows with null vectors are skipped. Zero or non-finite vectors can produce `NaN` similarity scores.
 This method is useful for semantic search and text similarity tasks, computing cosine distance and sorting results by similarity.
