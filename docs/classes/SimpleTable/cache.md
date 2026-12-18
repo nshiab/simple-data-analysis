@@ -8,7 +8,7 @@
 
 > **cache**(`compute`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9566](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9566)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9572](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9572)
 
 Caches the results of computations in `./.sda-cache`.
 You should add `./.sda-cache` to your `.gitignore` file.

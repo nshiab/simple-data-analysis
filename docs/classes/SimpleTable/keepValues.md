@@ -8,7 +8,7 @@
 
 > **keepValues**(`columnsAndValues`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2252](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2252)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2258](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2258)
 
 Keeps rows in this table that have specific values in specified columns, removing all other rows.
 By default, a row must match every specified column.

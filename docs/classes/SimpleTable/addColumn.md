@@ -8,7 +8,7 @@
 
 > **addColumn**(`newColumn`, `type`, `definition`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2817](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2817)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2823](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2823)
 
 Adds a column by evaluating `definition` for each row and casting the result to `type`.
 

@@ -8,7 +8,7 @@
 
 > **newTable**(`name?`): [`SimpleTable`](../SimpleTable.md)
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L584)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L584)
 
 Creates a new SimpleTable instance within the database.
 The name must be unique among registered tables, ignoring ASCII letter case.
