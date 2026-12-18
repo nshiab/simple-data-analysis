@@ -415,6 +415,8 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Pass local files to Gemini or Ollama, or Cloud Storage URIs (`gs://`) to Gemini. Files are sent without conversion. Use `videoMetadata` with Gemini to clip videos or change the frame sampling rate. A text query can search the resulting vectors with the same embedding model.
    *
+   * If a recording or document exceeds your model's input limit, use [`splitMedia()`](https://nshiab.github.io/journalism-media/functions/splitMedia.html) from `@nshiab/journalism-media` to split it into smaller parts.
+   *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
    *
    * Use `rateLimitPerMinute` to space provider request starts across the worker pool, including across transfer batches. Cached responses bypass pacing. The `concurrency` option bounds active tasks, and free slots refill as requests finish. Retries are disabled by default; set `retry` and optionally `retryCheck` to retry failed requests. Each dispatched retry respects the rate limit.
@@ -501,23 +503,6 @@ export default class SimpleTable extends SimpleTableCore {
    *   })
    *   .log();
    * ```
-   *
-   * @example
-   * If a recording or document exceeds your model's input limit, use [`splitMedia()`](https://nshiab.github.io/journalism-media/functions/splitMedia.html) from the optional `@nshiab/journalism-media` package to split it into smaller parts.
-   * Choose a model that supports your files. Embedding each clip can capture sights and sounds.
-   * Keep `source` and the time range (`start`, `end`) or PDF pages (`pageStart`, `pageEnd`) to trace search results back to the original.
-   * ```ts
-   * import { splitMedia } from "@nshiab/journalism-media";
-   *
-   * const parts = await splitMedia("data/recordings", "data/clips");
-   *
-   * await sdb
-   *   .newTable("clips")
-   *   .loadArray(parts)
-   *   .aiEmbeddings("path", "embedding", { file: true })
-   *   .log();
-   * ```
-   * To search spoken words, enable `transcription: true` in `splitMedia()` and embed the nonempty plain-text `transcription` values (version 0.1.2) without `file: true`.
    *
    * @example
    * Track new requests and their estimated cost in USD.
