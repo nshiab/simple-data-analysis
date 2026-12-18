@@ -1931,7 +1931,7 @@ console.log(metrics.totalRequests, metrics.totalUncachedCost);
 
 > **aiQuery**(`prompt`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1433](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1433)
+Defined in: [src/class/SimpleTable.ts:1533](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1533)
 
 Generates and executes a SQL query based on a prompt.
 Additional instructions, such as column types, are automatically added to your prompt. Set `verbose` to `true` to see the full prompt.
@@ -1969,6 +1969,120 @@ Additional instructions to append to the prompt, providing more context or guida
 \{ systemPrompt?: string \| undefined; model?: string \| undefined; cache?: boolean \| undefined; temperature?: number \| undefined; \} & (\{ provider: "gemini"; apiKey?: string \| undefined; ... 12 more ...; ollamaParameters?: undefined; \} \| \{ ...; \} \| \{ ...; \} \| \{ ...; \})
 
 Optional Gemini or Ollama generation configuration. Use `generation.files` to attach files to the request that generates the SQL query. Set `generation.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This selects Vertex AI and uses `generation.project` and `generation.location` or `AI_PROJECT` and `AI_LOCATION`. The option requires omitting `generation.apiKey` and leaving `generation.vertex` enabled or unspecified.
+
+###### metrics?
+
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+
+Accumulate usage for generating the SQL query.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.aiQuery("Count the rows", { metrics }).log();
+console.log(metrics);
+```
+
+###### metrics.totalCacheHits?
+
+`number`
+
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+###### metrics.totalCost?
+
+`number`
+
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+###### metrics.totalDurationMs?
+
+`number`
+
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+###### metrics.totalErrors?
+
+`number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+###### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+###### metrics.totalOutputTokens?
+
+`number`
+
+Reported output tokens, including cached results.
+
+**Example**
+
+```ts
+750
+```
+
+###### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+###### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 ###### outputTable?
 
@@ -2040,7 +2154,7 @@ await table.aiQuery("Give me the top 10 employees by salary", {
 
 > **aiRAG**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1155](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1155)
+Defined in: [src/class/SimpleTable.ts:1230](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1230)
 
 Performs Retrieval-Augmented Generation (RAG) using `hybridSearch` to retrieve relevant rows. By default, retrieval runs semantic vector search and BM25 full-text search in parallel and combines their results using Reciprocal Rank Fusion (RRF). Set `vectorSearch` or `bm25` to `false` to use a single search method. [`journalism-ai`](https://github.com/nshiab/journalism-ai) generates an answer using the retrieved identifiers and text.
 
@@ -2185,25 +2299,117 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 
 ###### metrics?
 
-\{ `totalCost`: `number`; `totalInputTokens`: `number`; `totalOutputTokens`: `number`; `totalRequests`: `number`; \}
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
 
-An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
+Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
 
-###### metrics.totalCost
+**Example**
+
+```ts
+const metrics = {};
+const answer = await table.aiRAG("Who approved it?", "id", "text", 5, { embeddingColumn: "vector", metrics });
+console.log(metrics);
+```
+
+###### metrics.totalCacheHits?
 
 `number`
 
-###### metrics.totalInputTokens
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+###### metrics.totalCost?
 
 `number`
 
-###### metrics.totalOutputTokens
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+###### metrics.totalDurationMs?
 
 `number`
 
-###### metrics.totalRequests
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+###### metrics.totalErrors?
 
 `number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+###### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+###### metrics.totalOutputTokens?
+
+`number`
+
+Reported output tokens, including cached results.
+
+**Example**
+
+```ts
+750
+```
+
+###### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+###### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 ###### stemmer?
 
@@ -2303,6 +2509,19 @@ const answer = await table.aiRAG("What can I bake for breakfast?", "Dish", "Reci
   generation: { credentials: "./generation-service-account.json" },
 });
 console.log(answer);
+```
+
+```ts
+// Share usage totals across document embeddings, retrieval and the answer.
+const metrics = {};
+const answer = await documents
+  .aiEmbeddings("text", "vector", { metrics })
+  .aiRAG("Who approved the project?", "id", "text", 5, {
+    embeddingColumn: "vector",
+    metrics,
+  });
+console.log(answer);
+console.table(metrics);
 ```
 
 ##### aiRowByRow()
@@ -2791,6 +3010,120 @@ Optional Gemini or Ollama embedding configuration. Set `embeddings.credentials` 
 
 The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
 
+###### metrics?
+
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+
+Accumulate usage for the query embedding.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.aiVectorSimilarity("zebra", "vector", 5, { metrics }).log();
+console.log(metrics);
+```
+
+###### metrics.totalCacheHits?
+
+`number`
+
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+###### metrics.totalCost?
+
+`number`
+
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+###### metrics.totalDurationMs?
+
+`number`
+
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+###### metrics.totalErrors?
+
+`number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+###### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+###### metrics.totalOutputTokens?
+
+`number`
+
+Embeddings contribute zero output tokens.
+
+**Example**
+
+```ts
+0
+```
+
+###### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+###### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
+
 ###### minSimilarity?
 
 `number`
@@ -2881,7 +3214,7 @@ await table.aiVectorSimilarity("buttery pastry", "text_embeddings", 5, {
 
 > **hybridSearch**(`query`, `idColumn`, `textColumn`, `nbResults`, `options`): `this`
 
-Defined in: [src/class/SimpleTable.ts:924](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L924)
+Defined in: [src/class/SimpleTable.ts:955](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L955)
 
 Searches text using vector similarity, BM25, or both. When both searches are enabled, it runs them in parallel and uses Reciprocal Rank Fusion (RRF) to rank their combined results. With one search enabled, it uses that search's ranking. The results replace the current table unless `outputTable` is specified.
 
@@ -3012,6 +3345,120 @@ A boolean indicating whether to convert all text to lowercase for the BM25 FTS i
 `number`
 
 The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
+
+###### metrics?
+
+\{ `totalCacheHits?`: `number`; `totalCost?`: `number`; `totalDurationMs?`: `number`; `totalErrors?`: `number`; `totalInputTokens?`: `number`; `totalOutputTokens?`: `number`; `totalRequests?`: `number`; `totalUncachedCost?`: `number`; \}
+
+Accumulate usage for the query embedding. Keyword-only search leaves the totals unchanged.
+Reuse this object across AI methods. Omitted counters start at zero.
+Tokens, cost and duration include cached results. Only fresh results add to
+`totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+and failed attempts, which may still incur charges.
+
+**Example**
+
+```ts
+const metrics = {};
+await table.hybridSearch("zebra", "id", "text", 5, { embeddingColumn: "vector", metrics }).log();
+console.log(metrics);
+```
+
+###### metrics.totalCacheHits?
+
+`number`
+
+Successfully reused responses.
+
+**Example**
+
+```ts
+10
+```
+
+###### metrics.totalCost?
+
+`number`
+
+Estimated Gemini cost in USD, including cached results.
+
+**Example**
+
+```ts
+0.02
+```
+
+###### metrics.totalDurationMs?
+
+`number`
+
+Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap.
+
+**Example**
+
+```ts
+1500
+```
+
+###### metrics.totalErrors?
+
+`number`
+
+Failed AI requests.
+
+**Example**
+
+```ts
+2
+```
+
+###### metrics.totalInputTokens?
+
+`number`
+
+Reported input tokens, including cached results.
+
+**Example**
+
+```ts
+3500
+```
+
+###### metrics.totalOutputTokens?
+
+`number`
+
+Embeddings contribute zero output tokens.
+
+**Example**
+
+```ts
+0
+```
+
+###### metrics.totalRequests?
+
+`number`
+
+Uncached provider calls.
+
+**Example**
+
+```ts
+92
+```
+
+###### metrics.totalUncachedCost?
+
+`number`
+
+Estimated Gemini cost in USD for successful fresh results.
+
+**Example**
+
+```ts
+0.01
+```
 
 ###### outputTable?
 
@@ -5463,7 +5910,7 @@ await table.renameColumns({ "product_id": "productId" }, { strict: false }).log(
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2297](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2297)
+Defined in: [src/class/SimpleTable.ts:2428](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2428)
 
 Generates and logs a bar chart to the console.
 
@@ -5551,7 +5998,7 @@ await table.log();
 
 > **logDotChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2251](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2251)
+Defined in: [src/class/SimpleTable.ts:2382](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2382)
 
 Generates and logs a dot chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5668,7 +6115,7 @@ await table.log();
 
 > **logHistogram**(`values`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2346](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2346)
+Defined in: [src/class/SimpleTable.ts:2477](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2477)
 
 Generates and logs a histogram of a numeric column to the console.
 Each bin includes its lower bound, and the final bin also includes its upper bound.
@@ -5738,7 +6185,7 @@ await table.log();
 
 > **logLineChart**(`x`, `y`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2175](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2175)
+Defined in: [src/class/SimpleTable.ts:2306](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2306)
 
 Generates and logs a line chart to the console. The data should be sorted by the x-axis values for accurate representation.
 
@@ -5855,7 +6302,7 @@ await table.log();
 
 > **writeChart**(`chart`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2047](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2047)
+Defined in: [src/class/SimpleTable.ts:2178](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2178)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) chart as an image file (.png or .svg) from the table data.
 To create maps, use the `writeMap` method.
@@ -5926,7 +6373,7 @@ await table.log();
 
 > **writeMap**(`map`, `path`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:2098](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2098)
+Defined in: [src/class/SimpleTable.ts:2229](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2229)
 
 Creates an [Observable Plot](https://github.com/observablehq/plot) map as an image file (.png or .svg) from the table's geospatial data.
 To create charts from non-geospatial data, use the `writeChart` method.
@@ -6014,7 +6461,7 @@ await table.log();
 
 > **toBucket**(`destination`, `options?`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:1576](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1576)
+Defined in: [src/class/SimpleTable.ts:1707](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1707)
 
 Writes the table to a file and uploads it to a Google Cloud Storage bucket.
 Supported destinations are `.csv`, `.csv.gz`, `.json`, `.json.gz`,
@@ -6110,7 +6557,7 @@ await sdb
 
 > **toDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1871](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1871)
+Defined in: [src/class/SimpleTable.ts:2002](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2002)
 
 Writes the table data as CSV to a Datawrapper chart or table.
 
@@ -6194,7 +6641,7 @@ await table.log();
 
 > **toGeoDatawrapper**(`chartId`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1959](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1959)
+Defined in: [src/class/SimpleTable.ts:2090](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2090)
 
 Writes the table's geospatial data as GeoJSON to a Datawrapper map.
 
@@ -6284,7 +6731,7 @@ await table.log();
 
 > **toSheet**(`sheetUrl`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [src/class/SimpleTable.ts:1744](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1744)
+Defined in: [src/class/SimpleTable.ts:1875](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1875)
 
 Writes the table data to a Google Sheet.
 This method uses the `pushToSheet` function from the [journalism-google library](https://github.com/nshiab/journalism-google/tree/v2.0.4/docs). Refer to its documentation for more details.
@@ -13186,7 +13633,7 @@ If Yahoo rejects the request or returns no data.
 
 > **loadBucket**(`source`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1642](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1642)
+Defined in: [src/class/SimpleTable.ts:1773](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1773)
 
 Loads a file from Google Cloud Storage into the table.
 Supported sources are `.csv`, `.csv.gz`, `.json`, `.json.gz`, `.parquet`,
@@ -13281,7 +13728,7 @@ await sdb
 
 > **loadDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1907](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1907)
+Defined in: [src/class/SimpleTable.ts:2038](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2038)
 
 Loads data from a Datawrapper chart or table into the table.
 
@@ -13327,7 +13774,7 @@ const chartData = await sdb
 
 > **loadGeoDatawrapper**(`chartId`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1998](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1998)
+Defined in: [src/class/SimpleTable.ts:2129](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L2129)
 
 Loads geospatial data from a Datawrapper map into the table.
 
@@ -13375,7 +13822,7 @@ const mapData = await sdb
 
 > **loadSheet**(`sheetUrl`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1815](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1815)
+Defined in: [src/class/SimpleTable.ts:1946](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L1946)
 
 Loads data from a Google Sheet into the table.
 This method uses the `getSheetData` function from the [journalism-google library](https://github.com/nshiab/journalism-google/blob/v2.0.4/docs/functions/getSheetData.md). Refer to its documentation for more details.

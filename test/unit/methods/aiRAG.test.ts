@@ -289,8 +289,11 @@ test("aiRAG forwards generation options and processes cached model answers on ev
       content: "Use only the supplied recipes.",
     });
     expect(processResponse).toHaveBeenCalledTimes(2);
-    expect(options.metrics).toEqual({
-      totalRequests: 2,
+    expect(options.metrics).toMatchObject({
+      totalRequests: 1,
+      totalCacheHits: 1,
+      totalErrors: 0,
+      totalUncachedCost: 0,
       totalCost: 0,
       totalInputTokens: 2,
       totalOutputTokens: 2,
@@ -567,6 +570,106 @@ test("aiRAG accepts unique text as the row identifier", async () => {
     expect(client.requests[0].messages?.find(({ role }) => role === "user")?.content).toContain(
       documents[0].text,
     );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiRAG shares embedding and generation usage across fresh, mixed and cached calls", async () => {
+  const sdb = new SimpleDB();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (new Request(input, init).url.includes("gemini-embedding")) {
+      vi.setSystemTime(Date.now() + 5);
+      return Response.json({
+        embeddings: [{ values: [1, 0] }],
+        usageMetadata: { promptTokenCount: 10 },
+      });
+    }
+    vi.setSystemTime(Date.now() + 20);
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: "Alex" }] } }],
+      usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 2 },
+    });
+  });
+  try {
+    const embeddings = { provider: "gemini", model: "gemini-embedding-2", apiKey: "fake" } as const;
+    const metrics = { totalRequests: 3, totalCost: 0, totalUncachedCost: 0 };
+    const table = sdb.newTable().loadArray([{ id: 1, text: "Alex approved it." }]);
+    await table.aiEmbeddings("text", "vector", { embeddings, metrics }).run();
+    const embeddingCost = metrics.totalCost;
+    expect(embeddingCost).toBeGreaterThan(0);
+    const ask = (systemPrompt: string) =>
+      table.aiRAG("Who approved it?", "id", "text", 1, {
+        embeddingColumn: "vector",
+        embeddings,
+        generation: { provider: "gemini", model: "gemini-3-flash", apiKey: "fake", systemPrompt },
+        bm25: false,
+        metrics,
+      });
+
+    expect(await ask("Answer briefly.")).toBe("Alex");
+    const answerCost = metrics.totalCost - 2 * embeddingCost;
+    expect(answerCost).toBeGreaterThan(0);
+    expect(metrics).toMatchObject({
+      totalRequests: 6,
+      totalCacheHits: 0,
+      totalErrors: 0,
+      totalInputTokens: 50,
+      totalOutputTokens: 2,
+      totalDurationMs: 30,
+      totalUncachedCost: metrics.totalCost,
+    });
+
+    await ask("Answer with a name.");
+    expect(metrics).toMatchObject({ totalRequests: 7, totalCacheHits: 1 });
+    expect(metrics.totalUncachedCost).toBeCloseTo(2 * embeddingCost + 2 * answerCost, 12);
+    const freshCost = metrics.totalUncachedCost;
+
+    await ask("Answer with a name.");
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(metrics.totalCost).toBeCloseTo(4 * embeddingCost + 3 * answerCost, 12);
+    expect(metrics).toMatchObject({
+      totalRequests: 7,
+      totalCacheHits: 3,
+      totalErrors: 0,
+      totalInputTokens: 130,
+      totalOutputTokens: 6,
+      totalDurationMs: 80,
+      totalUncachedCost: freshCost,
+    });
+  } finally {
+    vi.useRealTimers();
+    fetch.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("aiRAG counts a failed answer once and keeps the completed embedding", async () => {
+  const sdb = new SimpleDB();
+  const { ollama } = createGenerationClient(() => {
+    throw new Error("Generation failed");
+  });
+  try {
+    const metrics = {};
+    const table = sdb.newTable().loadArray([{ id: 1, text: "Alex", vector: [1, 0] }], {
+      columnTypes: { vector: "FLOAT[2]" },
+    });
+    await expect(
+      table.aiRAG("Who?", "id", "text", 1, {
+        embeddingColumn: "vector",
+        embeddings: {
+          provider: "ollama",
+          cache: false,
+          model: "test-embed",
+          ollama: new FakeOllamaEmbeddingClient("http://rag.local:11434", [1, 0]),
+        },
+        generation: { provider: "ollama", model: "test-gen", ollama, cache: false },
+        bm25: false,
+        metrics,
+      }),
+    ).rejects.toThrow("Generation failed");
+    expect(metrics).toMatchObject({ totalRequests: 2, totalCacheHits: 0, totalErrors: 1 });
   } finally {
     await sdb.close();
   }

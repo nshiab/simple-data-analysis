@@ -232,10 +232,18 @@ test("public AI methods preserve provider-specific embedding options", () => {
   expect([environmentOptions, geminiOptions, vertexOptions, ollamaOptions].length).toEqual(4);
 });
 
-test("row generation and embeddings accept the same optional metrics", () => {
+test("all AI methods accept the same optional metrics", () => {
   type RowOptions = NonNullable<Parameters<SimpleTable["aiRowByRow"]>[3]>;
   type EmbeddingOptions = NonNullable<Parameters<SimpleTable["aiEmbeddings"]>[2]>;
+  type VectorOptions = NonNullable<Parameters<SimpleTable["aiVectorSimilarity"]>[3]>;
+  type HybridOptions = Parameters<SimpleTable["hybridSearch"]>[4];
+  type RAGOptions = Parameters<SimpleTable["aiRAG"]>[4];
+  type QueryOptions = NonNullable<Parameters<SimpleTable["aiQuery"]>[1]>;
   expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<EmbeddingOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<VectorOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<HybridOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<RAGOptions["metrics"]>();
+  expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<QueryOptions["metrics"]>();
   expectTypeOf<RowOptions["metrics"]>().toEqualTypeOf<
     | {
         totalRequests?: number;

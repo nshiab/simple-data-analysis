@@ -1,3 +1,4 @@
+import { type AIMetrics, runSingleAIRequest } from "../helpers/initializeAIMetrics.ts";
 import type { SimpleTable } from "../index.ts";
 import { snapshotAIOptions } from "../helpers/aiOptions.ts";
 import { queueAsyncBarrier } from "@nshiab/simple-data-analysis-core/helpers";
@@ -18,6 +19,8 @@ export type AIQueryOptions = {
   extraInstructions?: string;
   /** Model options; SDA owns the response schema and SQL handling. */
   generation?: NonNullable<Parameters<SimpleTable["aiQuery"]>[1]>["generation"];
+  /** Accumulates usage for SQL generation. */
+  metrics?: Partial<AIMetrics>;
   /** Writes results to a new table instead of replacing the current table. */
   outputTable?: string;
   /** Logs the request and provider response when enabled. */
@@ -66,11 +69,14 @@ async function runAIQuery(
   const schema = object({ query: string() });
   const schemaJson = toJSONSchema(schema);
 
-  const answer = await askAI<{ query: string }>(p, {
-    generation: { ...options.generation, processResponse: undefined },
-    verbose: options.verbose,
-    schemaJson,
-  });
+  const answer = await runSingleAIRequest(options.metrics, (tracking) =>
+    askAI<{ query: string }>(p, {
+      ...tracking,
+      generation: { ...options.generation, processResponse: undefined },
+      verbose: options.verbose,
+      schemaJson,
+    }),
+  );
   const query = answer.query;
 
   await simpleTable.sdb.customQuery(query);

@@ -1,3 +1,4 @@
+import type { AIMetrics } from "../helpers/initializeAIMetrics.ts";
 import { randomUUID } from "node:crypto";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getRRFRanking from "../helpers/getRRFRanking.ts";
@@ -114,6 +115,8 @@ export type HybridSearchOptions = {
   vectorMinSimilarity?: number;
   /** Adds vector similarity scores under this output column name. */
   vectorSimilarityColumn?: string;
+  /** Accumulates usage for the query embedding. */
+  metrics?: Partial<AIMetrics>;
   /** Writes results to a new table instead of replacing the current table. */
   outputTable?: string;
   /** Candidate count used while constructing the vector index. */
@@ -208,6 +211,7 @@ async function runHybridSearch(
         createIndex: options.createIndex,
         outputTable: vectorOutput,
         embeddings: options.embeddings,
+        metrics: options.metrics,
         verbose: options.verbose,
         efConstruction: options.efConstruction,
         efSearch: options.efSearch,

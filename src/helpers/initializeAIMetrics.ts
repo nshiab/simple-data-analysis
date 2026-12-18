@@ -19,6 +19,22 @@ export function initializeAIMetrics(metrics: Partial<AIMetrics>): AIMetrics {
   });
 }
 
+/** Track one request outside a row pool. Only request failures count as AI errors. */
+export async function runSingleAIRequest<T>(
+  metrics: Partial<AIMetrics> | undefined,
+  request: (options: { metrics?: AIMetrics; scheduleRequest?: ScheduleAIRequest }) => Promise<T>,
+): Promise<T> {
+  if (!metrics) return request({});
+  const totals = initializeAIMetrics(metrics);
+  try {
+    // Dispatch immediately, keeping the same post-authentication counting as pooled requests.
+    return await request({ metrics: totals, scheduleRequest: (start) => Promise.resolve(start()) });
+  } catch (error) {
+    totals.totalErrors++;
+    throw error;
+  }
+}
+
 /** Pace uncached calls and count only requests that actually start. */
 export function aiRequestHooks(
   provider: "gemini" | "ollama",

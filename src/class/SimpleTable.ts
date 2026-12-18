@@ -762,6 +762,37 @@ export default class SimpleTable extends SimpleTableCore {
     column: string,
     nbResults: number,
     options: {
+      /**
+       * Accumulate usage for the query embedding.
+       * Reuse this object across AI methods. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiVectorSimilarity("zebra", "vector", 5, { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Uncached provider calls. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses. @example 10 */
+        totalCacheHits?: number;
+        /** Failed AI requests. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Embeddings contribute zero output tokens. @example 0 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
+      };
       embeddings?:
         | {
             provider?: never;
@@ -927,6 +958,37 @@ export default class SimpleTable extends SimpleTableCore {
     textColumn: string,
     nbResults: number,
     options: {
+      /**
+       * Accumulate usage for the query embedding. Keyword-only search leaves the totals unchanged.
+       * Reuse this object across AI methods. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.hybridSearch("zebra", "id", "text", 5, { embeddingColumn: "vector", metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Uncached provider calls. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses. @example 10 */
+        totalCacheHits?: number;
+        /** Failed AI requests. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Embeddings contribute zero output tokens. @example 0 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
+      };
       embeddingColumn?: string;
       embeddings?:
         | {
@@ -1121,6 +1183,20 @@ export default class SimpleTable extends SimpleTableCore {
    * console.log(answer);
    * ```
    *
+   * @example
+   * ```ts
+   * // Share usage totals across document embeddings, retrieval and the answer.
+   * const metrics = {};
+   * const answer = await documents
+   *   .aiEmbeddings("text", "vector", { metrics })
+   *   .aiRAG("Who approved the project?", "id", "text", 5, {
+   *     embeddingColumn: "vector",
+   *     metrics,
+   *   });
+   * console.log(answer);
+   * console.table(metrics);
+   * ```
+   *
    * @param query - The question or query to answer using the retrieved context.
    * @param idColumn - The name of the column containing unique identifiers for each row.
    * @param textColumn - The name of the column containing the text content to search through and use as context.
@@ -1130,7 +1206,6 @@ export default class SimpleTable extends SimpleTableCore {
    * @param options.embeddingColumn - Existing vector column. Required unless `vectorSearch` is `false`.
    * @param options.embeddings - Gemini or Ollama configuration for the query. Set `embeddings.credentials` to a Vertex AI service-account JSON file path or an object with its `email` and `privateKey`. This requires `provider: "gemini"` and `vertex: true`, plus a project and location from the options or environment. Omit `embeddings.apiKey` when using service-account credentials.
    * @param options.verbose - Log embedding dimensions, usage, search timings and the generation result, including any thought summaries returned by the model. Defaults to `false`.
-   * @param options.metrics - An accumulator with `totalCost`, `totalInputTokens`, `totalOutputTokens`, and `totalRequests` initialized to `0`. SDA adds the final answer's usage, including the original usage from a cached answer. Only Gemini generation can contribute estimated cost.
    * @param options.createIndex - If `true`, creates or reuses an HNSW index on the selected embedding column, which must be a fixed-size `FLOAT` array. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
@@ -1158,6 +1233,37 @@ export default class SimpleTable extends SimpleTableCore {
     textColumn: string,
     nbResults: number,
     options: {
+      /**
+       * Accumulate usage for the query embedding and the answer. With `vectorSearch: false`, only the answer contributes.
+       * Reuse this object across AI methods. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * const answer = await table.aiRAG("Who approved it?", "id", "text", 5, { embeddingColumn: "vector", metrics });
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Uncached provider calls. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses. @example 10 */
+        totalCacheHits?: number;
+        /** Failed AI requests. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Reported output tokens, including cached results. @example 750 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
+      };
       embeddingColumn?: string;
       embeddings?:
         | {
@@ -1346,12 +1452,6 @@ export default class SimpleTable extends SimpleTableCore {
             geminiParameters?: never;
           }
       );
-      metrics?: {
-        totalCost: number;
-        totalInputTokens: number;
-        totalOutputTokens: number;
-        totalRequests: number;
-      };
     } & ({ embeddingColumn: string } | { vectorSearch: false }),
   ): Promise<string> {
     return await aiRAG(this, query, idColumn, textColumn, nbResults, options);
@@ -1433,6 +1533,37 @@ export default class SimpleTable extends SimpleTableCore {
   aiQuery(
     prompt: string,
     options: {
+      /**
+       * Accumulate usage for generating the SQL query.
+       * Reuse this object across AI methods. Omitted counters start at zero.
+       * Tokens, cost and duration include cached results. Only fresh results add to
+       * `totalUncachedCost`. Ollama adds no API cost. Estimates omit missing data
+       * and failed attempts, which may still incur charges.
+       * @example
+       * ```ts
+       * const metrics = {};
+       * await table.aiQuery("Count the rows", { metrics }).log();
+       * console.log(metrics);
+       * ```
+       */
+      metrics?: {
+        /** Uncached provider calls. @example 92 */
+        totalRequests?: number;
+        /** Successfully reused responses. @example 10 */
+        totalCacheHits?: number;
+        /** Failed AI requests. @example 2 */
+        totalErrors?: number;
+        /** Reported input tokens, including cached results. @example 3500 */
+        totalInputTokens?: number;
+        /** Reported output tokens, including cached results. @example 750 */
+        totalOutputTokens?: number;
+        /** Estimated Gemini cost in USD, including cached results. @example 0.02 */
+        totalCost?: number;
+        /** Estimated Gemini cost in USD for successful fresh results. @example 0.01 */
+        totalUncachedCost?: number;
+        /** Sum of original durations in milliseconds, including cached results. Concurrent requests can overlap. @example 1500 */
+        totalDurationMs?: number;
+      };
       extraInstructions?: string;
       generation?: {
         systemPrompt?: string;

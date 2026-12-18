@@ -2,7 +2,6 @@ import { fromJSONSchema } from "zod";
 import { isRemoteAIFile } from "./resolveAIFile.ts";
 import { type AIMetrics, aiRequestHooks, recordAIUsage } from "./initializeAIMetrics.ts";
 import {
-  type AIRequestMetrics,
   type AskGeminiOptions,
   type AskOllamaOptions,
   type GenerationOptions,
@@ -37,7 +36,6 @@ type AskAIOptions<TResponse = unknown> = {
   schemaJson?: unknown;
   verbose?: boolean;
   metrics?: AIMetrics;
-  ragMetrics?: AIRequestMetrics;
   processResponse?: (response: unknown) => TResponse | Promise<TResponse>;
   scheduleRequest?: ScheduleAIRequest;
 };
@@ -82,13 +80,6 @@ export default async function askAI<TResponse = unknown>(
         });
 
   if (metrics) recordAIUsage(metrics, result);
-  const { ragMetrics } = options;
-  if (ragMetrics) {
-    ragMetrics.totalCost += "estimatedCost" in result ? (result.estimatedCost ?? 0) : 0;
-    ragMetrics.totalInputTokens += result.promptTokenCount;
-    ragMetrics.totalOutputTokens += result.outputTokenCount;
-    ragMetrics.totalRequests++;
-  }
 
   if (options.verbose) {
     const { files, ...details } = result;

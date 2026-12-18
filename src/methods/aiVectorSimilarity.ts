@@ -1,3 +1,4 @@
+import { type AIMetrics, runSingleAIRequest } from "../helpers/initializeAIMetrics.ts";
 import type { SimpleTable } from "../index.ts";
 import {
   assertNewColumns,
@@ -27,6 +28,8 @@ export type AIVectorSimilarityOptions = {
   createIndex?: boolean;
   /** Replaces an existing vector-similarity index when creating one. */
   overwriteIndex?: boolean;
+  /** Accumulates usage for the query embedding. */
+  metrics?: Partial<AIMetrics>;
   /** Writes results to a new table instead of replacing the current table. */
   outputTable?: string;
   /** Logs embedding and index activity when enabled. */
@@ -117,10 +120,13 @@ export async function prepareVectorSearch(
     );
   }
   const { default: getEmbedding } = await import("../helpers/getEmbedding.ts");
-  const { embedding: textEmbedding } = await getEmbedding(text, {
-    embeddings: options.embeddings,
-    verbose: options.verbose,
-  });
+  const { embedding: textEmbedding } = await runSingleAIRequest(options.metrics, (tracking) =>
+    getEmbedding(text, {
+      ...tracking,
+      embeddings: options.embeddings,
+      verbose: options.verbose,
+    }),
+  );
 
   // Fixed arrays declare their length. DuckDB checks list lengths during the search.
   const dimensions = vectorType[1];

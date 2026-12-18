@@ -27,7 +27,9 @@ for (const outputTable of [undefined, "averages"]) {
         .newTable("weather")
         .loadArray(source.map(({ city, temperature }) => ({ city, t: temperature })))
         .renameColumns({ t: "temperature" });
+      const metrics = { totalRequests: 3 };
       const result = table.aiQuery(prompt, {
+        metrics,
         generation: {
           provider: "ollama",
           model: "query-test",
@@ -38,8 +40,16 @@ for (const outputTable of [undefined, "averages"]) {
         extraInstructions: "Only use the supplied table.",
       });
       expect(client.requests).toHaveLength(0);
+      expect(metrics).toEqual({ totalRequests: 3 });
       expect(await result.getData()).toEqual(expected);
       expect(client.requests).toHaveLength(1);
+      expect(metrics).toMatchObject({
+        totalRequests: 4,
+        totalCacheHits: 0,
+        totalErrors: 0,
+        totalInputTokens: 1,
+        totalOutputTokens: 1,
+      });
       const sent = client.requests[0].messages?.map((message) => message.content).join("\n");
       expect(sent).toContain('"temperature"');
       expect(sent).toContain("Only use the supplied table.");
