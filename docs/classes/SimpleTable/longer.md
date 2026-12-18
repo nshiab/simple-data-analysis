@@ -8,7 +8,7 @@
 
 > **longer**(`columns`, `namesTo`, `valuesTo`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2476](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2476)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2482](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2482)
 
 Restructures this table by stacking (unpivoting) columns. This is useful for tidying up data from a wide format to a long format.
 

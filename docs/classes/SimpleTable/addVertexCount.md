@@ -8,7 +8,7 @@
 
 > **addVertexCount**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8420](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8420)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8426](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8426)
 
 Adds a column with the number of vertices (points) in each geometry.
 

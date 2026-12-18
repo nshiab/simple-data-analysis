@@ -8,7 +8,7 @@
 
 > **rowProportions**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6337](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6337)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6343](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6343)
 
 Computes proportions horizontally across specified columns for each row.
 

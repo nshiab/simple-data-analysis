@@ -8,7 +8,7 @@
 
 > **wider**(`namesFrom`, `valuesFrom`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2525](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2525)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2531](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2531)
 
 Restructures this table by unstacking (pivoting) values, transforming data from a long format to a wide format.
 

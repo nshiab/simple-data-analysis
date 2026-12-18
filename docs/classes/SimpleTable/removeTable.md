@@ -8,7 +8,7 @@
 
 > **removeTable**(): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2689](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2689)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2695](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2695)
 
 Removes the table from the database. After this operation, invoking methods on this SimpleTable instance will result in an error.
 

@@ -8,7 +8,7 @@
 
 > **splitExtract**(`column`, `separator`, `index`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5434](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5434)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5440](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5440)
 
 Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new column.
 If the index is out of bounds, an empty string will be returned for that row.
