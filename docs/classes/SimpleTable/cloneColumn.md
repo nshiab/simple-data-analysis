@@ -8,7 +8,7 @@
 
 > **cloneColumn**(`column`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1687](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1687)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1693)
 
 Clones an existing column in this table, creating a new column with identical values.
 

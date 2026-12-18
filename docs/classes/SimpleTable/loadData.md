@@ -8,7 +8,7 @@
 
 > **loadData**(`files`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:622](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L622)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:628](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L628)
 
 Loads data from one or more local or remote files into the table.
 Supported file formats include CSV, JSON, Parquet, and Excel.
@@ -31,7 +31,7 @@ An optional object with configuration options:
 
 `boolean`
 
-A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.
+Read all columns as text. Applies to CSV, DSV, and Excel files. Defaults to `false`.
 
 #### autoDetect?
 
@@ -85,7 +85,7 @@ The type of file to load ("csv", "dsv", "json", "parquet", "excel"). Defaults to
 
 `boolean`
 
-A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
+Use the first row after skipping as column names. Applies to CSV, DSV, and Excel files. Defaults to `true`.
 
 #### ignoreErrors?
 
@@ -133,7 +133,7 @@ A string indicating a specific sheet to import from an Excel file. By default, t
 
 `number`
 
-The number of lines to skip at the beginning of the file. Applicable to CSV files. Defaults to `0`.
+The number of rows to skip before reading the header or data. Applies to CSV, DSV, and Excel files. Defaults to `0`. For Excel files, reading stops at the first completely empty row.
 
 #### strict?
 
@@ -201,6 +201,11 @@ await table
     limit: 100,
   })
   .log();
+```
+
+```ts
+// Use row 5 of the Orders sheet as the header.
+await table.loadData("./report.xlsx", { sheet: "Orders", skip: 4 }).log();
 ```
 
 ## Inherited from

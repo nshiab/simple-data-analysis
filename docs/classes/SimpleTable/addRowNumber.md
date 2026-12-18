@@ -8,7 +8,7 @@
 
 > **addRowNumber**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4983](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4983)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4989](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4989)
 
 Adds a new column to the table containing the row number, starting at 0 (like an index).
 

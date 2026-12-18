@@ -1493,14 +1493,14 @@ SimpleDB ran for 399 ms / 246 ms saved by using the cache / 4 ms spent writing t
 Defined in: [src/class/SimpleTable.ts:69](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleTable.ts#L69)
 
 Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
-Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md) class
+Extends the core [`SimpleTable`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/docs/classes/SimpleTable.md) class
 from [`simple-data-analysis-core`](https://github.com/nshiab/simple-data-analysis-core) to include
 additional AI, Google Sheets, and charting methods.
 Integration dependencies load only when their operations execute, and are reused
 by subsequent calls. Core-only pipelines do not load these dependencies.
 
 All core methods are available on this class.
-See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleTable.md)
+See the [core SimpleTable reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/docs/classes/SimpleTable.md)
 for inherited methods such as `loadData()`, `filter()`, and `log()`.
 
 #### Examples
@@ -1544,7 +1544,7 @@ await sdb.close();
 
 > **new SimpleTable**(`name`, `simpleDB`, `options?`): [`SimpleTable`](#simpletable)
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:300](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L300)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:300](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L300)
 
 Creates an instance of SimpleTable.
 
@@ -3163,7 +3163,7 @@ await table.hybridSearch("buttery pastry", "Dish", "Recipe", 10, {
 
 > **accumulate**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6902](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6902)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6908](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6908)
 
 Computes the cumulative sum of values in a column. For this method to work properly, ensure your data is sorted first.
 
@@ -3235,7 +3235,7 @@ await table.accumulate("sales", "cumulativeSales", { decimals: 2 }).log();
 
 > **addSummaryRows**(`columns`, `labelColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6803](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6803)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6809](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6809)
 
 Adds one or more summary rows to the table. Each row is calculated from
 the original rows before any summary rows are added. This is useful for
@@ -3326,7 +3326,7 @@ await table.addSummaryRows("sales", "region", { stats: ["sum", "mean"], decimals
 
 > **bins**(`column`, `interval`, `startColumn`, `endColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6267](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6267)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6273](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6273)
 
 Adds numeric start and end columns for bins of the specified interval size.
 Each bin includes its start and excludes its end: `start <= value < end`.
@@ -3397,7 +3397,7 @@ await table
 
 > **columnProportions**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6499](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6499)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6505](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6505)
 
 Computes proportions vertically over a column's values, relative to the sum of all values in that column or group.
 
@@ -3473,7 +3473,7 @@ await table.columnProportions("sales", "sales_proportion", { by: ["region", "pro
 
 > **correlations**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7008](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7008)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7014](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7014)
 
 Calculates correlations between columns. If no `x` and `y` columns are specified, the method computes the correlations for all numeric column combinations.
 Note that correlation is symmetrical: the correlation of `x` with `y` is the same as `y` with `x`.
@@ -3555,7 +3555,7 @@ await table.correlations({ decimals: 2 }).log();
 
 > **indexValues**(`column`, `newColumn`, `reference`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7251](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7251)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7257](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7257)
 
 Indexes a numeric column by dividing each value by a reference value and multiplying the result by a base value.
 
@@ -3748,7 +3748,7 @@ await table.indexValues("homePrice", "homePriceIndexed", {
 
 > **linearRegressions**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7063](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7063)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7069](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7069)
 
 Performs linear regression analysis. The results include the slope, the y-intercept, and the R-squared value.
 If no `x` and `y` columns are specified, the method computes linear regression analysis for all numeric column permutations.
@@ -3831,7 +3831,7 @@ await table.linearRegressions({ decimals: 3 }).log();
 
 > **normalize**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7182](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7182)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7188](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7188)
 
 Normalizes the values in a column using min-max normalization.
 
@@ -3907,7 +3907,7 @@ await table.normalize("score", "scaledScore", { range: [0, 10] }).log();
 
 > **outliersIQR**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7096](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7096)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7102](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7102)
 
 Identifies outliers in a specified column using the Interquartile Range (IQR) method.
 
@@ -3961,7 +3961,7 @@ await table.outliersIQR("salary", "salaryOutlier", { by: "gender" }).log();
 
 > **percentChange**(`column`, `reference`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6567](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6567)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6573](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6573)
 
 Adds a column with the relative change from a reference value for each row.
 The result is `(value - reference) / reference * base`, calculated in double
@@ -4077,7 +4077,7 @@ await table.percentChange(
 
 > **quantiles**(`column`, `count`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6227](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6227)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6233](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6233)
 
 Assigns quantiles to rows in a new column based on specified column values.
 
@@ -4142,7 +4142,7 @@ await table.quantiles("sales", 4, "salesQuartile").log();
 
 > **ranks**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6186](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6186)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6192](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6192)
 
 Assigns ranks to rows in a new column based on the values of a specified column.
 
@@ -4218,7 +4218,7 @@ await table.ranks("sales", "salesRank", { by: ["department", "city"] }).log();
 
 > **rolling**(`column`, `newColumn`, `stat`, `preceding`, `following`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6951](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6951)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6957](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6957)
 
 Computes rolling aggregations (e.g., rolling average, min, max) over a specified column.
 For rows without enough preceding or following rows to form a complete window, `NULL` will be returned.
@@ -4307,7 +4307,7 @@ await table.rolling("temperature", "rollingMaxTemp", "max", 2, 2, { decimals: 1 
 
 > **rowProportions**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6337](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6337)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6343](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6343)
 
 Computes proportions horizontally across specified columns for each row.
 
@@ -4400,7 +4400,7 @@ await table.rowProportions(["Men", "Women", "NonBinary"], { base: 100, decimals:
 
 > **rowRanks**(`columns`, `options`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6383](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6383)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6389](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6389)
 
 Selects a ranked numeric value within each row and adds its source column
 name, its value, or both as new columns.
@@ -4459,7 +4459,7 @@ await table.rowRanks(["CAQ", "PLQ", "PQ"], {
 
 > **similarityMahalanobis**(`columns`, `referencePoint`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5791](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5791)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5797](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5797)
 
 Measures numeric profile similarity using each row's Mahalanobis distance
 from a supplied reference point and stores it in a new DOUBLE column.
@@ -4557,7 +4557,7 @@ await table
 
 > **summarize**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6699](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6699)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6705](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6705)
 
 Creates a summary table from selected columns, optionally grouped by other columns.
 This method allows you to aggregate data, calculate statistics (e.g., count,
@@ -4712,7 +4712,7 @@ const enriched = await table.summarize({
 
 > **zScore**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7135](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7135)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7141](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7141)
 
 Computes the Z-score for values in a specified column.
 
@@ -4779,7 +4779,7 @@ await table.zScore("score", "scoreZScore", { decimals: 2 }).log();
 
 > **cache**(`compute`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9566](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9566)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9572](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9572)
 
 Caches the results of computations in `./.sda-cache`.
 You should add `./.sda-cache` to your `.gitignore` file.
@@ -4917,7 +4917,7 @@ await summary.log();
 
 > **addColumn**(`newColumn`, `type`, `definition`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2817](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2817)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2823](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2823)
 
 Adds a column by evaluating `definition` for each row and casting the result to `type`.
 
@@ -5042,7 +5042,7 @@ await table.loadArray([{ count: 3 }])
 
 > **addId**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2877](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2877)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2883](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2883)
 
 Adds a unique, non-null ID for each row in the current table. IDs start at
 `0` and identify rows within this table, including rows with identical
@@ -5101,7 +5101,7 @@ await flights
 
 > **addRowNumber**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4983](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4983)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4989](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4989)
 
 Adds a new column to the table containing the row number, starting at 0 (like an index).
 
@@ -5149,7 +5149,7 @@ await table.addRowNumber("rowNumber", { by: "category" }).log();
 
 > **cleanColumnNames**(): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2436](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2436)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2442](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2442)
 
 Cleans column names by removing non-alphanumeric characters and formatting them to camel case.
 
@@ -5175,7 +5175,7 @@ await table.cleanColumnNames().log();
 
 > **cloneColumn**(`column`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1687](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1687)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1693](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1693)
 
 Clones an existing column in this table, creating a new column with identical values.
 
@@ -5214,7 +5214,7 @@ await table.cloneColumn("firstName", "contactName").log();
 
 > **cloneColumnWithOffset**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1735](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1735)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1741](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1741)
 
 Clones a column in the table and offsets its values by a specified number of rows.
 The new column contains `NULL` where the offset points outside the table or group.
@@ -5293,7 +5293,7 @@ await table.cloneColumnWithOffset("stock_price", "prev_price_by_stock_and_exchan
 
 > **extractDatePart**(`column`, `parts`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4932](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4932)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4938](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4938)
 
 Extracts one or more components from a temporal column into new columns.
 Pass a single part to create a column with that part's name, or pass an
@@ -5351,7 +5351,7 @@ await table.extractDatePart("publishedAt", {
 
 > **hasColumn**(`column`): `Promise`\<`boolean`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1909](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1909)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1915](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1915)
 
 Checks if a column with the specified name exists in the table.
 
@@ -5385,7 +5385,7 @@ console.log(hasAgeColumn); // Output: true or false
 
 > **removeColumns**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2712](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2712)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2718](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2718)
 
 Removes one or more columns from this table.
 
@@ -5423,7 +5423,7 @@ await table.removeColumns("tempColumn").log();
 
 > **renameColumns**(`names`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2419](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2419)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2425](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2425)
 
 Renames one or more columns in the table. Throws if a source column does
 not exist, so a typo fails loudly instead of being silently ignored.
@@ -6438,7 +6438,7 @@ await table.log();
 
 > **writeData**(`file`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9389](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9389)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9395](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9395)
 
 Writes the table's data to a file in various formats (CSV, JSON, Parquet, DuckDB, SQLite).
 Tables with geometry columns must use `writeGeoData()` instead.
@@ -6526,7 +6526,7 @@ await table.writeData("./output_dates.json", { formatDates: true });
 
 > **writeGeoData**(`file`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9447](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9447)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9453](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9453)
 
 Writes the table's geospatial data to a file in GeoJSON, GeoParquet, or Shapefile format.
 If the specified path does not exist, it will be created.
@@ -6619,7 +6619,7 @@ await table.writeGeoData("./output_high_precision.geojson", {
 
 > **addBoundingBox**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9191](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9191)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9197](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9197)
 
 Adds the bounding box coordinates of geometries in a specified column as four new columns: `minLon`, `minLat`, `maxLon`, and `maxLat`.
 
@@ -6669,7 +6669,7 @@ await table.addBoundingBox({ column: "geom", decimals: 2 }).log();
 
 > **addGeoClosedStatus**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8468](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8468)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8474](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8474)
 
 Adds a column with boolean values indicating whether geometries are closed (e.g., polygons) or open (e.g., linestrings).
 
@@ -6717,7 +6717,7 @@ await table.addGeoClosedStatus("boundaryClosed", { column: "boundaryGeom" }).log
 
 > **addGeoNoise**(`maxDistance`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8552](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8552)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8558](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8558)
 
 Moves EPSG:4326 point geometries to random locations within a maximum great-circle distance of their original positions.
 
@@ -6785,7 +6785,7 @@ await table.addGeoNoise(0.1, {
 
 > **addGeoType**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8493](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8493)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8499](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8499)
 
 Adds a column with the geometry type (e.g., `"POINT"`, `"LINESTRING"`, `"POLYGON"`) for each geometry.
 
@@ -6833,7 +6833,7 @@ await table.addGeoType("featureType", { column: "featureGeom" }).log();
 
 > **addGeoValidity**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8394](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8394)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8400](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8400)
 
 Adds a column with boolean values indicating the validity of geometries.
 
@@ -6882,7 +6882,7 @@ await table.addGeoValidity("isValidMyGeom", { column: "myGeom" }).log();
 
 > **addVertexCount**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8420](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8420)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8426](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8426)
 
 Adds a column with the number of vertices (points) in each geometry.
 
@@ -6931,7 +6931,7 @@ await table.addVertexCount("myGeomVertices", { column: "myGeom" }).log();
 
 > **aggregateGeo**(`method`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9229](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9229)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9235](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9235)
 
 Aggregates geometries in a specified column based on a chosen aggregation method.
 
@@ -6996,7 +6996,7 @@ const intersectionTable = await table.aggregateGeo("intersection", { column: "re
 
 > **area**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8649](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8649)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8655](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8655)
 
 Computes the area of geometries in square meters (`"m2"`) or optionally square kilometers (`"km2"`).
 The input geometry is assumed to be in EPSG:4326 (WGS84).
@@ -7067,7 +7067,7 @@ await table.area("myGeomArea", { column: "myGeom" }).log();
 
 > **buffer**(`newColumn`, `distance`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8777](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8777)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8783](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8783)
 
 Computes a buffer (a polygon representing a specified distance around a geometry) for geometries in a specified column.
 The distance is in the Spatial Reference System (SRS) unit of the input geometries.
@@ -7122,7 +7122,7 @@ await table.buffer("pointsBuffer", 10, { column: "pointsGeom" }).log();
 
 > **centroid**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9050](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9050)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9056](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9056)
 
 Computes the centroid of geometries.
 The values are returned in the SRS unit of the input geometries.
@@ -7171,7 +7171,7 @@ await table.centroid("areaCentroid", { column: "areaGeom" }).log();
 
 > **coveredBy**(`column`, `containerColumn`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8959](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8959)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8965](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8965)
 
 Returns `TRUE` if every point of a geometry in `column` is covered by a geometry in `containerColumn`, including their boundaries, and `FALSE` otherwise.
 
@@ -7216,7 +7216,7 @@ await table.coveredBy("pointGeom", "polygonGeom", "isCovered").log();
 
 > **createPoints**(`latColumn`, `lonColumn`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8363](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8363)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8369](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8369)
 
 Creates point geometries from latitude (y) and longitude (x) columns.
 
@@ -7278,7 +7278,7 @@ await table.createPoints("y", "x", "geom", { projection: "EPSG:3347" }).log();
 
 > **difference**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8898](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8898)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8904](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8904)
 
 Computes the geometric difference between two geometries, returning the portion of the first geometry that does not intersect the second.
 
@@ -7323,7 +7323,7 @@ await table.difference("geomA", "geomB", "geomA_minus_geomB").log();
 
 > **distance**(`column1`, `column2`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9132](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9132)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9138](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9138)
 
 Computes the distance between geometries in two specified columns.
 By default, the distance is calculated in the Spatial Reference System (SRS) unit of the input geometries.
@@ -7411,7 +7411,7 @@ await table.distance("area1", "area2", "distance_spheroid_km", { method: "sphero
 
 > **extractLatLon**(`column`, `latColumn`, `lonColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8998](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8998)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9004](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9004)
 
 Extracts the latitude (y) and longitude (x) coordinates from point geometries.
 The input geometry is assumed to be in EPSG:4326 (WGS84).
@@ -7457,7 +7457,7 @@ await table.extractLatLon("geom", "lat", "lon").log();
 
 > **fillHoles**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8921](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8921)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8927](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8927)
 
 Fills holes in polygon geometries.
 
@@ -7495,7 +7495,7 @@ await table.fillHoles("polygonGeom").log();
 
 > **fixGeo**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8443](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8443)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8449](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8449)
 
 Attempts to make invalid geometries valid without removing any vertices.
 
@@ -7533,7 +7533,7 @@ await table.fixGeo("myGeom").log();
 
 > **flipCoordinates**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8517](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8517)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8523](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8523)
 
 Flips the coordinate order of geometries in a specified column (e.g., from `[longitude (x), latitude (y)]` to `[latitude (y), longitude (x)]` or vice-versa).
 **Warning:** This method should be used with caution as it directly manipulates coordinate order and can affect the accuracy of geospatial operations if not used correctly.
@@ -7572,7 +7572,7 @@ await table.flipCoordinates("myGeom").log();
 
 > **getBoundingBox**(`column?`, `options?`): `Promise`\<\[`number`, `number`, `number`, `number`\]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9284](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9284)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9290](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9290)
 
 Returns the bounding box of geometries in `[minLon, minLat, maxLon, maxLat]` order.
 By default, the method will try to find the column with the geometries. The input geometry is assumed to be in EPSG:4326 (WGS84).
@@ -7620,7 +7620,7 @@ console.log(areaBbox);
 
 > **getProjection**(`column`): `Promise`\<`string`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9704](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9704)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9710](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9710)
 
 Retrieves the projection of a specified geospatial column.
 
@@ -7653,7 +7653,7 @@ const projection = await table.getProjection("geom");
 
 > **intersection**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8879](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8879)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8885](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8885)
 
 Computes the intersection of two sets of geometries, creating new geometries where they overlap.
 
@@ -7698,7 +7698,7 @@ await table.intersection("geomA", "geomB", "intersectGeom").log();
 
 > **intersects**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8940](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8940)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8946](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8946)
 
 Returns `TRUE` if two geometries intersect (overlap in any way), and `FALSE` otherwise.
 
@@ -7743,7 +7743,7 @@ await table.intersects("geomA", "geomB", "doIntersect").log();
 
 > **joinGeo**(`rightTable`, `method`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8843](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8843)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8849](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8849)
 
 Merges the data of this table (considered the left table) with another table (the right table) based on a spatial relationship.
 Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
@@ -7868,7 +7868,7 @@ const tableC = await tableA.joinGeo(tableB, "intersect", {
 
 > **length**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8696](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8696)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8702](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8702)
 
 Computes the length of line geometries in meters (`"m"`) or optionally kilometers (`"km"`).
 The input geometry is assumed to be in EPSG:4326 (WGS84).
@@ -7939,7 +7939,7 @@ await table.length("routeLength", { column: "routeGeom" }).log();
 
 > **linesToPolygons**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9258](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9258)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9264](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9264)
 
 Transforms closed linestring geometries into polygon geometries.
 
@@ -7977,7 +7977,7 @@ await table.linesToPolygons("routeLines").log();
 
 > **loadGeoData**(`file`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:905](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L905)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:911](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L911)
 
 Loads geospatial data from an external file or URL into the table.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -8069,7 +8069,7 @@ await table
 
 > **loadOpenStreetMap**(`source`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:991](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L991)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:997](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L997)
 
 Loads OpenStreetMap data into the table from a local `.osm` or `.osm.pbf` file, a remote file URL, or an Overpass bounding-box query. Pass a path or URL string to load an existing file, or pass a bounding box with `filters` to download matching features.
 
@@ -8233,7 +8233,7 @@ await table.loadOpenStreetMap(
 
 > **perimeter**(`newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8743](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8743)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8749](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8749)
 
 Computes the perimeter of polygon geometries in meters (`"m"`) or optionally kilometers (`"km"`).
 The input geometry is assumed to be in EPSG:4326 (WGS84).
@@ -8304,7 +8304,7 @@ await table.perimeter("landParcelPerimeter", { column: "landParcelGeom" }).log()
 
 > **reducePrecision**(`decimals`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8584)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8590](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8590)
 
 Reduces the precision of geometries in a specified column to a given number of decimal places.
 
@@ -8352,7 +8352,7 @@ await table.reducePrecision(2, { column: "myGeom" }).log();
 
 > **reproject**(`crs`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8609](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8609)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8615](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8615)
 
 Reprojects the geometries in a specified column to another Spatial Reference System (SRS).
 
@@ -8400,7 +8400,7 @@ await table.reproject("EPSG:3347", { column: "myGeom" }).log();
 
 > **simplify**(`tolerance`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9024](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9024)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9030](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9030)
 
 Simplifies polygons and multipolygons independently in each row, preserving their geometry types. Shared boundaries between rows may no longer align.
 
@@ -8454,7 +8454,7 @@ await table.simplify(0.05, { column: "myGeom", simplifyBoundary: false }).log();
 
 > **union**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8978](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8978)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8984](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8984)
 
 Computes the union of two geometries, creating a new geometry that represents the merged area of both.
 
@@ -8499,7 +8499,7 @@ await table.union("geomA", "geomB", "unionGeom").log();
 
 > **unnestGeo**(`column?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9164](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9164)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9170](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9170)
 
 Unnests geometries recursively, transforming multi-part geometries (e.g., MultiPolygon) into individual single-part geometries (e.g., Polygon).
 
@@ -8539,7 +8539,7 @@ await table.unnestGeo("multiGeom").log();
 
 > **getBottom**(`count`, `options?`): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8116](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8116)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8122](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8122)
 
 Returns the bottom `n` rows of the table, optionally filtered by SQL conditions.
 By default, the last row will be returned first. To preserve the original order, use the `originalOrder` option.
@@ -8604,7 +8604,7 @@ console.log(bottom5Books);
 
 > **getCharacterCount**(`column`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7581](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7581)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7587](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7587)
 
 Returns the total number of characters in a column storing strings.
 Counts are based on Unicode code points, not grapheme clusters. A user-perceived character composed of multiple code points, such as some emoji or decomposed accented letters, counts as multiple characters.
@@ -8639,7 +8639,7 @@ console.log(totalChars); // e.g., 523
 
 > **getColumnCount**(): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7523](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7523)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7529](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7529)
 
 Returns the number of columns in the table.
 
@@ -8665,7 +8665,7 @@ console.log(columnCount); // e.g., 3
 
 > **getColumns**(): `Promise`\<`string`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7463](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7463)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7469](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7469)
 
 Returns a list of all column names in the table.
 
@@ -8691,7 +8691,7 @@ console.log(columns); // e.g., ["id", "name", "age"]
 
 > **getData**(`options?`): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8240](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8240)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8246](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8246)
 
 Returns the data from the table as an array of objects, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -8790,7 +8790,7 @@ await nested.log();
 
 > **getDataAsCSV**(`options?`): `Promise`\<`string`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8327](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8327)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8333](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8333)
 
 Returns the data from the table as a CSV string, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -8849,7 +8849,7 @@ console.log(booksDataCSV);
 
 > **getDescription**(): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7427](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7427)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7433](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7433)
 
 Returns descriptive statistical information about the columns, including details like data types, number of null values, and distinct values.
 
@@ -8875,7 +8875,7 @@ console.table(description);
 
 > **getExtent**(`column`, `options?`): `Promise`\<\[`unknown`, `unknown`\]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7729](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7729)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7735](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7735)
 
 Returns the extent (minimum and maximum values) of a specific column as an array.
 Temporal values use the same JavaScript representations as `getData()`.
@@ -8916,7 +8916,7 @@ console.log(await table.getExtent("price", { decimals: 2 }));
 
 > **getFirstRow**(`options?`): `Promise`\<\{\[`key`: `string`\]: `unknown`; \} \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8003](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8003)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8009](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8009)
 
 Returns the first row of the table, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -8962,7 +8962,7 @@ console.log(firstRowBooks);
 
 > **getGeoData**(`options?`): `Promise`\<\{ `features`: `unknown`[]; `type`: `string`; \}\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9323](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9323)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9329](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9329)
 
 Returns the table's geospatial data as a GeoJSON FeatureCollection.
 Each row becomes a Feature: the selected geometry column becomes its geometry,
@@ -9021,7 +9021,7 @@ console.log(rewoundGeojson);
 
 > **getHash**(): `Promise`\<`string`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7660](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7660)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7666](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7666)
 
 Returns a deterministic hash of the table's ordered schema and contents.
 Pending operations are executed before the hash is calculated. Computing
@@ -9049,7 +9049,7 @@ console.log(hash); // e.g., "8f14e45fceea..."
 
 > **getLastRow**(`options?`): `Promise`\<\{\[`key`: `string`\]: `unknown`; \} \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8036](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8036)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8042](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8042)
 
 Returns the last row of the table, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -9095,7 +9095,7 @@ console.log(lastRowBooks);
 
 > **getMax**(`column`, `options?`): `Promise`\<`unknown`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7712](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7712)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7718](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7718)
 
 Returns the maximum value from a specific column.
 Temporal values use the same JavaScript representations as `getData()`.
@@ -9136,7 +9136,7 @@ console.log(await table.getMax("price", { decimals: 2 }));
 
 > **getMean**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7758](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7758)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7764](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7764)
 
 Returns the mean (average) value from a specific numeric column.
 
@@ -9186,7 +9186,7 @@ console.log(meanSalary); // e.g., 55000.23
 
 > **getMedian**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7789](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7789)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7795](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7795)
 
 Returns the median value from a specific numeric column.
 
@@ -9236,7 +9236,7 @@ console.log(medianSalary); // e.g., 50000.00
 
 > **getMin**(`column`, `options?`): `Promise`\<`unknown`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7695](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7695)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7701)
 
 Returns the minimum value from a specific column.
 Temporal values use the same JavaScript representations as `getData()`.
@@ -9277,7 +9277,7 @@ console.log(await table.getMin("price", { decimals: 2 }));
 
 > **getName**(): `string`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7447](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7447)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7453](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7453)
 
 Returns the name of the table.
 
@@ -9303,7 +9303,7 @@ console.log(tableName); // e.g., "employees"
 
 > **getQuantile**(`column`, `quantile`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7940](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7940)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7946](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7946)
 
 Returns the value of a specific quantile from the values in a given numeric column.
 
@@ -9359,7 +9359,7 @@ console.log(ninetiethPercentile); // e.g., 88.55
 
 > **getRow**(`conditions`, `options?`): `Promise`\<\{\[`key`: `string`\]: `unknown`; \}\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8162](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8162)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8168](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8168)
 
 Returns a single row that matches the specified conditions. Always throws if no row matches. By default, also throws if more than one row matches.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -9421,7 +9421,7 @@ If no row matches, or if `strict` is `true` and more than one row matches the co
 
 > **getRowCount**(`options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7607](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7607)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7613](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7613)
 
 Returns the number of rows in the table.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -9466,7 +9466,7 @@ console.log(bookCount);
 
 > **getSchema**(): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7407](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7407)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7413](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7413)
 
 Returns the schema of the table, including column names and their data types.
 
@@ -9492,7 +9492,7 @@ console.table(schema); // Log the schema in a readable table format
 
 > **getSkew**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7846](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7846)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7852](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7852)
 
 Returns the skewness of values from a specific numeric column.
 
@@ -9542,7 +9542,7 @@ console.log(valuesSkew); // e.g., -0.25
 
 > **getStdDev**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7877](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7877)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7883](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7883)
 
 Returns the standard deviation of values from a specific numeric column.
 
@@ -9592,7 +9592,7 @@ console.log(scoreStdDev); // e.g., 12.345
 
 > **getSum**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7820](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7820)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7826](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7826)
 
 Returns the sum of values from a specific numeric column.
 
@@ -9642,7 +9642,7 @@ console.log(totalSales);
 
 > **getTop**(`count`, `options?`): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8070](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8070)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8076](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8076)
 
 Returns the top `n` rows of the table, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -9694,7 +9694,7 @@ console.log(top5Books);
 
 > **getTypes**(): `Promise`\<\{\[`key`: `string`\]: `string`; \}\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7640](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7640)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7646](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7646)
 
 Returns the data types of all columns in the table.
 
@@ -9722,7 +9722,7 @@ console.log(dataTypes);
 
 > **getUniques**(`column`): `Promise`\<`unknown`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7973](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7973)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7979](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7979)
 
 Returns unique values from a column, or unique combinations from an array of columns,
 without modifying the table. Results are sorted in ascending order by the supplied
@@ -9767,7 +9767,7 @@ console.log(uniqueYears); // e.g., [{ yearStart: 2020, yearEnd: 2021 }, { yearSt
 
 > **getUniques**(`column`): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7973](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7973)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7979](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7979)
 
 Returns unique values from a column, or unique combinations from an array of columns,
 without modifying the table. Results are sorted in ascending order by the supplied
@@ -9812,7 +9812,7 @@ console.log(uniqueYears); // e.g., [{ yearStart: 2020, yearEnd: 2021 }, { yearSt
 
 > **getUniques**(`column`): `Promise`\<`unknown`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7973](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7973)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7979](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7979)
 
 Returns unique values from a column, or unique combinations from an array of columns,
 without modifying the table. Results are sorted in ascending order by the supplied
@@ -9857,7 +9857,7 @@ console.log(uniqueYears); // e.g., [{ yearStart: 2020, yearEnd: 2021 }, { yearSt
 
 > **getValueCount**(): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7623](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7623)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7629](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7629)
 
 Returns the total number of values in the table (number of columns multiplied by the number of rows).
 
@@ -9883,7 +9883,7 @@ console.log(valueCount); // e.g., 300 (if 3 columns and 100 rows)
 
 > **getValues**(`column`): `Promise`\<`unknown`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7678](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7678)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7684](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7684)
 
 Returns all values from a specific column.
 Temporal values use the same JavaScript representations as `getData()`.
@@ -9918,7 +9918,7 @@ console.log(productNames); // e.g., ["Laptop", "Mouse", "Keyboard"]
 
 > **getVariance**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7908](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7908)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7914](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7914)
 
 Returns the variance of values from a specific numeric column.
 
@@ -9968,7 +9968,7 @@ console.log(valuesVariance); // e.g., 10.23
 
 > **stream**(`options?`): `AsyncGenerator`\<\{\[`key`: `string`\]: `unknown`; \}, `void`, `undefined`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8286](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8286)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8292](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8292)
 
 Streams the table rows one by one as an async iterator, without
 materializing the whole table in memory. Values are converted to
@@ -10030,7 +10030,7 @@ for await (const row of table.stream({ columns: "temperature", conditions: `temp
 
 > **commonNeighbors**(`sourceColumn`, `targetColumn`, `nodeA`, `nodeB`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3200](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3200)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3206](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3206)
 
 Finds the neighbors shared by two different nodes. The `direction` option
 lets you find neighbors from source to target, from target to source, or
@@ -10172,7 +10172,7 @@ await connections
 
 > **connectedComponents**(`sourceColumn`, `targetColumn`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3506](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3506)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3512](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3512)
 
 Groups nodes that are connected to one another, directly or through other
 nodes. By default, connection direction is ignored. With the `mode`
@@ -10359,7 +10359,7 @@ await transactions
 
 > **degree**(`sourceColumn`, `targetColumn`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3090](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3090)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3096](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3096)
 
 Counts the incoming and outgoing connections for every node found in the
 source and target columns. By default, each input row is counted separately,
@@ -10510,7 +10510,7 @@ await table.degree("from", "to", { weight: "cost", decimals: 2 }).log();
 
 > **distances**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3913](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3913)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3919](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3919)
 
 Finds the shortest routes from each starting node to every reachable
 node. Without options, shortest means the fewest connections. Use `weight`
@@ -10887,7 +10887,7 @@ await table.distances("from", "to", "A", { weight: "cost", decimals: 2 }).log();
 
 > **findCycles**(`sourceColumn`, `targetColumn`, `edgeId`, `startNodes`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4879](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4879)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4885](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4885)
 
 Finds all cycles starting and ending at each node in `startNodes`.
 Pass one node ID or an array of node IDs. A cycle cannot visit the same
@@ -11279,7 +11279,7 @@ await table.findCycles("from", "to", "id", "A", { weight: "cost", decimals: 2 })
 
 > **neighbors**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2972](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2972)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2978](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2978)
 
 Finds the distinct nodes directly connected to one or more starting nodes.
 The `direction` option lets you find neighbors from source to target,
@@ -11409,7 +11409,7 @@ await table
 
 > **paths**(`sourceColumn`, `targetColumn`, `edgeId`, `start`, `end`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4539](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4539)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4545](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4545)
 
 Finds all routes between two different nodes. A route cannot visit the
 same node twice, to avoid loops. Different routes can still share the
@@ -11770,7 +11770,7 @@ await table.paths("from", "to", "id", "A", "B", { weight: "cost", decimals: 2 })
 
 > **reachable**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3358](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3358)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3364](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3364)
 
 Finds all nodes you can reach from one or more starting nodes, following
 one or more connections. The `direction` option lets you follow
@@ -11974,7 +11974,7 @@ await flights
 
 > **shortestPath**(`sourceColumn`, `targetColumn`, `edgeId`, `start`, `end`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4236](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L4236)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:4242](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L4242)
 
 Finds the shortest route between two different nodes. If several routes
 tie for shortest, all of them are returned. By default, the shortest
@@ -12362,7 +12362,7 @@ await table.shortestPath("from", "to", "id", "A", "B", { weight: "cost", decimal
 
 > **topologicalSort**(`sourceColumn`, `targetColumn`, `options?`): `SimpleTable`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3598](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3598)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:3604](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3604)
 
 Orders nodes so each prerequisite comes before the nodes that depend on
 it. Each input row means the source node must come before the target
@@ -12473,7 +12473,7 @@ await table
 
 > **insertRows**(`rows`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1524](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1524)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1530](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1530)
 
 Inserts rows, provided as an array of JavaScript objects, into the table.
 
@@ -12510,7 +12510,7 @@ await table.insertRows(newRows).log();
 
 > **insertTables**(`tables`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1555](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1555)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1561](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1561)
 
 Inserts all rows from one or more other tables into this table. If tables do not have the same columns, an error will be thrown unless the `unifyColumns` option is set to `true`.
 
@@ -12563,7 +12563,7 @@ await tableA.insertTables(["tableB", "tableC"], { unifyColumns: true }).log();
 
 > **loadArray**(`rows`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:495](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L495)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:495](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L495)
 
 Loads an array of JavaScript objects into the table. Types are inferred for
 numbers, bigints, strings, booleans, and Date values. Array and object cells
@@ -12662,7 +12662,7 @@ await table.loadArray([{
 
 > **loadData**(`files`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:622](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L622)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:628](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L628)
 
 Loads data from one or more local or remote files into the table.
 Supported file formats include CSV, JSON, Parquet, and Excel.
@@ -12685,7 +12685,7 @@ An optional object with configuration options:
 
 `boolean`
 
-A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.
+Read all columns as text. Applies to CSV, DSV, and Excel files. Defaults to `false`.
 
 ###### autoDetect?
 
@@ -12739,7 +12739,7 @@ The type of file to load ("csv", "dsv", "json", "parquet", "excel"). Defaults to
 
 `boolean`
 
-A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
+Use the first row after skipping as column names. Applies to CSV, DSV, and Excel files. Defaults to `true`.
 
 ###### ignoreErrors?
 
@@ -12787,7 +12787,7 @@ A string indicating a specific sheet to import from an Excel file. By default, t
 
 `number`
 
-The number of lines to skip at the beginning of the file. Applicable to CSV files. Defaults to `0`.
+The number of rows to skip before reading the header or data. Applies to CSV, DSV, and Excel files. Defaults to `0`. For Excel files, reading stops at the first completely empty row.
 
 ###### strict?
 
@@ -12857,6 +12857,11 @@ await table
   .log();
 ```
 
+```ts
+// Use row 5 of the Orders sheet as the header.
+await table.loadData("./report.xlsx", { sheet: "Orders", skip: 4 }).log();
+```
+
 ###### Inherited from
 
 `SimpleTableCore.loadData`
@@ -12865,7 +12870,7 @@ await table
 
 > **loadFilePaths**(`patterns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:678](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L678)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:684](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L684)
 
 Loads the absolute paths of local files that match one or more glob patterns
 into a single `path` column. Use `*` to match within one folder and `**` to
@@ -12908,7 +12913,7 @@ await table.loadFilePaths(["./documents/**", "./photos/*.jpg"]).log();
 
 > **loadHtmlTable**(`url`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:728](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L728)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:734](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L734)
 
 Loads a simple HTML table from a web page. A first row made entirely of
 `<th>` cells supplies the column names. Data rows are loaded as strings.
@@ -12988,7 +12993,7 @@ await table
 
 > **loadSample**(`sample`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1585](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1585)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1591](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1591)
 
 Fetches sample data from the simple-data-analysis-core GitHub repository.
 
@@ -13029,7 +13034,7 @@ await table.loadSample("fires").log();
 
 > **loadStatCanData**(`pid`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:769](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L769)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:775](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L775)
 
 Downloads a complete Statistics Canada table and loads it into this table.
 
@@ -13100,7 +13105,7 @@ await table
 
 > **loadYahooFinanceData**(`symbol`, `startDate`, `endDate`, `interval`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:837](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L837)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:843](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L843)
 
 Downloads historical market data from Yahoo Finance and loads it into this
 table as `datetime`, `open`, `high`, `low`, `close`, `adjustedClose`, and
@@ -13476,7 +13481,7 @@ await table.loadSheet("https://docs.google.com/spreadsheets/d/.../edit#gid=0", {
 
 > **log**(`options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9629](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9629)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9635](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9635)
 
 Logs up to a specified number of rows from the table to the console. By default, the first 10 rows are logged.
 You can optionally log the column types and filter the data based on conditions.
@@ -13574,7 +13579,7 @@ await table.log({ conditions: `status === 'active'` });
 
 > **logBottom**(`count?`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9932](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9932)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9938](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9938)
 
 Logs the bottom `n` rows of the table to the console. By default, the last row will be returned first. To preserve the original order, use the `originalOrder` option.
 
@@ -13631,7 +13636,7 @@ await table.logBottom(5, { originalOrder: true });
 
 > **logColumns**(`options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9874](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9874)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9880](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9880)
 
 Logs the columns in the table to the console. You can optionally include their data types.
 
@@ -13673,7 +13678,7 @@ await table.logColumns({ types: true });
 
 > **logDescription**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9681](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9681)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9687](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9687)
 
 Logs descriptive information about the columns in the table to the console. This includes details such as data types, number of null values, and number of distinct values for each column.
 It internally calls the `getDescription` method to retrieve the descriptive statistics.
@@ -13699,7 +13704,7 @@ await table.logDescription();
 
 > **logExtent**(`column`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9949](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9949)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9955](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9955)
 
 Logs the extent (minimum and maximum values) of a numeric column to the console.
 
@@ -13732,7 +13737,7 @@ await table.logExtent("price");
 
 > **logProjections**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9729](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9729)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9735](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9735)
 
 Logs the projections of the geospatial data (if any) to the console.
 
@@ -13757,7 +13762,7 @@ await table.logProjections();
 
 > **logRowCount**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9896](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9896)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9902](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9902)
 
 Logs the total number of rows in the table to the console.
 
@@ -13782,7 +13787,7 @@ await table.logRowCount();
 
 > **logTypes**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9759](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9759)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9765](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9765)
 
 Logs the types of all columns in the table to the console.
 
@@ -13809,7 +13814,7 @@ await table.logTypes();
 
 > **logUniques**(`column`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9788](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9788)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9794](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9794)
 
 Logs a column's sorted unique values as an array without modifying the table.
 If your terminal's runtime truncates the array, use `stringify` to see every value.
@@ -13860,7 +13865,7 @@ await table.logUniques("name", { stringify: true });
 
 > **logUniques**(`column`, `options?`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9788](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9788)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9794](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9794)
 
 Logs unique combinations as a table without modifying the source table.
 Combinations are sorted in ascending order by the columns in the order provided.
@@ -13953,7 +13958,7 @@ await table.logUniques(["yearStart", "yearEnd"], {
 
 > **charsToLog**: `number` \| `undefined`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:32](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L32)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:32](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L32)
 
 The maximum number of characters to display for text and stringified nested cells, including the truncation marker. This does not control column width. Set to Infinity to show the entire text.
 
@@ -13976,7 +13981,7 @@ await sdb.newTable().loadArray([{ text: "x".repeat(200) }]).log();
 
 > **connection**: `DuckDBConnection`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:40](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L40)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:40](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L40)
 
 A connection to a DuckDB database.
 
@@ -13988,7 +13993,7 @@ A connection to a DuckDB database.
 
 > **db**: `DuckDBInstance`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:36](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L36)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:36](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L36)
 
 A DuckDB database instance.
 
@@ -14000,7 +14005,7 @@ A DuckDB database instance.
 
 > **defaultTableName**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:46](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L46)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:46](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L46)
 
 A flag indicating if the table name was assigned by default.
 
@@ -14016,7 +14021,7 @@ A flag indicating if the table name was assigned by default.
 
 > **rowsToLog**: `number`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:14](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L14)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:14](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L14)
 
 The number of rows to display when logging a table.
 
@@ -14032,7 +14037,7 @@ The number of rows to display when logging a table.
 
 > **runQuery**: (`query`, `connection`, `returnData`, `options`) => `Promise`\<`object`[] \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:73](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L73)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:73](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L73)
 
 A function for running SQL queries. Subclasses can wrap this seam to observe
 execution while forwarding every argument. To run custom SQL, use
@@ -14122,7 +14127,7 @@ table.runQuery = (query, connection, returnData, options) => {
 
 > **typesToLog**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:20](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L20)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:20](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L20)
 
 A flag indicating whether to include data types when logging a table.
 
@@ -14138,7 +14143,7 @@ A flag indicating whether to include data types when logging a table.
 
 > **randomPoint**(`newColumn`, `tries`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9081](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L9081)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:9087](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L9087)
 
 Generates a random point within the geometries of a specified column.
 
@@ -14203,7 +14208,7 @@ await table.randomPoint("pointInArea", 1, { strict: false }).log();
 
 > **indexes**: (\{ `column`: `string`; `kind`: `"vss"`; `name`: `string`; `options`: \{ `efConstruction?`: `number`; `efSearch?`: `number`; `M?`: `number`; \}; \} \| \{ `idColumn`: `string`; `kind`: `"fts"`; `name`: `string`; `options`: \{ `ignore?`: `string`; `lower?`: `boolean`; `stemmer?`: `string`; `stopwords?`: `string`; `stripAccents?`: `boolean`; \}; `textColumn`: `string`; \})[]
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:249](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L249)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:249](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L249)
 
 The definitions of the indexes belonging to the table, if any. Do not
 mutate this array directly.
@@ -14229,7 +14234,7 @@ console.log(table.indexes);
 
 > **get** **name**(): `string`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:234](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L234)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:234](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L234)
 
 Name of the table in the database.
 
@@ -14253,7 +14258,7 @@ console.log(table.name); // e.g., "employees"
 
 > **longer**(`columns`, `namesTo`, `valuesTo`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2476](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2476)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2482](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2482)
 
 Restructures this table by stacking (unpivoting) columns. This is useful for tidying up data from a wide format to a long format.
 
@@ -14318,7 +14323,7 @@ The table will then look like this:
 
 > **sort**(`order?`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1846](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1846)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1852](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1852)
 
 Sorts the rows of the table based on specified column(s) and order(s).
 If no columns are specified, all columns are sorted from left to right in ascending order.
@@ -14379,7 +14384,7 @@ await table.sort({ column1: "asc" }, { lang: { column1: "fr" } }).log();
 
 > **wider**(`namesFrom`, `valuesFrom`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2525](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2525)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2531](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2531)
 
 Restructures this table by unstacking (pivoting) values, transforming data from a long format to a wide format.
 
@@ -14463,7 +14468,7 @@ await table.wider("year", "sales", { stat: "mean", decimals: 2 }).log();
 
 > **filter**(`conditions`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2176](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2176)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2182](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2182)
 
 Filters rows from this table based on SQL conditions. Note that it's often faster to use the `removeRows` method for simple removals.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -14512,7 +14517,7 @@ await table.filter(`lastPurchaseDate >= '2023-01-01'`).log();
 
 > **keepValues**(`columnsAndValues`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2252](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2252)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2258](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2258)
 
 Keeps rows in this table that have specific values in specified columns, removing all other rows.
 By default, a row must match every specified column.
@@ -14571,7 +14576,7 @@ await table.keepValues({ status: null }).log();
 
 > **keepValuesStat**(`column`, `stat`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2304](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2304)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2310](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2310)
 
 Keeps the full rows whose value in a column matches its minimum or maximum.
 All tied rows are kept. Null values are ignored, so a group with only null
@@ -14647,7 +14652,7 @@ The Parks rows for 2022 and 2023 tie at 120, so the method keeps both.
 
 > **removeDuplicates**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2044](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2044)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2050](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2050)
 
 Removes duplicate rows from this table, keeping only unique rows.
 Note that the resulting data order might differ from the original.
@@ -14695,7 +14700,7 @@ await table.removeDuplicates({ on: ["firstName", "lastName"] }).log();
 
 > **removeMissing**(`options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2087](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2087)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2093](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2093)
 
 Removes rows with missing values from this table.
 By default, missing values include SQL `NULL`, as well as string representations like `"NULL"`, `"null"`, `"NaN"`, `"undefined"`, and empty strings `""`.
@@ -14760,7 +14765,7 @@ await table.removeMissing({ columns: "age", missingValues: [-1] }).log();
 
 > **removeRows**(`conditions`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2387](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2387)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2393](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2393)
 
 Removes rows from this table based on SQL conditions. This method is similar to `filter()`, but removes rows instead of keeping them.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -14809,7 +14814,7 @@ await table.removeRows(`category === 'Electronics' || category === 'Appliances'`
 
 > **removeValues**(`columnsAndValues`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2348](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2348)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2354](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2354)
 
 Removes rows from this table that have specific values in specified columns.
 By default, a row is removed if it matches at least one specified column.
@@ -14868,7 +14873,7 @@ await table.removeValues({ status: null }).log();
 
 > **sample**(`count`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1961](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1961)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1967](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1967)
 
 Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
 
@@ -14969,7 +14974,7 @@ await table.sample({ column: "repairCost", confidenceLevel: 95, marginOfError: 1
 
 > **searchText**(`text`, `columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2208](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2208)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2214](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2214)
 
 Keeps rows where any selected text column contains a search term.
 
@@ -15028,7 +15033,7 @@ await table.searchText(["council", "committee"], "title").log();
 
 > **selectColumns**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1874](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1874)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1880](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1880)
 
 Selects specific columns in the table, removing all others.
 
@@ -15066,7 +15071,7 @@ await table.selectColumns("productName").log();
 
 > **selectRows**(`count`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2011](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2011)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2017](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2017)
 
 Selects a specified number of rows from this table. An offset can be applied to skip initial rows, and the results can be output to a new table.
 
@@ -15130,7 +15135,7 @@ const topCustomersTable = await table.selectRows(75, { outputTable: "top_custome
 
 > **skip**(`count`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1891](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1891)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1897](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1897)
 
 Skips the first `n` rows of the table, effectively removing them.
 
@@ -15165,7 +15170,7 @@ await table.skip(10).log();
 
 > **clone**(`nameOrOptions?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1660](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1660)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1666](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1666)
 
 Returns a new table with the same structure and data as this table. The data can be optionally filtered, limited to a specific number of rows, and offset.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -15283,7 +15288,7 @@ const tableB = await tableA.clone({
 
 > **removeTable**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2689](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2689)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2695](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2695)
 
 Removes the table from the database. After this operation, invoking methods on this SimpleTable instance will result in an error.
 
@@ -15308,7 +15313,7 @@ await table.removeTable();
 
 > **renameTable**(`name`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L360)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L360)
 
 Renames the current table to an unused name (case-insensitive for A–Z).
 Renaming drops its full-text index. Pass any custom settings again on the next [bm25](#bm25) call.
@@ -15343,7 +15348,7 @@ await table.log();
 
 > **run**(): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:341](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L341)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:341](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L341)
 
 Executes all queued methods across every table in the database, not just
 this table. Sync builder methods (like `filter()` or `convert()`) only
@@ -15381,7 +15386,7 @@ await table.log();
 
 > **setTypes**(`types`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:393](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L393)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:393](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L393)
 
 Sets the data types for columns in a new table. If the table already exists, it will be replaced.
 To convert the types of an existing table, use the `.convert()` method instead.
@@ -15430,7 +15435,7 @@ await table.setTypes({
 
 > **crossJoin**(`rightTable`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5015](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5015)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5021](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5021)
 
 Performs a cross join operation with another table. A cross join returns the Cartesian product of the rows from both tables, meaning all possible pairs of rows will be in the resulting table.
 This means that if the left table has `n` rows and the right table has `m` rows, the result will have `n * m` rows.
@@ -15484,7 +15489,7 @@ const tableC = await tableA.crossJoin(tableB, { outputTable: "tableC" }).log();
 
 > **fuzzyJoin**(`rightTable`, `leftColumn`, `rightColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5128](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5128)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5134](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5134)
 
 Performs a fuzzy left join between this table (considered the left table) and another table
 (the right table) based on string similarity between two text columns. The
@@ -15595,7 +15600,7 @@ await tableA.fuzzyJoin(tableB, "name", "standardName", 80, {
 
 > **join**(`rightTable`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5054](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5054)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5060](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5060)
 
 Merges the data of this table (considered the left table) with another table (the right table) based on a common column or multiple columns.
 Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
@@ -15663,7 +15668,7 @@ await tableA.join(tableB, { on: ["name", "category"] }).log();
 
 > **addCharacterCount**(`column`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7543](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7543)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7549](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7549)
 
 Adds a new column containing the number of characters in each string in the specified column.
 Counts are based on Unicode code points, not grapheme clusters. A user-perceived character composed of multiple code points, such as some emoji or decomposed accented letters, counts as multiple characters.
@@ -15704,7 +15709,7 @@ await table.addCharacterCount("name", "nameCharacterCount").log();
 
 > **addWordCount**(`column`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7562](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7562)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7568](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7568)
 
 Adds a new column containing the word count for each string in the specified column.
 A word is any contiguous sequence of non-whitespace characters. Spaces, tabs, and line breaks separate words. Punctuation is not removed, so a standalone punctuation sequence counts as a word. Text without whitespace counts as one word, regardless of language. Empty or whitespace-only strings produce `0`, and `NULL` input values produce `NULL` counts.
@@ -15744,7 +15749,7 @@ await table.addWordCount("article", "wordCount").log();
 
 > **normalizeString**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7502](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7502)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7508](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7508)
 
 Normalizes string values in a column by:
 1. Stripping accents
@@ -15812,7 +15817,7 @@ await table.normalizeString("url", "urlNormalized", { stripPunctuation: false })
 
 > **bm25**(`text`, `idColumn`, `textColumn`, `count`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1456](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1456)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1462](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1462)
 
 Searches a text column using DuckDB's BM25 ranking function, which scores
 matches using factors including term frequency and document length.
@@ -16014,7 +16019,7 @@ await table.bm25("italian sauce", "Dish", "Recipe", 5, {
 
 > **createFtsIndex**(`idColumn`, `textColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1071](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1071)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1077](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1077)
 
 Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
 
@@ -16133,7 +16138,7 @@ await table.createFtsIndex("Dish", "Recipe", {
 
 > **addNoise**(`columns`, `max`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6101](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6101)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6107](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6107)
 
 Adds independently generated uniform random noise to numeric values in one or more columns.
 Each changed value receives an offset between `-max` and `max`. Selected integer and decimal columns become `DOUBLE` columns so fractional noise is retained. This method adds random jitter; it does not provide anonymization or differential privacy guarantees.
@@ -16190,7 +16195,7 @@ await table.addNoise(["x", "y"], 0.1, {
 
 > **capitalize**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5335](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5335)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5341](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5341)
 
 Capitalizes the first letter of each string in the specified columns and converts the rest of the string to lowercase.
 
@@ -16228,7 +16233,7 @@ await table.capitalize(["column1", "column2"]).log();
 
 > **concatenate**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5581](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5581)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5587](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5587)
 
 Concatenates values from specified columns into a new column.
 
@@ -16282,7 +16287,7 @@ await table.concatenate(["city", "country"], "location", { separator: ", " }).lo
 
 > **convert**(`types`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2643](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2643)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2649](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2649)
 
 Converts data types of specified columns to target types (JavaScript or SQL types).
 
@@ -16412,7 +16417,7 @@ await table.loadArray([{
 
 > **fill**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1799](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1799)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1805](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1805)
 
 Fills `NULL` values in specified columns. By default, each `NULL` is replaced with the last non-`NULL` value from the preceding row. When `interpolate` is `true`, `NULL` values are replaced using linear interpolation (or extrapolation at the ends). Pass `interpolateBy` with a real numeric or date column name to use it as the X-axis, so that interpolated values are proportional to the actual distances between X-axis values rather than treating every row as equidistant. When `interpolateBy` is set, `interpolate` is automatically assumed `true`.
 
@@ -16497,7 +16502,7 @@ await table.fill("value", { interpolateBy: "x" }).log();
 
 > **firstChars**(`column`, `count`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5499](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5499)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5505](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5505)
 
 Extracts a specific number of characters from the beginning (left side) of string values in the specified column.
 
@@ -16537,7 +16542,7 @@ await table.firstChars("productCode", 2).log();
 
 > **fuzzyClean**(`column`, `newColumn`, `threshold`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5204](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5204)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5210](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5210)
 
 Normalizes string values in a column by detecting fuzzy duplicates and replacing them with a single canonical value.
 
@@ -16639,7 +16644,7 @@ await table.fuzzyClean("category", "cleanCategory", 80, { strategy: "longestStri
 
 > **lastChars**(`column`, `count`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5518](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5518)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5524](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5524)
 
 Extracts a specific number of characters from the end (right side) of string values in the specified column.
 
@@ -16679,7 +16684,7 @@ await table.lastChars("productCode", 2).log();
 
 > **lower**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5289](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5289)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5295](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5295)
 
 Converts string values in the specified columns to lowercase.
 
@@ -16717,7 +16722,7 @@ await table.lower(["column1", "column2"]).log();
 
 > **nest**(`column`, `by`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6018](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6018)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6024](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6024)
 
 Collects a column's values into one DuckDB list per group.
 
@@ -16778,7 +16783,7 @@ await table
 
 > **pad**(`columns`, `length`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5401](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5401)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5407](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5407)
 
 Pads the strings in the specified columns to a target length.
 
@@ -16858,7 +16863,7 @@ If any string value exceeds the target length.
 
 > **repeatRows**(`column`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5977](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5977)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5983](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5983)
 
 Repeats rows based on the values in a column.
 
@@ -16912,7 +16917,7 @@ await table.repeatRows("count", { index: "copyId" }).log();
 
 > **replace**(`columns`, `replacements`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5259](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5259)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5265](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5265)
 
 Replaces specified strings in the selected columns.
 Use `["all"]` to target a column literally named `all`.
@@ -16988,7 +16993,7 @@ await table.replace("all", { "%": "" }).log();
 
 > **replaceNulls**(`columns`, `value`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5555](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5555)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5561](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5561)
 
 Replaces `NULL` values in the specified columns with a given value.
 Use `["all"]` to target a column literally named `all`.
@@ -17043,7 +17048,7 @@ await table.replaceNulls("all", 0).log();
 
 > **round**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6064](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6064)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6070](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6070)
 
 Rounds numeric values in specified columns.
 
@@ -17126,7 +17131,7 @@ await table.round("column1", 2).log();
 
 > **rowToText**(`columns`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5640](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5640)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5646](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5646)
 
 Concatenates values from multiple columns into a new column with labeled rows.
 
@@ -17199,7 +17204,7 @@ await table
 
 > **rowToVector**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5674](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5674)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5680](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5680)
 
 Combines numeric scalar columns into a fixed-size vector. The input
 column order determines the vector dimension order, and null values remain
@@ -17261,7 +17266,7 @@ await table
 
 > **splitExtract**(`column`, `separator`, `index`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5434](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5434)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5440](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5440)
 
 Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new column.
 If the index is out of bounds, an empty string will be returned for that row.
@@ -17320,12 +17325,12 @@ await table.splitExtract("filename", ".", 0, "stem").log();
 
 > **splitSpread**(`column`, `separator`, `newColumns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5473](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5473)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5479](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5479)
 
 Splits strings in a specified column by a separator and spreads the resulting parts into multiple new columns.
 
 Each part of the split string will be stored in a separate column. The number of columns created is determined by the length of the `newColumns` array.
-If a row has fewer parts than the number of new columns, a warning will be logged and the extra columns will contain empty strings (unless `strict` is set to `false`).
+If a row has fewer parts than the number of new columns, the extra columns contain empty strings. Strict mode also logs a warning.
 If a row has more parts than the number of new columns, an error will be thrown unless `strict` is set to `false`.
 
 ###### Parameters
@@ -17367,15 +17372,15 @@ The table, so methods can be chained.
 ###### Examples
 
 ```ts
-// Split 'fullName' by comma and spread into 'lastName' and 'firstName'
+// Split 'fullName' on a comma followed by a space and spread into 'lastName' and 'firstName'
 // e.g., "Shiab, Nael" -> lastName: "Shiab", firstName: "Nael"
-await table.splitSpread("fullName", ",", ["lastName", "firstName"]).log();
+await table.splitSpread("fullName", ", ", ["lastName", "firstName"]).log();
 ```
 
 ```ts
-// Split 'address' by comma and spread into three columns
+// Split 'address' on a comma followed by a space and spread into three columns
 // e.g., "123 Main St, Anytown, USA" -> street: "123 Main St", city: "Anytown", country: "USA"
-await table.splitSpread("address", ",", ["street", "city", "country"]).log();
+await table.splitSpread("address", ", ", ["street", "city", "country"]).log();
 ```
 
 ```ts
@@ -17391,7 +17396,7 @@ await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
 
 > **trim**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2134](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2134)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:2140](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L2140)
 
 Trims specified characters from the beginning, end, or both sides of string values in the given columns.
 Pass `"all"` to trim every string (VARCHAR) column, leaving other types unchanged.
@@ -17458,7 +17463,7 @@ await table.trim(["description", "notes"], { side: "right" }).log();
 
 > **truncate**(`column`, `length`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5359](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5359)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5365](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5365)
 
 Truncates string values in a specified column to a maximum number of characters.
 
@@ -17502,7 +17507,7 @@ await table.truncate("name", 10).log();
 
 > **unnest**(`column`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5937](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5937)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5943](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5943)
 
 Expands delimited text, DuckDB lists and fixed-size arrays, and JSON arrays
 and objects into rows.
@@ -17684,7 +17689,7 @@ If options conflict, the column is missing or incompatible with the options, the
 
 > **updateColumn**(`column`, `definition`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6146](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6146)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:6152](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6152)
 
 Updates values in a specified column using a SQL expression.
 With the default `SimpleDB.expressionSyntax: "js"`, expressions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -17743,7 +17748,7 @@ await table.loadArray([{ count: 0, details: { count: 3 } }], {
 
 > **updateWithJS**(`dataModifier`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7368](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L7368)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:7374](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L7374)
 
 Updates data in the table using a JavaScript function. The function receives the existing rows as an array of objects and must return the modified rows as an array of objects.
 This method offers high flexibility for data manipulation but can be slow for large tables as it involves transferring data between DuckDB and JavaScript.
@@ -17857,7 +17862,7 @@ await sdb.newTable().loadArray([{ longitude: -73, latitude: 45 }])
 
 > **upper**(`columns`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5312](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5312)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5318](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5318)
 
 Converts string values in the specified columns to uppercase.
 
@@ -17897,7 +17902,7 @@ await table.upper(["column1", "column2"]).log();
 
 > **normalizeVector**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5721](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5721)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:5727](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5727)
 
 Normalizes a numeric vector column. By default, each dimension is scaled
 independently to `[0, 1]` across rows: all first elements together, all
@@ -17968,7 +17973,7 @@ await table
 
 > **createVssIndex**(`column`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1167](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1167)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1173](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1173)
 
 Creates a vector similarity search (VSS) index on a specified column using DuckDB's [VSS extension](https://duckdb.org/docs/stable/extensions/vss).
 
@@ -18065,7 +18070,7 @@ await table.createVssIndex("embedding_column", {
 
 > **hdbscan**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1335](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1335)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1341](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1341)
 
 Groups rows with similar numeric features using HDBSCAN, without requiring
 a predefined number of clusters. Adds a VARCHAR column containing
@@ -18190,7 +18195,7 @@ await table
 
 > **umap**(`columns`, `options?`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1257](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L1257)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:1263](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L1263)
 
 Reduces numeric features, such as embeddings, to a two-dimensional UMAP
 projection. The resulting coordinates are added as `umapX` and `umapY`,
@@ -18326,12 +18331,12 @@ await table
 Defined in: [src/class/SimpleDB.ts:46](https://github.com/nshiab/simple-data-analysis/blob/v6.0.41/src/class/SimpleDB.ts#L46)
 
 Manages a DuckDB database instance, providing a simplified interface for database operations.
-Extends the core [`SimpleDB`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleDB.md) class
+Extends the core [`SimpleDB`](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/docs/classes/SimpleDB.md) class
 from [`simple-data-analysis-core`](https://github.com/nshiab/simple-data-analysis-core) to use
 our extended SimpleTable class which includes additional AI, Google Sheets, and charting methods.
 
 All core methods are available on this class.
-See the [core SimpleDB reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/docs/classes/SimpleDB.md)
+See the [core SimpleDB reference](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/docs/classes/SimpleDB.md)
 for inherited methods such as `newTable()` and `close()`.
 
 #### Examples
@@ -18504,7 +18509,7 @@ await sdb.close();
 
 > **customQuery**(`query`, `options?`): `Promise`\<`object`[] \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:866](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L866)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:866](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L866)
 
 Executes a custom SQL query directly against the DuckDB instance.
 With the default `SimpleDB.expressionSyntax: "js"`, queries support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
@@ -18577,7 +18582,7 @@ console.log(youngEmployees);
 
 > **getExtensions**(): `Promise`\<`object`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:806](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L806)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:806](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L806)
 
 Returns a list of installed DuckDB extensions.
 
@@ -18605,7 +18610,7 @@ console.log(extensions); // Output: [{ extension_name: "spatial", loaded: true, 
 
 > **loadDB**(`file`): `Promise`\<[`SimpleDB`](#simpledb)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:927](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L927)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:927](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L927)
 
 Imports a copy of a `.db` or `.duckdb` (DuckDB) or `.sqlite` (SQLite)
 file into the current database. The source is opened read-only and detached
@@ -18660,7 +18665,7 @@ await sdb.close();
 
 > **writeDB**(`file`, `options?`): `Promise`\<[`SimpleDB`](#simpledb)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:973](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L973)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:973](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L973)
 
 Exports a snapshot of the current database after executing pending work.
 Does not change the working database or where subsequent changes persist.
@@ -18734,7 +18739,7 @@ await sdb.writeDB("./my_exported_database.sqlite");
 
 > **close**(`options?`): `Promise`\<`SimpleDB`\<`SimpleTable`\>\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1036](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L1036)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1036](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L1036)
 
 Executes pending transformations, saves SDA metadata for writable persistent
 databases, and closes the connection and instance. Deletes the entire temporary
@@ -18782,7 +18787,7 @@ An error after cleanup when pending execution or cleanup fails.
 
 > **run**(): `Promise`\<`SimpleDB`\<`SimpleTable`\>\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1004](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L1004)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:1004](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L1004)
 
 Executes all queued methods across every table in the database. Sync
 builder methods (like `filter()` or `convert()`) only queue their
@@ -18820,7 +18825,7 @@ await sdb.run();
 
 > **charsToLog**: `number` \| `undefined`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:32](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L32)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:32](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L32)
 
 The maximum number of characters to display for text and stringified nested cells, including the truncation marker. This does not control column width. Set to Infinity to show the entire text.
 
@@ -18843,7 +18848,7 @@ await sdb.newTable().loadArray([{ text: "x".repeat(200) }]).log();
 
 > **connection**: `DuckDBConnection`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:40](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L40)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:40](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L40)
 
 A connection to a DuckDB database.
 
@@ -18855,7 +18860,7 @@ A connection to a DuckDB database.
 
 > **db**: `DuckDBInstance`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:36](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L36)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:36](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L36)
 
 A DuckDB database instance.
 
@@ -18867,7 +18872,7 @@ A DuckDB database instance.
 
 > **defaultTableName**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:46](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L46)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:46](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L46)
 
 A flag indicating if the table name was assigned by default.
 
@@ -18883,7 +18888,7 @@ A flag indicating if the table name was assigned by default.
 
 > **rowsToLog**: `number`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:14](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L14)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:14](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L14)
 
 The number of rows to display when logging a table.
 
@@ -18899,7 +18904,7 @@ The number of rows to display when logging a table.
 
 > **runQuery**: (`query`, `connection`, `returnData`, `options`) => `Promise`\<`object`[] \| `null`\>
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:73](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L73)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:73](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L73)
 
 A function for running SQL queries. Subclasses can wrap this seam to observe
 execution while forwarding every argument. To run custom SQL, use
@@ -18989,7 +18994,7 @@ table.runQuery = (query, connection, returnData, options) => {
 
 > **typesToLog**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/Simple.ts:20](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/Simple.ts#L20)
+Defined in: [simple-data-analysis-core/src/class/Simple.ts:20](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/Simple.ts#L20)
 
 A flag indicating whether to include data types when logging a table.
 
@@ -19007,7 +19012,7 @@ A flag indicating whether to include data types when logging a table.
 
 > **cacheSourcesUsed**: `string`[]
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:168](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L168)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:168](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L168)
 
 An array of paths to the data sources used in the cache.
 
@@ -19023,7 +19028,7 @@ An array of paths to the data sources used in the cache.
 
 > **cacheTimeSaved**: `number`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:204](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L204)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:204](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L204)
 
 The total time saved by using the cache, in milliseconds.
 
@@ -19039,7 +19044,7 @@ The total time saved by using the cache, in milliseconds.
 
 > **cacheTimeWriting**: `number`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:211](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L211)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:211](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L211)
 
 The total time spent writing to the cache, in milliseconds.
 
@@ -19055,7 +19060,7 @@ The total time spent writing to the cache, in milliseconds.
 
 > **cacheVerbose**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:197](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L197)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:197](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L197)
 
 Whether to log cache hits and misses, code and input changes, TTL status,
 and cache read/write timing.
@@ -19072,7 +19077,7 @@ and cache read/write timing.
 
 > **duckDbCache**: `boolean` \| `null`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:269](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L269)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:269](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L269)
 
 A flag indicating whether to use DuckDB's external file cache.
 
@@ -19088,7 +19093,7 @@ A flag indicating whether to use DuckDB's external file cache.
 
 > **durationStart**: `number` \| `undefined`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:175](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L175)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:175](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L175)
 
 A timestamp marking the start of a duration measurement.
 
@@ -19104,7 +19109,7 @@ A timestamp marking the start of a duration measurement.
 
 > **explainSQL**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:161](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L161)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:161](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L161)
 
 Whether to log DuckDB query plans before supported statements execute.
 
@@ -19126,7 +19131,7 @@ const sdb = new SimpleDB({ explainSQL: true });
 
 > `readonly` **expressionSyntax**: `"js"` \| `"sql"`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:137](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L137)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:137](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L137)
 
 The operator syntax used by expressions and custom queries in this database.
 `"js"` translates JavaScript-style operators (`&&`, `||`, `==`, `===`,
@@ -19204,7 +19209,7 @@ await sdb.newTable().loadArray([{ active: true, age: 18, admin: false }])
 
 > **file**: `string`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:291](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L291)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:291](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L291)
 
 The path to the persistent DuckDB database, opened or created on first use.
 If not provided, an in-memory database is used. Imports and exports do not change this path.
@@ -19221,7 +19226,7 @@ If not provided, an in-memory database is used. Imports and exports do not chang
 
 > **logDuration**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:189](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L189)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:189](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L189)
 
 A flag indicating whether to log the total execution duration.
 
@@ -19237,7 +19242,7 @@ A flag indicating whether to log the total execution duration.
 
 > **logSQL**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:149](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L149)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:149](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L149)
 
 Whether to log each SQL statement immediately before execution.
 
@@ -19259,7 +19264,7 @@ const sdb = new SimpleDB({ logSQL: true });
 
 > **memoryLimit**: `string` \| `undefined`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:276](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L276)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:276](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L276)
 
 The maximum amount of memory DuckDB is allowed to use (e.g., `'4GB'`). Defaults to 80% of system RAM.
 
@@ -19275,7 +19280,7 @@ The maximum amount of memory DuckDB is allowed to use (e.g., `'4GB'`). Defaults 
 
 > **overwrite**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:298](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L298)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:298](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L298)
 
 Whether to replace an existing DuckDB file on first use instead of opening it.
 
@@ -19291,7 +19296,7 @@ Whether to replace an existing DuckDB file on first use instead of opening it.
 
 > **progressBar**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:218](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L218)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:218](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L218)
 
 A flag indicating whether to display a progress bar for long-running operations.
 
@@ -19307,7 +19312,7 @@ A flag indicating whether to display a progress bar for long-running operations.
 
 > **readOnly**: `boolean`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:314](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L314)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:314](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L314)
 
 Whether the persistent DuckDB file is opened read-only. Requires an existing
 file and cannot be combined with `overwrite`. DuckDB rejects writes to it.
@@ -19333,7 +19338,7 @@ await sdb.close();
 
 > **tableIncrement**: `number`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:182](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L182)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:182](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L182)
 
 A counter for incrementing default table names.
 
@@ -19349,7 +19354,7 @@ A counter for incrementing default table names.
 
 > **tempDir**: `string` \| `undefined`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:283](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L283)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:283](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L283)
 
 A dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
 
@@ -19367,7 +19372,7 @@ A dedicated directory for temporary files when data exceeds the memory limit. De
 
 > **getTable**(`name`): `Promise`\<[`SimpleTable`](#simpletable)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:632](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L632)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:632](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L632)
 
 Retrieves an existing table by name, including tables created with `customQuery()`.
 
@@ -19401,7 +19406,7 @@ await employees.log();
 
 > **getTableNames**(): `Promise`\<`string`[]\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:719](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L719)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:719](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L719)
 
 Returns an array of all table names in the database, sorted alphabetically.
 
@@ -19427,7 +19432,7 @@ console.log(tableNames); // Output: ["employees", "customers"]
 
 > **getTables**(): readonly [`SimpleTable`](#simpletable)[]
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:761](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L761)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:761](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L761)
 
 Returns an array of all SimpleTable instances in the database.
 
@@ -19455,7 +19460,7 @@ const tables = sdb.getTables();
 
 > **hasTable**(`table`): `Promise`\<`boolean`\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:787](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L787)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:787](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L787)
 
 Checks if a table exists in the database.
 
@@ -19496,7 +19501,7 @@ console.log(existsInstance); // Output: true or false
 
 > **logTableNames**(): `Promise`\<[`SimpleDB`](#simpledb)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:736](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L736)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:736](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L736)
 
 Logs the names of all tables in the database to the console, sorted alphabetically.
 
@@ -19522,7 +19527,7 @@ await sdb.logTableNames();
 
 > **newTable**(`name?`): [`SimpleTable`](#simpletable)
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L584)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L584)
 
 Creates a new SimpleTable instance within the database.
 The name must be unique among registered tables, ignoring ASCII letter case.
@@ -19567,7 +19572,7 @@ const employees = await sdb
 
 > **removeTables**(`tables`): `Promise`\<[`SimpleDB`](#simpledb)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:669](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L669)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:669](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L669)
 
 Removes one or more tables from the database.
 
@@ -19617,7 +19622,7 @@ await sdb.removeTables("all");
 
 > **selectTables**(`tables`): `Promise`\<[`SimpleDB`](#simpledb)\>
 
-Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L701)
+Defined in: [simple-data-analysis-core/src/class/SimpleDB.ts:701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleDB.ts#L701)
 
 Selects one or more tables to keep in the database, removing all others.
 

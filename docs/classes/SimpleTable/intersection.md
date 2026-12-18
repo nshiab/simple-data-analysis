@@ -8,7 +8,7 @@
 
 > **intersection**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8879](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L8879)
+Defined in: [simple-data-analysis-core/src/class/SimpleTable.ts:8885](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L8885)
 
 Computes the intersection of two sets of geometries, creating new geometries where they overlap.
 
