@@ -22,7 +22,7 @@ Gemini requests default to `"low"` thinking when both `generation.thinkingLevel`
 
 Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
 
-Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. For generation, Ollama accepts local images and text. For audio embeddings, use [aiEmbeddings()](aiEmbeddings.md) with a compatible model.
+Pass local files to Gemini or Ollama. Gemini also accepts HTTP(S) URLs, including YouTube, and Cloud Storage URIs (`gs://`). Use `videoMetadata` with Gemini to clip videos or change the frame sampling rate. In automatic mode, video settings apply only to video rows.
 
 To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
 

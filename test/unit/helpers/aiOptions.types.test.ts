@@ -76,7 +76,12 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
         embeddingEndpoint: "http://local.test",
         async embed({ input }) {
           expectTypeOf(input).toEqualTypeOf<
-            string | string[] | { image: string } | { audio: string }
+            | string
+            | string[]
+            | { image: string }
+            | { audio: string }
+            | { video: string }
+            | { pdf: string }
           >();
           if (typeof input !== "string") throw new Error("Expected text");
           return { embeddings: [[input.length]] };
@@ -93,7 +98,12 @@ function _checkPublicMethodOptions(table: SimpleTable): void {
         embeddingEndpoint: "http://local.test",
         async embed({ input }) {
           expectTypeOf(input).toEqualTypeOf<
-            string | string[] | { image: string } | { audio: string }
+            | string
+            | string[]
+            | { image: string }
+            | { audio: string }
+            | { video: string }
+            | { pdf: string }
           >();
           return { embeddings: [[1]], prompt_eval_count: 2, total_duration: 500_000 };
         },

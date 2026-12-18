@@ -98,7 +98,8 @@ export default async function askAI<TResponse = unknown>(
       ...details,
       files: files.map((file) => {
         const attachment = { path: loggedFilePath(file.path), type: file.type };
-        if (file.type !== "video" || !file.videoMetadata) return attachment;
+        if (file.type !== "video" || !("videoMetadata" in file) || !file.videoMetadata)
+          return attachment;
         const { startOffset, endOffset, fps } = file.videoMetadata;
         return { ...attachment, videoMetadata: { startOffset, endOffset, fps } };
       }),

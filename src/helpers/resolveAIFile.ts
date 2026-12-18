@@ -25,12 +25,23 @@ const extensions: Partial<Record<string, FileType>> = {
   ".heic": "image",
   ".heif": "image",
   ".avif": "image",
+  ".tif": "image",
+  ".tiff": "image",
+  ".svg": "image",
   ".mp3": "audio",
   ".wav": "audio",
   ".ogg": "audio",
+  ".m4a": "audio",
+  ".flac": "audio",
+  ".aac": "audio",
+  ".opus": "audio",
   ".mp4": "video",
   ".mpeg": "video",
   ".mpg": "video",
+  ".mov": "video",
+  ".webm": "video",
+  ".mkv": "video",
+  ".avi": "video",
   ".pdf": "pdf",
 };
 const fileTypes = new Set(["auto", ...Object.values(extensions)]);
@@ -53,13 +64,11 @@ export function validateAIFile(file: boolean | FileOptions | undefined): void {
     !metadata ||
     typeof metadata !== "object" ||
     Array.isArray(metadata) ||
-    (metadata.fps !== undefined && (!Number.isFinite(metadata.fps) || metadata.fps <= 0)) ||
+    (metadata.fps !== undefined && !Number.isFinite(metadata.fps)) ||
     (metadata.startOffset !== undefined && typeof metadata.startOffset !== "string") ||
     (metadata.endOffset !== undefined && typeof metadata.endOffset !== "string")
   ) {
-    throw new Error(
-      "file.videoMetadata requires string offsets and a positive finite fps when provided.",
-    );
+    throw new Error("file.videoMetadata requires string offsets and a finite fps when provided.");
   }
 }
 

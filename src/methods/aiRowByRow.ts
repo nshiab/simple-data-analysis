@@ -33,9 +33,8 @@ function addRowFile(
   const attachment = resolveAIFile(path, file);
   if (generation.provider === "ollama") {
     const { type } = attachment;
-    if ((type !== "image" && type !== "text") || isRemoteAIFile(path)) {
-      throw new Error(`Ollama row attachments require a local image or text file: ${path}`);
-    }
+    if (isRemoteAIFile(path)) throw new Error("Ollama row attachments require a local file.");
+    if (attachment.videoMetadata) throw new Error("videoMetadata requires Gemini.");
     return { ...generation, files: [...(generation.files ?? []), { path, type }] };
   }
 

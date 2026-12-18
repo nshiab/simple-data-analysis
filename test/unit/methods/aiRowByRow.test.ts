@@ -148,7 +148,7 @@ function createOllamaFixture(): ProviderFixture {
 
 type GeminiRequestPart = {
   text?: string;
-  fileData?: { fileUri: string; mimeType: string };
+  fileData?: { fileUri: string; mimeType?: string };
   inlineData?: { data: string; mimeType: string };
 };
 
@@ -675,7 +675,7 @@ test("aiRowByRow infers each file independently and limits clip settings to vide
       null,
       "video/mp4",
       "image/jpeg",
-      "audio/mp3",
+      "audio/mpeg",
     ]);
     expect(results[1].error).toMatch(/set file\.type explicitly/i);
     expect(fetch).toHaveBeenCalledTimes(4);
@@ -685,12 +685,30 @@ test("aiRowByRow infers each file independently and limits clip settings to vide
   }
 });
 
-test("aiRowByRow uses boolean file selection and reports unsupported Ollama rows", async () => {
+test("aiRowByRow forwards local files and reports Ollama errors by row", async () => {
   writeFileSync("notes.TXT", "Council notes.");
+  for (const path of ["meeting.mp3", "clip.mp4", "report.pdf"]) writeFileSync(path, path);
   const metrics = {};
-  const client = createOllamaClient((prompt) => {
-    expect(prompt).toContain("Council notes.");
-    return ollamaResponse([{ label: "council" }]);
+  const media: string[] = [];
+  const client = new Ollama({
+    host: "http://unused.local:11434",
+    fetch: async (url, init) => {
+      const { messages } = z
+        .object({
+          messages: z.array(
+            z.object({ content: z.string(), images: z.array(z.string()).optional() }),
+          ),
+        })
+        .parse(await new Request(url, init).json());
+      for (const message of messages) {
+        if (message.images) {
+          media.push(...message.images);
+          return Response.json({ error: "Model rejected attachment" }, { status: 400 });
+        }
+      }
+      expect(messages.at(-1)?.content).toContain("Council notes.");
+      return Response.json(ollamaResponse([{ label: "council" }]));
+    },
   });
   const sdb = new SimpleDB();
   try {
@@ -706,17 +724,30 @@ test("aiRowByRow uses boolean file selection and reports unsupported Ollama rows
       })
       .getData();
     expect(rows.map((row) => row.label)).toEqual(["council", null, null]);
-    expect(rows[1].error).toMatch(/Ollama/);
-    expect(rows[2].error).toMatch(/Ollama/);
-    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 2 });
+    expect(rows[1].error).toMatch(/Model rejected attachment/);
+    expect(rows[2].error).toMatch(/Model rejected attachment/);
+    expect(metrics).toMatchObject({ totalRequests: 3, totalErrors: 2 });
     await expect(
       sdb
         .newTable()
         .loadArray([{ path: "report.pdf" }])
         .aiRowByRow("path", "label", "Classify.", { file: true, generation, metrics })
         .run(),
-    ).rejects.toThrow(/Ollama/);
-    expect(metrics).toMatchObject({ totalRequests: 1, totalErrors: 3 });
+    ).rejects.toThrow(/Model rejected attachment/);
+    expect(metrics).toMatchObject({ totalRequests: 4, totalErrors: 3 });
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ path: "clip.mp4" }])
+        .aiRowByRow("path", "label", "Classify.", {
+          file: { videoMetadata: { startOffset: "1s" } },
+          generation,
+        })
+        .run(),
+    ).rejects.toThrow(/videoMetadata/);
+    expect(media).toEqual(
+      ["meeting.mp3", "clip.mp4", "report.pdf"].map((path) => Buffer.from(path).toString("base64")),
+    );
     await expect(
       sdb
         .newTable()
@@ -745,7 +776,7 @@ test("aiRowByRow sends each video to Vertex AI with its row context and shared a
     },
   };
   const fetch = mockGeminiResponse((parts, schema) => {
-    const video = parts.find((part) => part.fileData?.mimeType === "video/mp4");
+    const video = parts.find((part) => part.fileData && part.fileData.fileUri !== sharedPath);
     const rowIndex = rows.findIndex(({ path }) => path === video?.fileData?.fileUri);
     expect(rowIndex).toBeGreaterThanOrEqual(0);
     const { path, title, secret } = rows[rowIndex];
@@ -754,7 +785,9 @@ test("aiRowByRow sends each video to Vertex AI with its row context and shared a
     expect(parts[0].text).not.toContain(path);
     expect(parts[0].text).not.toContain(secret);
     expect(parts.slice(1)).toHaveLength(2);
-    expect(video).toEqual({ fileData: { fileUri: path, mimeType: "video/mp4" }, videoMetadata });
+    const fileData =
+      rowIndex === 0 ? { fileUri: path } : { fileUri: path, mimeType: "application/octet-stream" };
+    expect(video).toEqual({ fileData, videoMetadata });
     expect(parts).toContainEqual({
       fileData: { fileUri: sharedPath, mimeType: "application/pdf" },
     });
@@ -996,7 +1029,7 @@ test("aiRowByRow refreshes a cached attachment when the file changes in place", 
   const path = "row-attachment-updated-in-place";
   const fetch = mockGeminiResponse((parts) => {
     const { data, mimeType } = parts[1].inlineData!;
-    expect(mimeType).toBe("video/mp4");
+    expect(mimeType).toBe("application/octet-stream");
     return [{ label: Buffer.from(data, "base64").toString("utf-8") }];
   });
   const sdb = new SimpleDB();

@@ -24,9 +24,7 @@ export default async function getEmbedding(
   const file = options.file;
   let result;
   if (provider === "ollama") {
-    if (file?.type === "pdf" || file?.type === "video") {
-      throw new Error(`Ollama does not support ${file.type} files for embeddings.`);
-    }
+    if (file?.videoMetadata) throw new Error("videoMetadata requires Gemini.");
     result = await getOllamaEmbedding(input, {
       model,
       cache,

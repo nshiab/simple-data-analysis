@@ -8,7 +8,7 @@
 
 > **logBarChart**(`labels`, `values`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:2291](https://github.com/nshiab/simple-data-analysis/blob/v6.0.40/src/class/SimpleTable.ts#L2291)
+Defined in: [src/class/SimpleTable.ts:2297](https://github.com/nshiab/simple-data-analysis/blob/v6.0.40/src/class/SimpleTable.ts#L2297)
 
 Generates and logs a bar chart to the console.
 

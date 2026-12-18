@@ -54,7 +54,7 @@ test("aiEmbeddings detects mixed files in row order and applies clip settings on
       { text: "Montréal" },
       media("photo.PNG", "image/png"),
       { ...media("clip.mp4", "video/mp4"), videoMetadata },
-      media("sound.MP3", "audio/mp3"),
+      media("sound.MP3", "audio/mpeg"),
       media("report.pdf", "application/pdf"),
       { fileData: { fileUri: remote, mimeType: "image/jpeg" } },
     ]);
@@ -142,7 +142,7 @@ test("aiEmbeddings keeps configuration errors separate from row errors", async (
   }
 });
 
-test("aiEmbeddings caches Cloud Storage URIs by clip on Vertex and rejects them on the Developer API", async () => {
+test("aiEmbeddings caches Cloud Storage URIs by clip on Vertex", async () => {
   const parts = recordVertexParts();
   const path = "gs://reports/interview.MP4?version=1#clip";
   const sdb = new SimpleDB();
@@ -162,21 +162,38 @@ test("aiEmbeddings caches Cloud Storage URIs by clip on Vertex and rejects them 
     expect(await embed(1, false)).toEqual([[2, 1]]);
     table.removeColumns("vector");
     expect(await embed(2)).toEqual([[3, 1]]);
-    table.removeColumns("vector");
-    await expect(
-      table
-        .aiEmbeddings("path", "vector", {
-          file: true,
-          embeddings: { ...vertex, vertex: false },
-        })
-        .run(),
-    ).rejects.toThrow(/Vertex AI/);
     expect(parts).toEqual(
       [1, 1, 2].map((fps) => ({
         fileData: { fileUri: path, mimeType: "video/mp4" },
         videoMetadata: { fps },
       })),
     );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("aiEmbeddings forwards Cloud Storage URIs to the Gemini Developer API", async () => {
+  const path = "gs://reports/report.pdf";
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    if (typeof init?.body !== "string") throw new Error("Expected JSON body");
+    expect(JSON.parse(init.body)).toMatchObject({
+      requests: [
+        { content: { parts: [{ fileData: { fileUri: path, mimeType: "application/pdf" } }] } },
+      ],
+    });
+    return Response.json({ embeddings: [{ values: [1, 2] }] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const sdb = new SimpleDB();
+  try {
+    const values = await sdb
+      .newTable()
+      .loadArray([{ path }])
+      .aiEmbeddings("path", "vector", { file: true, embeddings: { ...vertex, vertex: false } })
+      .getValues("vector");
+    expect(values).toEqual([[1, 2]]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   } finally {
     await sdb.close();
   }
@@ -316,11 +333,13 @@ test.each(["hybridSearch", "aiVectorSimilarity"])(
 );
 
 test.each(["explicit", "environment"])(
-  "aiEmbeddings rejects PDF and video with %s Ollama selection",
+  "aiEmbeddings forwards PDF and video with %s Ollama selection",
   async (selection) => {
     vi.stubEnv("AI_EMBEDDINGS_PROVIDER", selection === "explicit" ? "gemini" : "ollama");
     vi.stubEnv("AI_EMBEDDINGS_MODEL", "local");
-    const embed = vi.spyOn(ollama, "embed").mockRejectedValue(new Error("Unexpected Ollama call"));
+    writeFileSync("report.pdf", "report");
+    writeFileSync("clip.mp4", "clip");
+    const embed = vi.spyOn(ollama, "embed").mockRejectedValue(new Error("Model rejected file"));
     const embeddings = selection === "explicit" ? { provider: "ollama" as const } : undefined;
     const sdb = new SimpleDB();
     try {
@@ -330,15 +349,26 @@ test.each(["explicit", "environment"])(
         .run();
       expect(await table.getValues("vector")).toEqual([null, null]);
       expect(await table.getValues("error")).toEqual([
-        expect.stringMatching(/ollama.*pdf/i),
-        expect.stringMatching(/ollama.*video/i),
+        expect.stringMatching(/Model rejected file/),
+        expect.stringMatching(/Model rejected file/),
       ]);
-      for (const type of ["pdf", "video"] as const) {
-        await expect(
-          table.aiEmbeddings("path", "other", { file: { type }, embeddings }).run(),
-        ).rejects.toThrow(new RegExp(`ollama.*${type}`, "i"));
-      }
-      expect(embed).not.toHaveBeenCalled();
+      expect(embed).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ input: { pdf: Buffer.from("report").toString("base64") } }),
+      );
+      expect(embed).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ input: { video: Buffer.from("clip").toString("base64") } }),
+      );
+      await expect(
+        table
+          .aiEmbeddings("path", "other", {
+            file: { type: "video", videoMetadata: { fps: 1 } },
+            embeddings,
+          })
+          .run(),
+      ).rejects.toThrow(/videoMetadata/);
+      expect(embed).toHaveBeenCalledTimes(2);
     } finally {
       await sdb.close();
     }

@@ -139,7 +139,7 @@ test("aiEmbeddings leaves unstarted rows out of metrics after a terminal error",
   const metrics = {};
   const sdb = new SimpleDB();
   try {
-    const table = sdb.newTable().loadArray([{ path: "bad.pdf" }, { path: "never.txt" }]);
+    const table = sdb.newTable().loadArray([{ path: "missing.pdf" }, { path: "never.txt" }]);
     await expect(
       table
         .aiEmbeddings("path", "vector", {
@@ -148,7 +148,7 @@ test("aiEmbeddings leaves unstarted rows out of metrics after a terminal error",
           metrics,
         })
         .run(),
-    ).rejects.toThrow(/ollama.*pdf/i);
+    ).rejects.toThrow(/ENOENT.*missing\.pdf/);
     expect(metrics).toEqual({ ...emptyTotals, totalErrors: 1 });
   } finally {
     await sdb.close();

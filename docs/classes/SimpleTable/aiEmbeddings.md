@@ -14,7 +14,7 @@ Uses [`journalism-ai`](https://github.com/nshiab/journalism-ai) to generate one 
 
 Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
 
-Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
+Pass local files to Gemini or Ollama, or Cloud Storage URIs (`gs://`) to Gemini. Files are sent without conversion. Use `videoMetadata` with Gemini to clip videos or change the frame sampling rate. A text query can search the resulting vectors with the same embedding model.
 
 Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
 

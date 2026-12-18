@@ -88,7 +88,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Pass one input column to send a list of values or several input columns to send a list of objects keyed by column name. Use `file` to attach one file per row. Pass `file: true` for a single column of paths or URLs. With several columns, set `file.column`. SDA infers each type from the extension unless you specify `file.type`. The other selected columns supply context in the prompt. Use `generation.files` for attachments shared across every request.
    *
-   * Gemini supports local files and HTTP(S) URLs, including YouTube. Use Vertex AI for direct `gs://` attachments. Set `videoMetadata` on video attachments to clip the video or change its frame sampling rate. In automatic mode, video settings apply only to video rows. For generation, Ollama accepts local images and text. For audio embeddings, use {@link SimpleTable.aiEmbeddings | aiEmbeddings()} with a compatible model.
+   * Pass local files to Gemini or Ollama. Gemini also accepts HTTP(S) URLs, including YouTube, and Cloud Storage URIs (`gs://`). Use `videoMetadata` with Gemini to clip videos or change the frame sampling rate. In automatic mode, video settings apply only to video rows.
    *
    * To manage rate limits, use `batchSize` to process multiple rows per request and `rateLimitPerMinute` to pace requests across the worker pool. Per-row attachments require `batchSize: 1`. The `concurrency` option controls how many requests may run in parallel.
    *
@@ -345,7 +345,7 @@ export default class SimpleTable extends SimpleTableCore {
         | {
             provider?: "ollama" | undefined;
             ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
+            files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
             contextWindow?: number;
             thinkingLevel?: boolean | "low" | "medium" | "high";
             ollamaParameters?: unknown;
@@ -413,7 +413,7 @@ export default class SimpleTable extends SimpleTableCore {
    *
    * Use `file: true` to embed a column of file paths. SDA infers each type from the filename extension, ignoring case. Set `file.type` to override detection. Unknown extensions produce a row error.
    *
-   * Gemini supports local text, images, audio, video and PDFs with compatible models. Cloud Storage files (`gs://`) require Vertex AI. Ollama accepts local text, images and audio with compatible embedding models. Files are sent without conversion. A text query can search the resulting vectors with the same embedding model.
+   * Pass local files to Gemini or Ollama, or Cloud Storage URIs (`gs://`) to Gemini. Files are sent without conversion. Use `videoMetadata` with Gemini to clip videos or change the frame sampling rate. A text query can search the resulting vectors with the same embedding model.
    *
    * Environment variables are named configuration values supplied to the running process. By default, this method reads `AI_EMBEDDINGS_PROVIDER` (`"gemini"` or `"ollama"`), `AI_EMBEDDINGS_MODEL` (for example, `"gemini-embedding-2"` or `"nomic-embed-text"`), and, for Gemini, either `AI_KEY` (for example, `"your-gemini-api-key"`) or both `AI_PROJECT` (for example, `"my-google-cloud-project"`) and `AI_LOCATION` (for example, `"global"`). When `AI_EMBEDDINGS_PROVIDER` is unset or empty, embeddings use Ollama if `OLLAMA` is nonempty and Gemini otherwise. Values passed through `embeddings` override the corresponding environment values. When using Ollama, ensure it is running.
    *
@@ -633,7 +633,13 @@ export default class SimpleTable extends SimpleTableCore {
               embeddingEndpoint?: string;
               embed(request: {
                 model: string;
-                input: string | string[] | { image: string } | { audio: string };
+                input:
+                  | string
+                  | string[]
+                  | { image: string }
+                  | { audio: string }
+                  | { video: string }
+                  | { pdf: string };
                 options?: { num_ctx?: number };
               }): Promise<{
                 embeddings: number[][];
@@ -1288,7 +1294,7 @@ export default class SimpleTable extends SimpleTableCore {
         | {
             provider: "ollama";
             ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
+            files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
             contextWindow?: number;
             thinkingLevel?: boolean | "low" | "medium" | "high";
             ollamaParameters?: unknown;
@@ -1325,7 +1331,7 @@ export default class SimpleTable extends SimpleTableCore {
         | {
             provider?: undefined;
             ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
+            files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
             contextWindow?: number;
             thinkingLevel?: boolean | "low" | "medium" | "high";
             ollamaParameters?: unknown;
@@ -1458,7 +1464,7 @@ export default class SimpleTable extends SimpleTableCore {
         | {
             provider: "ollama";
             ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
+            files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
             contextWindow?: number;
             thinkingLevel?: boolean | "low" | "medium" | "high";
             ollamaParameters?: unknown;
@@ -1495,7 +1501,7 @@ export default class SimpleTable extends SimpleTableCore {
         | {
             provider?: undefined;
             ollama?: unknown;
-            files?: { path: string; type: "image" | "text" }[];
+            files?: { path: string; type: "image" | "video" | "audio" | "pdf" | "text" }[];
             contextWindow?: number;
             thinkingLevel?: boolean | "low" | "medium" | "high";
             ollamaParameters?: unknown;

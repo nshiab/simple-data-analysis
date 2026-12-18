@@ -6,9 +6,14 @@ test.each([
   ["archive/notes.md", "text"],
   ["report.v2.PDF", "pdf"],
   ["https://example.org/photo.JpeG?alt=.mp4#view", "image"],
+  ["scan.TIFF", "image"],
   ["gs://bucket/interview.MP3#track", "audio"],
+  ["interview.M4A", "audio"],
+  ["speech.flac", "audio"],
   ["C:\\data\\recording.WAV", "audio"],
   ["clip.Mp4", "video"],
+  ["recording.MOV", "video"],
+  ["meeting.webm", "video"],
 ])("infers %s as %s with every automatic option", (path, type) => {
   for (const file of [true, {}, { type: "auto" }] as const) {
     expect(resolveAIFile(path, file)).toStrictEqual({ type });
@@ -43,5 +48,6 @@ test("checks configuration before row processing", () => {
     validateAIFile(file);
   }
   expect(() => validateAIFile({ type: "text", videoMetadata: {} })).toThrow(/videoMetadata/);
-  expect(() => validateAIFile({ videoMetadata: { fps: 0 } })).toThrow(/fps/);
+  expect(() => validateAIFile({ videoMetadata: { fps: 0 } })).not.toThrow();
+  expect(() => validateAIFile({ videoMetadata: { fps: Infinity } })).toThrow(/fps/);
 });
