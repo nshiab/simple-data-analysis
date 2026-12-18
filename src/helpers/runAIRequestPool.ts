@@ -85,13 +85,19 @@ export default async function runAIRequestPool<T>(
         let failed = false;
 
         while (true) {
+          // An SDK retry can be cancelled after the first send of this SDA attempt.
+          let dispatched = false;
+          const scheduleAttempt: ScheduleAIRequest = (start) =>
+            scheduleRequest(() => {
+              dispatched = true;
+              return start();
+            });
           try {
-            results[index] = await tasks[index](scheduleRequest, retries > 0);
+            results[index] = await tasks[index](scheduleAttempt, retries > 0);
             break;
           } catch (error) {
-            if (error === cancelled) {
-              // A task waiting for a retry already failed once. A task waiting
-              // for its first dispatch has no outcome to record.
+            if (error === cancelled && !dispatched) {
+              // Only a previous failed SDA attempt needs a final outcome.
               if (retries > 0) recordCompletion(true);
               return;
             }

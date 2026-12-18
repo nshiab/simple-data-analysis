@@ -213,7 +213,7 @@ test("aiEmbeddings accumulates across transfer batches and calls without changin
   }
 });
 
-test("aiEmbeddings adds retries to splitMedia totals without replaying them from cache", async () => {
+test("aiEmbeddings adds retries to existing totals without replaying them from cache", async () => {
   const metrics = {
     totalRequests: 9,
     totalRetries: 3,
@@ -357,6 +357,45 @@ test("a retry served from cache adds no provider request or retry", async () => 
       totalCost: 0.01,
       totalDurationMs: 4,
     });
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a cancelled SDK retry still counts the failed provider call that already started", async () => {
+  const sdb = new SimpleDB();
+  const metrics = {};
+  const firstSend = Promise.withResolvers<void>();
+  const retry = vi.fn(async () => new Response());
+  vi.mocked(getGeminiEmbedding).mockImplementation(async (input, options) => {
+    const schedule = options?.scheduleRequest;
+    if (!schedule) throw new Error("Missing request scheduler");
+    if (input === "temporary") {
+      await schedule(async () => new Response(null, { status: 503 }));
+      firstSend.resolve();
+      // Let the other row stop the pool while the SDK waits to resend.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      await schedule(retry);
+      throw new Error("Unexpected SDK retry");
+    }
+    await firstSend.promise;
+    await schedule(async () => new Response(null, { status: 400 }));
+    throw new Error("Invalid request");
+  });
+  try {
+    await expect(
+      sdb
+        .newTable()
+        .loadArray([{ text: "temporary" }, { text: "invalid" }])
+        .aiEmbeddings("text", "vector", {
+          embeddings: { provider: "gemini", model: "gemini-embedding-2", apiKey: "fake" },
+          metrics,
+          concurrency: 2,
+        })
+        .run(),
+    ).rejects.toThrow("Invalid request");
+    expect(retry).not.toHaveBeenCalled();
+    expect(metrics).toEqual({ ...emptyTotals, totalRequests: 2, totalErrors: 2, totalFailures: 2 });
   } finally {
     await sdb.close();
   }

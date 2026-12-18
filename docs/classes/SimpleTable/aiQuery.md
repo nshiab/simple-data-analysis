@@ -54,8 +54,8 @@ Optional Gemini or Ollama generation configuration. Use `generation.files` to at
 Accumulate usage for generating the SQL query.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. A failed attempt can still
-incur charges even when the provider returns no usage data.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 

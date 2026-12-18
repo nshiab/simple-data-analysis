@@ -147,8 +147,8 @@ The maximum number of neighbors to keep for each vertex in the graph. Higher val
 Accumulate usage for the query embedding. Keyword-only search leaves the totals unchanged.
 Reuse this object across AI methods. Omitted counters start at zero.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. A failed attempt can still
-incur charges even when the provider returns no usage data.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 

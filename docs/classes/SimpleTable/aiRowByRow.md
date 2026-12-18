@@ -122,8 +122,8 @@ Count completed batches, including cache hits and failures. Retries count once. 
 Reuse this object to accumulate usage across calls. Omitted counters start at zero.
 An invalid input can add an error without starting a provider request.
 Tokens, cost and duration include cached results. Only fresh results add to
-`totalUncachedCost`. Ollama adds no API cost. A failed attempt can still
-incur charges even when the provider returns no usage data.
+`totalUncachedCost`. Ollama adds no API cost. Estimates can miss billable
+attempts when the provider omits usage data or response processing fails.
 
 **Example**
 
@@ -435,8 +435,8 @@ await table.aiRowByRow("city", "country", "Return the country name.", {
 }).log();
 ```
 
-If a batch succeeds on the third attempt, it adds three requests, two retries,
-two errors and zero failures. If all three attempts fail, it adds three errors and one failure.
+If SDA calls the provider three times for one batch, it counts three requests and two retries.
+Success on the third call adds two errors and zero failures. Three failed calls add three errors and one failure.
 ```ts
 const metrics = {};
 await table.aiRowByRow("city", "country", "Return the country name.", {
